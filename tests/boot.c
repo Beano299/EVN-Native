@@ -228,7 +228,7 @@ int boot_run(const char* game_dir, const char* user_dir, const char* module_path
 #endif
     if (!game_dir || !*game_dir)
     {
-        printf("no game-data folder was supplied\\n");
+        printf("no game-data folder was supplied\n");
         return 2;
     }
     char exe[1024];
@@ -246,8 +246,8 @@ int boot_run(const char* game_dir, const char* user_dir, const char* module_path
         snprintf(mod, sizeof mod, "%s", argv && argv[0] ? argv[0] : "");
         char* slash = strrchr(mod, '/');
 #ifdef _WIN32
-        if (strrchr(mod, '\\\\') > slash)
-            slash = strrchr(mod, '\\\\');
+        if (strrchr(mod, '\\') > slash)
+            slash = strrchr(mod, '\\');
 #endif
         snprintf(slash ? slash + 1 : mod, sizeof mod - (size_t)(slash ? slash + 1 - mod : 0), "ev_game.%s",
 #if defined(__APPLE__)
@@ -261,20 +261,20 @@ int boot_run(const char* game_dir, const char* user_dir, const char* module_path
     }
     if (!xi_game_load(mod, err, sizeof err))
     {
-        printf("cannot load the game: %s\\n", err);
+        printf("cannot load the game: %s\n", err);
         return 1;
     }
-    printf("game module %s (build %s)\\n", mod, xi_game->build);
+    printf("game module %s (build %s)\n", mod, xi_game->build);
 #endif
     if (!gwin_init())
     {
-        printf("cannot reserve the guest window\\n");
+        printf("cannot reserve the guest window\n");
         return 1;
     }
 #ifdef XI_SPLIT
     xi_game_bind();
 #endif
-    printf("guest window at %p\\n", (void*)rt_guest_base);
+    printf("guest window at %p\n", (void*)rt_guest_base);
     gt_init();
     vfs_mount(GAME_DIR, game_dir);
     const char* user = user_dir && *user_dir ? user_dir :
@@ -291,8 +291,8 @@ int boot_run(const char* game_dir, const char* user_dir, const char* module_path
         plat_mkdir(d);
     }
     snprintf(d, sizeof d, "%s/drive_c/", user);
-    vfs_mount("C:\\\\", d);
-    k32_init(GAME_DIR, GAME_DIR "\\\\" EXE_NAME);
+    vfs_mount("C:\\", d);
+    k32_init(GAME_DIR, GAME_DIR "\\" EXE_NAME);
     k32_io_init();
     k32_misc_init();
     user32_init();
@@ -310,12 +310,12 @@ int boot_run(const char* game_dir, const char* user_dir, const char* module_path
     rt_set_native_handler(thunk_dispatch);
     if (!pe_load(exe))
         return 1;
-    msvcrt_bind(GAME_DIR "\\\\" EXE_NAME);
+    msvcrt_bind(GAME_DIR "\\" EXE_NAME);
     unsigned missing = thunk_report_missing();
-    printf("imports with no shim yet: %u (the run stops at the first one called)\\n", missing);
+    printf("imports with no shim yet: %u (the run stops at the first one called)\n", missing);
     pe_tls_callbacks(1);
     uint32_t result = guest_call(rt_image_oep, 0, NULL);
-    printf("the entry point returned %u\\n", result);
+    printf("the entry point returned %u\n", result);
     return 0;
 }
 
@@ -329,7 +329,7 @@ int main(int argc, char** argv)
 #endif
     if (argc < 2)
     {
-        printf("usage: boot <EV Nova folder>\\n");
+        printf("usage: boot <EV Nova folder>\n");
         return 2;
     }
     return boot_run(argv[1], getenv("EVN_USER"), getenv("EVN_MODULE"), argc, argv);

@@ -1,73 +1,78 @@
-# Android application integration
+# Android application
 
-This directory contains the EV Nova Android-specific overlay. It is not yet a
-complete standalone Gradle project or an installable APK.
+This is the native Android application project for the AYN Odin 2 and other
+ARM64 Android devices. It uses SDL 3.4.16 and builds only the `arm64-v8a`
+ABI. The app shell, SDL Java lifecycle/controller glue, Gradle configuration
+and CMake integration are now in this repository.
 
-## SDL3 host
+## Build requirements
 
-Use the matching SDL3 release's `android-project` template. It supplies the Java
-lifecycle/JNI glue, Gradle configuration, resources and native SDL integration.
-The checked release for the current port is SDL 3.4.16. Keep its template and
-SDL library version in sync.
+- Android Studio with Android SDK Platform 35
+- Android NDK 28.2.13676358
+- CMake 3.22.1
+- JDK 17 (as required by Android Gradle Plugin 8.7.3)
+- Network access during the first CMake configure, to fetch SDL 3.4.16
+- The user's own legally obtained EV Nova Community Edition r4 files and
+  locally generated `generated/c` translation
 
-Copy this overlay's
-`app/src/main/AndroidManifest.xml` and
-`app/src/main/java/com/evnova/app/EVNovaActivity.java`
-into that project, then configure the package/activity name as
-`com.evnova.app.EVNovaActivity`. The native application library must be named
-`main` and link SDL3.
+Open this `android/` directory in Android Studio. Once the game translation
+exists, build the `app` debug variant. From a shell with Gradle installed,
+the equivalent command is:
 
-The native library exports SDL's `SDL_main` entry point, currently implemented
-in `tests/boot.c` for Android builds. The initial Android target should be
-monolithic (do not define `XI_SPLIT`): the Android launcher calls `boot_run()`
-directly and does not yet have an Android-safe dynamic game-module loading path.
+```sh
+gradle -p android :app:assembleDebug
+```
 
-## Game data and saves
+The native CMake target defaults to `EVN_BUILD_GAME=ON`. It deliberately stops
+with a clear error if `generated/c` is absent: a shell-only APK would not be a
+working game and must not be presented as one.
 
-The current entry point expects legally obtained game files at:
+## Native architecture
+
+- `app/src/main/java/com/evnova/app/EVNovaActivity.java` subclasses SDL's
+  Android activity.
+- `app/src/main/java/org/libsdl/app/` contains the matching SDL 3.4.16 Java
+  lifecycle, audio, controller, USB-HID and input support sources.
+- `app/jni/CMakeLists.txt` fetches the matching SDL3 source release.
+- `app/jni/src/CMakeLists.txt` compiles the portable runtime and, when local
+  generated game C is present, links the monolithic `libmain.so` containing
+  SDL's `SDL_main` entry point.
+- The Android build does not define `XI_SPLIT`; Android dynamic game-module
+  loading is not used.
+
+The SDL source's zlib license is included as `SDL-LICENSE.txt`.
+
+## Game files and saves
+
+Copy the legally obtained game folder to:
 
 ```
 <app-specific external files directory>/EV Nova/EV Nova.exe
 ```
 
-Save data and preferences are written under:
+The Android entry point reads that location through
+`SDL_GetAndroidExternalStoragePath()`. Save data and preferences are stored
+under:
 
 ```
 <app-private internal files directory>/evn-user/
 ```
 
 No game executable, generated game C, or copyrighted game assets are committed
-to this repository. The translated game C is generated locally from the user's
-own game executable, so a complete native build needs that generated source tree
-as well as the portable runtime and SDL3. The APK must not silently assume that
-these derived files exist in a clean GitHub checkout.
+to this repository. Generate the translation locally by following the
+repository's main README. A future Storage Access Framework importer will make
+game-folder selection easier; the current first-run setup requires copying the
+folder into the app-specific external files directory.
 
-A future in-app Storage Access Framework (SAF) importer should replace the
-initial manual-copy requirement.
+## Validation
 
-## Validation so far
+The earlier Android NDK 27 checks passed syntax compilation of the Android
+launcher entry point and POSIX platform layer. A new CMake workflow now
+configures SDL 3.4.16 for Android ARM64 and builds the portable runtime as a
+separate target without requiring game-derived source. This is a runtime
+compile check, not an APK build.
 
-The GitHub Actions ARM64 checks have passed for Android NDK 27.2.12479018:
-
-- `tests/boot.c` passes an Android ARM64 syntax-only compile with SDL3 3.4.16
-  headers, including the Android `SDL_main` entry point.
-- `runtime/portable/plat_posix.c` passes the same syntax-only compile.
-- The separate Android runtime compatibility check also passes.
-
-These are compile checks for individual source files. They do not compile the
-translated game objects, link the complete SDL application, package an APK, or
-prove operation on an Odin 2. The SDL 3.4.16 Android Gradle template currently
-specifies NDK 28.2.13676358; the final Gradle build should use the template's
-NDK version consistently rather than treating the NDK 27 checks as a finished
-app build.
-
-## Remaining work
-
-1. Add the matching SDL3 Android project template and keep its Java/JNI glue.
-2. Add the ARM64 monolithic CMake target for generated game C, the portable
-   runtime, and SDL3; resolve Android-specific compile and link issues.
-3. Build a debug APK from a checkout that has the required locally generated
-   game source, without committing game-derived files.
-4. Add a SAF game-folder importer and clear first-run instructions.
-5. Test installation, lifecycle pause/resume, rendering, audio, storage and
-   physical controller input on the AYN Odin 2.
+A complete APK still requires the local `generated/c` game translation.
+Installation, lifecycle, rendering, audio, storage and physical controller
+behaviour must then be tested on an actual AYN Odin 2 before device support can
+be called verified.

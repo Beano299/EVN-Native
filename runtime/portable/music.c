@@ -24,7 +24,7 @@
 #elif defined(_WIN32)
 #include "mf_common.h"
 #define HAVE_DECODER 1
-#elif defined(__linux__)
+#elif defined(__linux__) && !defined(__ANDROID__)
 #include "gst_common.h"
 #define HAVE_DECODER 1
 #endif

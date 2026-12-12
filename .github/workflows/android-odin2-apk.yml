@@ -1,0 +1,94 @@
+name: Android Odin 2 APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-odin2-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build native ARM64 APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check private game repository settings
+        env:
+          GAME_REPO: ${{ vars.EVN_GAME_FILES_REPO }}
+          GAME_TOKEN: ${{ secrets.EVN_GAME_FILES_TOKEN }}
+        run: |
+          if [[ -z "$GAME_REPO" || -z "$GAME_TOKEN" ]]; then
+            echo "::error::Configure the EVN_GAME_FILES_REPO repository variable and EVN_GAME_FILES_TOKEN secret. See docs/ANDROID.md."
+            exit 1
+          fi
+          if [[ ! "$GAME_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::EVN_GAME_FILES_REPO must be owner/repository."
+            exit 1
+          fi
+
+      - name: Check out Android port
+        uses: actions/checkout@v4
+
+      - name: Download private game-files release
+        env:
+          GH_TOKEN: ${{ secrets.EVN_GAME_FILES_TOKEN }}
+          GAME_REPO: ${{ vars.EVN_GAME_FILES_REPO }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/game-files" inputs
+          gh release download game-files \
+            --repo "$GAME_REPO" \
+            --pattern "EV_Nova_Community_Edition.zip" \
+            --dir "$RUNNER_TEMP/game-files"
+          unzip -q "$RUNNER_TEMP/game-files/EV_Nova_Community_Edition.zip" -d inputs
+
+      - name: Verify private game files
+        run: |
+          test -f "inputs/EV Nova/EV Nova.exe" || {
+            echo "::error::The game-files release ZIP must contain the EV Nova/ folder and EV Nova.exe."
+            exit 1
+          }
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          exe = Path("inputs/EV Nova/EV Nova.exe")
+          digest = hashlib.sha256(exe.read_bytes()).hexdigest()
+          expected = "4fd5d9b4b98a0ea8ae479a582e0c353f30d75cb86816d1435cedaf591ceaef32"
+          if digest != expected:
+              raise SystemExit(f"Unexpected EV Nova.exe SHA-256: {digest}")
+          print("Verified EV Nova Community Edition r4 executable.")
+          PY
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK and CMake
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          yes | sdkmanager --licenses >/dev/null
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Generate game C and build APK
+        run: ./android/build-debug.sh "inputs/EV Nova"
+
+      - name: Upload Odin 2 debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: evnova-android-arm64-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

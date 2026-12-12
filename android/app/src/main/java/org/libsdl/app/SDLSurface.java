@@ -300,18 +300,17 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                 }
 
                 SDLActivity.onNativePen(pointerId, SDLActivity.getMotionListener().getPenDeviceType(event.getDevice()), buttonState, action, x, y, p);
-            } else { // MotionEvent.TOOL_TYPE_FINGER or MotionEvent.TOOL_TYPE_UNKNOWN
-                pointerId = event.getPointerId(i);
-                x = getNormalizedX(event.getX(i));
-                y = getNormalizedY(event.getY(i));
-                p = event.getPressure(i);
-                if (p > 1.0f) {
-                    // may be larger than 1.0f on some devices
-                    // see the documentation of getPressure(i)
-                    p = 1.0f;
+            } else { // Finger input: present taps and drags as mouse input for this mouse-driven game.
+                // EV Nova's original interface is mouse-oriented. SDL's Android
+                // touch events alone do not activate its mouse controls.
+                // Use only the primary finger to avoid duplicate clicks from
+                // multi-touch gestures.
+                if (i == 0) {
+                    float mouseX = event.getX(i);
+                    float mouseY = event.getY(i);
+                    int mouseButtons = MotionEvent.BUTTON_PRIMARY;
+                    SDLActivity.onNativeMouse(mouseButtons, action, mouseX, mouseY, false);
                 }
-
-                SDLActivity.onNativeTouch(touchDevId, pointerId, action, x, y, p);
             }
 
             // Non-primary up/down

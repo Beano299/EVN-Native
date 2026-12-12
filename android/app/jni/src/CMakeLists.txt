@@ -60,6 +60,15 @@ if(EVN_BUILD_GAME)
     endif()
 
     add_library(main SHARED "${EVN_ROOT}/tests/boot.c" ${EVN_GAME_SOURCES})
+    # Each translated C file is large (the biggest needs roughly 1.6 GB to compile).
+    # Limit Ninja's parallel compile fan-out to reduce out-of-memory failures.
+    set_property(GLOBAL APPEND PROPERTY JOB_POOLS evn_game_compile=2)
+    set_property(TARGET main PROPERTY JOB_POOL_COMPILE evn_game_compile)
+    set_target_properties(main PROPERTIES
+        C_STANDARD 11
+        C_STANDARD_REQUIRED ON
+        C_EXTENSIONS OFF
+    )
     target_include_directories(main PRIVATE
         "${EVN_ROOT}/runtime"
         "${EVN_ROOT}/runtime/portable"

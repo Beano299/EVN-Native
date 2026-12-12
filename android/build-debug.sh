@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+GAME_DIR="${1:-$ROOT/inputs/EV Nova}"
+GAME_EXE="$GAME_DIR/EV Nova.exe"
+EXPECTED_SHA256="4fd5d9b4b98a0ea8ae479a582e0c353f30d75cb86816d1435cedaf591ceaef32"
+
+if [[ ! -f "$GAME_EXE" ]]; then
+    echo "Game executable not found: $GAME_EXE" >&2
+    echo "Unzip EV_Nova_Community_Edition.zip into inputs/ first, or pass the EV Nova folder." >&2
+    exit 2
+fi
+
+ACTUAL_SHA256="$(python3 - "$GAME_EXE" <<'PY'
+import hashlib
+import pathlib
+import sys
+print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())
+PY
+)"
+
+if [[ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]]; then
+    echo "This executable is not the recorded EV Nova Community Edition r4 build." >&2
+    echo "Expected: $EXPECTED_SHA256" >&2
+    echo "Found:    $ACTUAL_SHA256" >&2
+    exit 2
+fi
+
+cd "$ROOT"
+mkdir -p generated/images/ce-r4
+cp "$GAME_EXE" generated/images/ce-r4/EV_Nova.exe
+
+echo "Building the native recompiler..."
+cargo build --release -p ev-recomp
+
+echo "Translating the verified CE r4 executable to C..."
+target/release/ev-recomp recomp \
+    --meta meta/EV_Nova.ce-r4.meta.json \
+    --image generated/images/ce-r4/EV_Nova.exe \
+    --retail generated/images/ce-r4/EV_Nova.exe \
+    --out generated/c --all --stats \
+    --patches meta/EV_Nova.ce-r4.patches.json
+
+echo "Building the Android ARM64 debug APK..."
+./android/gradlew -p android :app:assembleDebug
+
+echo "APK: $ROOT/android/app/build/outputs/apk/debug/app-debug.apk"

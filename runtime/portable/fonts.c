@@ -41,28 +41,8 @@
 #include "vfile.h"
 #include "vfs.h"
 
-/* --- the built-in fonts (third_party/fonts) -------------------------------------------------------- */
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wc23-extensions"
-static const unsigned char F_SANS[] = {
-#embed "../../third_party/fonts/DejaVuSans.ttf"
-};
-static const unsigned char F_SANS_BOLD[] = {
-#embed "../../third_party/fonts/DejaVuSans-Bold.ttf"
-};
-static const unsigned char F_DISPLAY[] = {
-#embed "../../third_party/fonts/DejaVuSansCondensed-Bold.ttf"
-};
-static const unsigned char F_SERIF[] = {
-#embed "../../third_party/fonts/Tinos-Regular.ttf"
-};
-static const unsigned char F_SERIF_BOLD[] = {
-#embed "../../third_party/fonts/Tinos-Bold.ttf"
-};
-static const unsigned char F_MONO[] = {
-#embed "../../third_party/fonts/DejaVuSansMono.ttf"
-};
-#pragma clang diagnostic pop
+/* Generated from third_party/fonts by tools/gen_builtin_fonts.py before compiling. */
+#include "../../build/builtin_fonts.h"
 
 enum { SANS, SANS_BOLD, DISPLAY, SERIF, SERIF_BOLD, MONO, N_BUILTIN };
 

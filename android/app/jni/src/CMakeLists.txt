@@ -1,5 +1,5 @@
 # EV Nova portable runtime and optional translated game library.
-set(EVN_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../../.." )
+set(EVN_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../../" )
 get_filename_component(EVN_ROOT "${EVN_ROOT}" ABSOLUTE)
 
 set(EVN_RUNTIME_SOURCES

@@ -48,6 +48,27 @@ using the existing metadata, builds the Rust recompiler, generates
 upload game files or generated code to GitHub. The expected APK output is
 `android/app/build/outputs/apk/debug/app-debug.apk`.
 
+## Install and launch on an AYN Odin 2
+
+After building the APK, enable USB debugging on the Odin 2, connect it to
+your computer, and make sure Android Platform Tools (adb) can see it:
+
+```sh
+adb devices
+./android/install-odin2.sh
+```
+
+The installer verifies the CE r4 executable, installs the debug APK, copies
+the **entire** EV Nova game folder (including its `.rez` data files) into the
+app-specific external files directory, and launches the app. If more than one
+Android device is connected, set `ANDROID_SERIAL` to the Odin 2 device ID.
+You can pass custom paths as the first (APK) and second (game folder)
+arguments:
+
+```sh
+./android/install-odin2.sh /path/to/app-debug.apk "/path/to/EV Nova"
+```
+
 ## Native architecture
 
 - `app/src/main/java/com/evnova/app/EVNovaActivity.java` subclasses SDL's
@@ -81,9 +102,8 @@ under:
 
 No game executable, generated game C, or copyrighted game assets are committed
 to this repository. Generate the translation locally by following the
-repository's main README. A future Storage Access Framework importer will make
-game-folder selection easier; the current first-run setup requires copying the
-folder into the app-specific external files directory.
+repository's main README. The ADB installer above copies the complete folder into this location. A
+future Storage Access Framework importer will make game-folder selection easier.
 
 ## Validation
 

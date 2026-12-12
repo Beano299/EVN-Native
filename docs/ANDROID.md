@@ -106,10 +106,10 @@ real pause/resume and audio-interruption behaviour still needs device testing.
 ## Current status
 
 The Android Gradle project, SDL Java glue, manifest, Gradle wrapper and NDK CMake target
-are committed. The latest branch commit (`63c3f435`) has all four Android CI workflows green:
+are committed. The latest branch commit (`6c9497d`) has all four Android CI workflows green:
 Android host entry compatibility (including helper-script syntax), Android NDK
 compatibility, Gradle/SDL Java compilation, and the SDL3 + portable-runtime ARM64
-CMake build. These checks validate the Android shell and portable runtime, not the
+CMake build. All four checks completed successfully on that exact commit. These checks validate the Android shell and portable runtime, not the
 translated game C. The final game library and playable APK still require the local
 translated CE r4 C source. No APK containing the game has yet been built, and no
 Odin 2 hardware test has been performed.

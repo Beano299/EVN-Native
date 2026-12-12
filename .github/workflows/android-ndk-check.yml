@@ -22,7 +22,9 @@ jobs:
           set -euxo pipefail
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses
+          set -o pipefail
           "$SDKMANAGER" --install "ndk;27.2.12479018"
 
       - name: Compile the POSIX platform layer for Android ARM64

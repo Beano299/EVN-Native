@@ -22,9 +22,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <limits.h>
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
 #ifndef _WIN32
 #include <errno.h>
-#include <limits.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -1510,7 +1513,7 @@ static void ed_restart(void)
 
 static void open_folder(const char* path)
 {
-    char abs_path[1024], url[3200], *o = url;
+    char abs_path[PATH_MAX], url[PATH_MAX * 3 + 16], *o = url;
 #ifndef _WIN32
     if (!realpath(path, abs_path))
         snprintf(abs_path, sizeof abs_path, "%s", path);

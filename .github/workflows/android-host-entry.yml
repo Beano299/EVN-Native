@@ -36,6 +36,9 @@ jobs:
       - name: Generate bundled font declarations
         run: python3 tools/gen_builtin_fonts.py
 
+      - name: Validate Android helper scripts
+        run: bash -n android/build-debug.sh android/install-odin2.sh
+
       - name: Check Android SDL entry point and POSIX platform layer
         shell: bash
         run: |

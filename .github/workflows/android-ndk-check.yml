@@ -1,0 +1,35 @@
+name: Android NDK compatibility check
+
+on:
+  push:
+    branches: [android/odin2-native]
+  pull_request:
+    branches: [android/odin2-native]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arm64-platform:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK toolchain
+        run: sdkmanager "ndk;27.2.12479018"
+
+      - name: Compile the POSIX platform layer for Android ARM64
+        shell: bash
+        run: |
+          set -euxo pipefail
+          NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          test -x "$CC"
+          "$CC" --version
+          "$CC" -std=c11 -D_GNU_SOURCE -fsyntax-only \
+            -Iruntime -Iruntime/portable \
+            runtime/portable/plat_posix.c

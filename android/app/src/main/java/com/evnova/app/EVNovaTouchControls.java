@@ -24,6 +24,7 @@ public final class EVNovaTouchControls extends View {
     private static final int NONE = 0;
     private static final int UP = 1, DOWN = 2, LEFT = 3, RIGHT = 4;
     private static final int FIRE = 5, SECONDARY = 6, AFTERBURNER = 7;
+    private static final int MAP = 8, LAND = 9, TARGET = 10, NEXT_TARGET = 11;
 
     public EVNovaTouchControls(Context context) {
         super(context);
@@ -59,9 +60,15 @@ public final class EVNovaTouchControls extends View {
         if (inside(x, y, cx + step, cy, radius)) return RIGHT;
 
         float rx = w * 0.84f, ry = h * 0.78f;
-        if (inside(x, y, rx, ry - dp(38), dp(37))) return FIRE;
-        if (inside(x, y, rx + dp(74), ry, dp(37))) return SECONDARY;
-        if (inside(x, y, rx - dp(72), ry + dp(4), dp(29))) return AFTERBURNER;
+        if (inside(x, y, rx, ry - dp(42), dp(44))) return FIRE;
+        if (inside(x, y, rx + dp(82), ry, dp(48))) return SECONDARY;
+        if (inside(x, y, rx - dp(82), ry + dp(4), dp(44))) return AFTERBURNER;
+
+        float menuY = dp(82), menuStart = w * 0.36f, menuStep = dp(68);
+        if (inside(x, y, menuStart, menuY, dp(29))) return MAP;
+        if (inside(x, y, menuStart + menuStep, menuY, dp(29))) return LAND;
+        if (inside(x, y, menuStart + 2 * menuStep, menuY, dp(29))) return TARGET;
+        if (inside(x, y, menuStart + 3 * menuStep, menuY, dp(29))) return NEXT_TARGET;
         return NONE;
     }
 
@@ -79,6 +86,10 @@ public final class EVNovaTouchControls extends View {
             case FIRE: return KeyEvent.KEYCODE_SPACE;
             case SECONDARY: return KeyEvent.KEYCODE_CTRL_LEFT;
             case AFTERBURNER: return KeyEvent.KEYCODE_Z;
+            case MAP: return KeyEvent.KEYCODE_M;
+            case LAND: return KeyEvent.KEYCODE_L;
+            case TARGET: return KeyEvent.KEYCODE_T;
+            case NEXT_TARGET: return KeyEvent.KEYCODE_R;
             default: return 0;
         }
     }
@@ -136,9 +147,15 @@ public final class EVNovaTouchControls extends View {
         circle(canvas, cx + step, cy, r, "→");
 
         float rx = w * 0.84f, ry = h * 0.78f;
-        circle(canvas, rx, ry - dp(38), dp(37), "FIRE");
-        circle(canvas, rx + dp(74), ry, dp(37), "2ND");
-        circle(canvas, rx - dp(72), ry + dp(4), dp(29), "Z");
+        circle(canvas, rx, ry - dp(42), dp(44), "FIRE");
+        circle(canvas, rx + dp(82), ry, dp(48), "2ND");
+        circle(canvas, rx - dp(82), ry + dp(4), dp(44), "Z");
+
+        float menuY = dp(82), menuStart = w * 0.36f, menuStep = dp(68);
+        circle(canvas, menuStart, menuY, dp(29), "MAP");
+        circle(canvas, menuStart + menuStep, menuY, dp(29), "LAND");
+        circle(canvas, menuStart + 2 * menuStep, menuY, dp(29), "TGT");
+        circle(canvas, menuStart + 3 * menuStep, menuY, dp(29), "NEXT");
     }
 
     @Override

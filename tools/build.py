@@ -336,6 +336,8 @@ def main():
                                      '(x86_64-windows-gnu, x86_64-linux-gnu, aarch64-linux-gnu)')
     ap.add_argument('--sdl', help='host --target: that system\'s SDL3 (include/, lib/); default build/deps/sdl3-<target>')
     args = ap.parse_args()
+    if args.what != 'vfs-test' and run(['python3', 'tools/gen_builtin_fonts.py']):
+        raise SystemExit('built-in font generation failed')
     {'boot': boot, 'fonts-test': fonts_test, 'vfs-test': vfs_test, 'host': host, 'module': module}[args.what](args)
 
 

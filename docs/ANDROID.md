@@ -9,7 +9,7 @@ portable runtime.
 
 ## Current repository state
 
-The branch `android/odin2-native` now contains an Android Gradle application project,
+The branch `android/odin2-native` contains an Android Gradle application project,
 SDL 3.4.16 Java activity/controller/audio/lifecycle sources, an Android manifest,
 an NDK CMake build, a native `SDL_main` entry point and Android CI workflows.
 
@@ -19,18 +19,16 @@ monolithic (no `XI_SPLIT` dynamic game module). The native target refuses to bui
 game app when `generated/c` is missing, because a shell-only APK would not be a playable
 game.
 
-The latest syntax-only Android checks passed for `tests/boot.c`, the POSIX platform
-layer and the broader runtime source compatibility job. A new CMake workflow is now
-testing a real SDL3 + Android NDK ARM64 runtime build. Its result must be checked before
-claiming the full runtime compiles or links on Android.
-
-## Device target and acceptance criteria
+## Verified milestones
 
 - [x] Android Gradle project and ARM64 app configuration added.
 - [x] SDL 3.4.16 Java lifecycle, input, controller and audio glue added.
 - [x] Android `SDL_main` bridge and app-specific game/save paths added.
 - [x] Android NDK syntax checks passed for launcher and POSIX platform sources.
-- [ ] Complete SDL3 + portable runtime CMake build passes in CI.
+- [x] SDL 3.4.16 and the complete portable runtime compile for Android ARM64;
+      CMake produced `libevn_runtime.a`.
+- [x] Gradle 8.12 / Android Gradle Plugin 8.7.3 successfully compiled the app
+      resources, manifest and all SDL Java support sources.
 - [ ] Link the monolithic native game library from local generated game C.
 - [ ] Package a debug APK from a checkout with locally generated game source.
 - [ ] Install and launch on AYN Odin 2; verify first frame and aspect ratio.
@@ -94,10 +92,10 @@ real pause/resume and audio-interruption behaviour still needs device testing.
 
 ## Next steps
 
-1. Confirm the new CMake workflow builds SDL3 and the complete portable runtime for
-   Android ARM64. Fix any NDK or linker incompatibilities it exposes.
-2. Generate the translated game C locally from the user's own EV Nova CE r4 files,
-   then build `./android/gradlew -p android :app:assembleDebug`.
+1. Generate the translated game C locally from the user's own EV Nova CE r4 files.
+   The uploaded executable matches the repository's recorded CE r4 SHA-256, so the
+   committed r4 metadata can be reused without a new discovery pass.
+2. Build `./android/gradlew -p android :app:assembleDebug` with the generated C present.
 3. Inspect the APK's native libraries and install it on the Odin 2.
 4. Verify first launch, rendering, scaling, audio, saves, controller mappings,
    pause/resume and sustained gameplay.
@@ -106,7 +104,8 @@ real pause/resume and audio-interruption behaviour still needs device testing.
 
 ## Current status
 
-The Gradle project, SDL Java glue, Android manifest, NDK CMake target and Gradle wrapper
-are committed to `android/odin2-native`. The launcher and runtime syntax checks passed.
-The full SDL3 + portable-runtime CMake build is the current CI gate. No complete game
-APK has yet been built, and no Odin 2 hardware test has been performed.
+The Android Gradle project, SDL Java glue, manifest, Gradle wrapper and NDK CMake target
+are committed. The full SDL3 + portable runtime compile and the Gradle Java/resource/
+manifest compile have both passed in GitHub Actions. The final game library and playable
+APK still require the local translated CE r4 C source. No APK containing the game has
+yet been built, and no Odin 2 hardware test has been performed.

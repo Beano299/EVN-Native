@@ -308,8 +308,13 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                 if (i == 0) {
                     float mouseX = event.getX(i);
                     float mouseY = event.getY(i);
-                    int mouseButtons = MotionEvent.BUTTON_PRIMARY;
-                    SDLActivity.onNativeMouse(mouseButtons, action, mouseX, mouseY, false);
+                    // SDL's Android mouse backend expects a button-state mask:
+                    // primary held on DOWN/MOVE, then zero on UP so it can
+                    // detect the release transition and emit SDL_MOUSEBUTTONUP.
+                    int mouseButtons = (action == MotionEvent.ACTION_UP ||
+                                        action == MotionEvent.ACTION_CANCEL) ? 0 : MotionEvent.BUTTON_PRIMARY;
+                    int mouseAction = (action == MotionEvent.ACTION_CANCEL) ? MotionEvent.ACTION_UP : action;
+                    SDLActivity.onNativeMouse(mouseButtons, mouseAction, mouseX, mouseY, false);
                 }
             }
 

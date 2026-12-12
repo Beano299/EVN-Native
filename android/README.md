@@ -16,11 +16,10 @@ and CMake integration are now in this repository.
   locally generated `generated/c` translation
 
 Open this `android/` directory in Android Studio. Once the game translation
-exists, build the `app` debug variant. From a shell with Gradle installed,
-the equivalent command is:
+exists, build the `app` debug variant. From the repository root, run:
 
 ```sh
-gradle -p android :app:assembleDebug
+./android/gradlew -p android :app:assembleDebug
 ```
 
 The native CMake target defaults to `EVN_BUILD_GAME=ON`. It deliberately stops

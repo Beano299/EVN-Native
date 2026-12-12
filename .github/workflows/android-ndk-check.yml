@@ -43,8 +43,10 @@ jobs:
           test -x "$CC"
           "$CC" --version
 
+          # xi_load.c is built as part of the split host; this define selects
+          # the matching split-module declarations in runtime/guest.h.
           FLAGS=(
-            -std=c11 -D_GNU_SOURCE -fsyntax-only
+            -std=c11 -D_GNU_SOURCE -DXI_SPLIT -fsyntax-only
             -Iruntime -Iruntime/portable
             -Ithird_party/stb -Ithird_party/SDL/include
           )

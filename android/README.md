@@ -2,15 +2,15 @@
 
 This is the native Android application project for the AYN Odin 2 and other
 ARM64 Android devices. It uses SDL 3.4.16 and builds only the `arm64-v8a`
-ABI. The app shell, SDL Java lifecycle/controller glue, Gradle configuration
-and CMake integration are now in this repository.
+ABI. The Gradle project, SDL Java lifecycle/controller/audio glue, manifest,
+Gradle wrapper and NDK CMake integration are committed.
 
 ## Build requirements
 
 - Android Studio with Android SDK Platform 35
 - Android NDK 28.2.13676358
 - CMake 3.22.1
-- JDK 17 (as required by Android Gradle Plugin 8.7.3)
+- JDK 17
 - Network access during the first CMake configure, to fetch SDL 3.4.16
 - The user's own legally obtained EV Nova Community Edition r4 files and
   locally generated `generated/c` translation
@@ -65,13 +65,16 @@ folder into the app-specific external files directory.
 
 ## Validation
 
-The earlier Android NDK 27 checks passed syntax compilation of the Android
-launcher entry point and POSIX platform layer. A new CMake workflow now
-configures SDL 3.4.16 for Android ARM64 and builds the portable runtime as a
-separate target without requiring game-derived source. This is a runtime
-compile check, not an APK build.
+The following GitHub Actions checks have passed:
 
-A complete APK still requires the local `generated/c` game translation.
-Installation, lifecycle, rendering, audio, storage and physical controller
-behaviour must then be tested on an actual AYN Odin 2 before device support can
-be called verified.
+- Android ARM64 syntax checks for the native SDL entry point and POSIX platform.
+- A complete SDL 3.4.16 + portable-runtime CMake compile for `arm64-v8a`,
+  producing `libevn_runtime.a`.
+- Gradle 8.12 / Android Gradle Plugin 8.7.3 resource, manifest and Java compile
+  for the app and SDL Java support sources.
+
+These checks do not compile the translated game C, link the final `libmain.so`,
+package a complete playable APK, or verify operation on an Odin 2. A complete
+APK still requires the local `generated/c` game translation. Installation,
+lifecycle, rendering, audio, storage and physical controller behaviour must
+then be tested on an actual AYN Odin 2.

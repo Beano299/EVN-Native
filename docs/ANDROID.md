@@ -32,8 +32,8 @@ game.
 - [x] Gradle 8.12 / Android Gradle Plugin 8.7.3 Java compilation passed for the
       Android activity and SDL Java support sources.
 - [x] Android helper scripts pass Bash syntax validation.
-- [ ] Link the monolithic native game library from local generated game C.
-- [ ] Package a debug APK from a checkout with locally generated game source.
+- [x] Add a manual GitHub Actions cloud-build workflow that checks out game files from a separate private repository, verifies the CE r4 executable hash, generates C on the runner and uploads the ARM64 debug APK as a 14-day artifact.
+- [ ] Complete a full cloud build: translate and compile the game, link the native library and package a debug APK.
 - [ ] Install and launch on AYN Odin 2; verify first frame and aspect ratio.
 - [ ] Verify pause/resume, focus loss, audio, saves, controller input and sustained play.
 - [ ] Add a Storage Access Framework importer and optional touchscreen controls.
@@ -93,12 +93,43 @@ external-files directory and stores the guest writable tree under `evn-user/` in
 internal storage. The SDL activity owns Android lifecycle and controller dispatch;
 real pause/resume and audio-interruption behaviour still needs device testing.
 
+## Cloud build setup (no game files in the public repository)
+
+The manual workflow is `.github/workflows/android-odin2-apk.yml`. It builds only when
+you select **Actions → Android Odin 2 APK → Run workflow**. It checks out the Android
+port and your separate private game-files repository, verifies the exact CE r4
+executable SHA-256, runs `android/build-debug.sh`, and uploads
+`evnova-android-arm64-debug` as a 14-day Actions artifact. The private checkout and
+generated C are not committed to the public port.
+
+One-time setup in GitHub:
+
+1. Create a **private** repository in your GitHub account for your legally obtained
+   EV Nova Community Edition r4 files. Put the contents of the `EV Nova` folder at
+   the repository root, so `EV Nova.exe` is at the root alongside `Nova Files`,
+   fonts and the other original game data. Do not make this repository public.
+2. Create a fine-grained personal access token restricted to that one private game
+   repository, with **Contents: Read-only** permission. Do not grant write or
+   administration permissions.
+3. In `Beano299/EVN-Native`, open **Settings → Secrets and variables → Actions**.
+   Add repository variable `EVN_GAME_FILES_REPO` with the private repository name in
+   `owner/repository` form. Add repository secret `EVN_GAME_FILES_TOKEN` with the
+   read-only token. Never put the token in a workflow file, commit, issue or chat.
+4. Open the **Actions** tab, select **Android Odin 2 APK**, press **Run workflow**,
+   and wait for the build. On success, open that run and download the
+   `evnova-android-arm64-debug` artifact.
+
+The workflow is deliberately manual and read-only against the private game repository.
+The artifact expires after 14 days. The first full build may take a while and can still
+fail due to runner memory, compiler or Android toolchain issues; a successful APK
+build is not yet proof of device compatibility. Anyone with access to the public
+repository can see its workflow and build logs, so do not store secrets or game data
+in logs.
+
 ## Next steps
 
-1. Generate the translated game C locally from the user's own EV Nova CE r4 files.
-   The uploaded executable matches the repository's recorded CE r4 SHA-256, so the
-   committed r4 metadata can be reused without a new discovery pass.
-2. Build `./android/gradlew -p android :app:assembleDebug` with the generated C present.
+1. Configure the private game repository and read-only Actions secret/variable above.
+2. Run the cloud build and fix any full-game compile or link errors it exposes.
 3. Inspect the APK's native libraries and install it on the Odin 2.
 4. Verify first launch, rendering, scaling, audio, saves, controller mappings,
    pause/resume and sustained gameplay.
@@ -108,10 +139,12 @@ real pause/resume and audio-interruption behaviour still needs device testing.
 ## Current status
 
 The Android Gradle project, SDL Java glue, manifest, Gradle wrapper and NDK CMake target
-are committed. The latest branch commit (`6c9497d`) has all four Android CI workflows green:
-Android host entry compatibility (including helper-script syntax), Android NDK
-compatibility, Gradle/SDL Java compilation, and the SDL3 + portable-runtime ARM64
-CMake build. All four checks completed successfully on that exact commit. These checks validate the Android shell and portable runtime, not the
-translated game C. The final game library and playable APK still require the local
-translated CE r4 C source. No APK containing the game has yet been built, and no
+are committed. The Android host entry compatibility (including helper-script syntax), Android NDK
+compatibility, Gradle/SDL Java compilation, and SDL3 + portable-runtime ARM64 CMake
+workflows all passed on code commit `d6ea0210` and docs commit `0d06bd1d`. A manual
+full-game cloud APK workflow has since been added in commit `e65a602b`; it has not yet
+been run because the private game repository and Actions secret/variable still need
+to be configured. Those four CI checks validate the Android shell and portable runtime, not the
+translated game C. The new manual workflow is intended to perform that remaining
+full-game build using private source files. No APK containing the game has yet been built, and no
 Odin 2 hardware test has been performed.

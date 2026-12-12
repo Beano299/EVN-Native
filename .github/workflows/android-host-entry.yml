@@ -1,0 +1,46 @@
+name: Android host entry compatibility
+
+on:
+  push:
+    branches:
+      - android/odin2-native
+  pull_request:
+    branches:
+      - android/odin2-native
+  workflow_dispatch:
+
+jobs:
+  arm64-android-host:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out EVN-Native
+        uses: actions/checkout@v4
+
+      - name: Check out SDL3
+        uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL
+          ref: release-3.4.16
+          path: third_party/SDL
+
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+      - name: Install NDK toolchain
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --install "ndk;27.2.12479018"
+
+      - name: Generate bundled font declarations
+        run: python3 tools/gen_builtin_fonts.py
+
+      - name: Check Android SDL entry point and POSIX platform layer
+        shell: bash
+        run: |
+          set -euxo pipefail
+          CC="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          COMMON=(-std=c11 -D_GNU_SOURCE -DRT_GUEST_WINDOW -Iruntime -Iruntime/portable -Ithird_party/stb -Ithird_party/SDL/include)
+          "$CC" "${COMMON[@]}" -fsyntax-only tests/boot.c
+          "$CC" "${COMMON[@]}" -fsyntax-only runtime/portable/plat_posix.c

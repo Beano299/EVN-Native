@@ -1,0 +1,35 @@
+name: Android Gradle and SDL Java check
+
+on:
+  push:
+    branches:
+      - android/odin2-native
+  pull_request:
+    branches:
+      - android/odin2-native
+  workflow_dispatch:
+
+jobs:
+  android-java:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK platform
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Compile Android activity and SDL Java sources
+        run: ./android/gradlew -p android --no-daemon :app:compileDebugJavaWithJavac

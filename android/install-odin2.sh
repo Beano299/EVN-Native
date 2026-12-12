@@ -40,7 +40,10 @@ fi
 if [[ -n "${ANDROID_SERIAL:-}" ]]; then
     ADB=(adb -s "$ANDROID_SERIAL")
 else
-    mapfile -t DEVICES < <(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }')
+    DEVICES=()
+    while IFS= read -r device; do
+        DEVICES+=("$device")
+    done < <(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }')
     if [[ ${#DEVICES[@]} -ne 1 ]]; then
         echo "Connect exactly one Android device, or set ANDROID_SERIAL to its device ID." >&2
         adb devices -l

@@ -26,7 +26,7 @@
 #endif
 #ifdef _WIN32
 #include <windows.h>
-#else
+#elif !defined(__ANDROID__)
 #include <execinfo.h>
 #include <pthread.h>
 #include <signal.h>

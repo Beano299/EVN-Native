@@ -38,6 +38,7 @@ set(EVN_RUNTIME_SOURCES
 )
 
 add_library(evn_runtime STATIC ${EVN_RUNTIME_SOURCES})
+set_target_properties(evn_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(evn_runtime PUBLIC
     "${EVN_ROOT}/runtime"
     "${EVN_ROOT}/runtime/portable"

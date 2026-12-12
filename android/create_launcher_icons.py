@@ -41,7 +41,7 @@ for density, px in {"mdpi":48, "hdpi":72, "xhdpi":96, "xxhdpi":144, "xxxhdpi":19
     folder = res / f"mipmap-{density}"
     folder.mkdir(parents=True, exist_ok=True)
     square_art(px).convert("RGB").save(folder / "ic_launcher.png", quality=95)
-adaptive = res / "drawable"
+adaptive = res / "drawable-nodpi"
 adaptive.mkdir(parents=True, exist_ok=True)
 square_art(432, safe=True).save(adaptive / "ic_launcher_foreground.png")
 print(f"Created launcher icons from original PICT 131 ({width}x{height}).")

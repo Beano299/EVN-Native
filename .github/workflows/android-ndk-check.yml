@@ -71,7 +71,6 @@ jobs:
             runtime/portable/evn_misc.c
             runtime/portable/quicktime.c
             runtime/portable/gdi32.c
-            runtime/portable/fonts.c
             runtime/portable/gdi_text.c
             runtime/portable/ddraw.c
             runtime/portable/present.c

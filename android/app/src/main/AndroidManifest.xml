@@ -9,9 +9,13 @@
         <activity
             android:name="com.evnova.app.EVNovaActivity"
             android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density|navigation"
-            android:exported="true"
+            android:exported="false"
             android:screenOrientation="landscape"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask" />
+        <activity
+            android:name="com.evnova.app.ImportActivity"
+            android:exported="true"
+            android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

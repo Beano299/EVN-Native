@@ -51,7 +51,7 @@ fi
 
 echo "Installing EV Nova on ${ADB[*]}..."
 "${ADB[@]}" install -r "$APK"
-"${ADB[@]}" shell mkdir -p "$REMOTE_DIR"
+"${ADB[@]}" shell "mkdir -p \'$REMOTE_DIR'"
 "${ADB[@]}" push "$GAME_DIR/." "$REMOTE_DIR/"
 
 echo "Launching EV Nova..."

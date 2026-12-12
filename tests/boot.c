@@ -30,6 +30,7 @@
 #include <unistd.h>
 #endif
 
+#include "boot.h"
 #include "gthread.h"
 #include "gwin.h"
 #include "k32.h"

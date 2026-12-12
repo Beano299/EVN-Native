@@ -84,6 +84,11 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
 
+      - name: Generate original EV Nova launcher artwork
+        run: |
+          python3 -m pip install pillow --break-system-packages
+          python3 android/create_launcher_icons.py "inputs/EV Nova"
+
       - name: Generate game C and build APK
         run: ./android/build-debug.sh "inputs/EV Nova"
 

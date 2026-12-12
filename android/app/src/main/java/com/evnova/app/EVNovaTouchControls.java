@@ -118,7 +118,7 @@ public final class EVNovaTouchControls extends View {
         super.onDraw(canvas);
         float w = getWidth(), h = getHeight();
         float toggleW = dp(104), toggleH = dp(38);
-        float tx = w - toggleW - dp(12), ty = h - toggleH - dp(12);
+        float tx = w - toggleW - dp(12), ty = dp(12);
 
         paint.setColor(0xAA182535);
         canvas.drawRoundRect(tx, ty, tx + toggleW, ty + toggleH, dp(12), dp(12), paint);
@@ -149,7 +149,7 @@ public final class EVNovaTouchControls extends View {
         float x = event.getX(index), y = event.getY(index);
         float w = getWidth(), h = getHeight();
         float toggleW = dp(104), toggleH = dp(38);
-        boolean onToggle = x >= w - toggleW - dp(12) && y >= h - toggleH - dp(12);
+        boolean onToggle = x >= w - toggleW - dp(12) && y <= toggleH + dp(12);
 
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             if (onToggle) {

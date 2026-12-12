@@ -52,10 +52,10 @@ fi
 echo "Installing EV Nova on ${ADB[*]}..."
 "${ADB[@]}" install -r "$APK"
 "${ADB[@]}" shell mkdir -p "$REMOTE_DIR"
-"${ADB[@]}" push "$GAME_EXE" "$REMOTE_DIR/EV Nova.exe"
+"${ADB[@]}" push "$GAME_DIR/." "$REMOTE_DIR/"
 
 echo "Launching EV Nova..."
 "${ADB[@]}" shell am force-stop "$PACKAGE"
 "${ADB[@]}" shell am start -n "$PACKAGE/com.evnova.app.EVNovaActivity"
 
-echo "Installed and launched. Watch the device screen and logcat for first-run issues."
+echo "Copied the complete game folder, installed and launched. Watch the device screen and logcat for first-run issues."

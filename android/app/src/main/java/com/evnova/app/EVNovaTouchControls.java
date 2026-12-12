@@ -24,7 +24,7 @@ public final class EVNovaTouchControls extends View {
     private static final int NONE = 0;
     private static final int UP = 1, DOWN = 2, LEFT = 3, RIGHT = 4;
     private static final int FIRE = 5, SECONDARY = 6, AFTERBURNER = 7;
-    private static final int MAP = 8, LAND = 9, TARGET = 10, NEXT_TARGET = 11;
+    private static final int MAP = 8, LAND = 9, TARGET = 10, NEXT_TARGET = 11, HYPER = 12;
 
     public EVNovaTouchControls(Context context) {
         super(context);
@@ -64,11 +64,12 @@ public final class EVNovaTouchControls extends View {
         if (inside(x, y, rx + dp(82), ry, dp(48))) return SECONDARY;
         if (inside(x, y, rx - dp(82), ry + dp(4), dp(44))) return AFTERBURNER;
 
-        float menuY = dp(82), menuStart = w * 0.36f, menuStep = dp(68);
+        float menuY = h - dp(58), menuStart = w / 2f - 2 * dp(68), menuStep = dp(68);
         if (inside(x, y, menuStart, menuY, dp(29))) return MAP;
         if (inside(x, y, menuStart + menuStep, menuY, dp(29))) return LAND;
         if (inside(x, y, menuStart + 2 * menuStep, menuY, dp(29))) return TARGET;
         if (inside(x, y, menuStart + 3 * menuStep, menuY, dp(29))) return NEXT_TARGET;
+        if (inside(x, y, menuStart + 4 * menuStep, menuY, dp(29))) return HYPER;
         return NONE;
     }
 
@@ -90,6 +91,7 @@ public final class EVNovaTouchControls extends View {
             case LAND: return KeyEvent.KEYCODE_L;
             case TARGET: return KeyEvent.KEYCODE_T;
             case NEXT_TARGET: return KeyEvent.KEYCODE_R;
+            case HYPER: return KeyEvent.KEYCODE_J;
             default: return 0;
         }
     }
@@ -151,11 +153,12 @@ public final class EVNovaTouchControls extends View {
         circle(canvas, rx + dp(82), ry, dp(48), "2ND");
         circle(canvas, rx - dp(82), ry + dp(4), dp(44), "Z");
 
-        float menuY = dp(82), menuStart = w * 0.36f, menuStep = dp(68);
+        float menuY = h - dp(58), menuStart = w / 2f - 2 * dp(68), menuStep = dp(68);
         circle(canvas, menuStart, menuY, dp(29), "MAP");
         circle(canvas, menuStart + menuStep, menuY, dp(29), "LAND");
         circle(canvas, menuStart + 2 * menuStep, menuY, dp(29), "TGT");
         circle(canvas, menuStart + 3 * menuStep, menuY, dp(29), "NEXT");
+        circle(canvas, menuStart + 4 * menuStep, menuY, dp(29), "HYPER");
     }
 
     @Override

@@ -217,43 +217,37 @@ static int watch_game(DWORD* code)
 }
 #endif
 
-int main(int argc, char** argv)
+int boot_run(const char* game_dir, const char* user_dir, const char* module_path, int argc, char** argv)
 {
-#ifdef _WIN32
-    DWORD ended;
-    if (argc >= 2 && watch_game(&ended))
-        ExitProcess(ended);
-#endif
     catch_crashes();
 #ifdef _WIN32
-    /* Windows' C library has no line buffering (_IOLBF buffers fully): unbuffered, so the log is
-     * whole however the game stops */
     setvbuf(stdout, NULL, _IONBF, 0);
-    setvbuf(stderr, NULL, _IONBF, 0); /* rt_log's: buffered too when it's a file */
+    setvbuf(stderr, NULL, _IONBF, 0);
 #else
     setvbuf(stdout, NULL, _IOLBF, 0);
 #endif
-    if (argc < 2)
+    if (!game_dir || !*game_dir)
     {
-        printf("usage: boot <EV Nova folder>\n");
+        printf("no game-data folder was supplied\\n");
         return 2;
     }
     char exe[1024];
-    snprintf(exe, sizeof exe, "%s%c" EXE_NAME, argv[1], plat_path_sep);
+    snprintf(exe, sizeof exe, "%s%c" EXE_NAME, game_dir, plat_path_sep);
 
 #ifdef XI_SPLIT
-    /* the host without the game: the game module the launcher made (EVN_MODULE), else one beside
-     * the program */
+    /* An explicit host path takes precedence over EVN_MODULE and the desktop beside-host default. */
     char mod[1024], err[1200];
-    if (getenv("EVN_MODULE") && *getenv("EVN_MODULE"))
-        snprintf(mod, sizeof mod, "%s", getenv("EVN_MODULE"));
+    const char* requested_module = module_path && *module_path ? module_path :
+        (getenv("EVN_MODULE") && *getenv("EVN_MODULE") ? getenv("EVN_MODULE") : NULL);
+    if (requested_module)
+        snprintf(mod, sizeof mod, "%s", requested_module);
     else
     {
-        snprintf(mod, sizeof mod, "%s", argv[0]);
+        snprintf(mod, sizeof mod, "%s", argv && argv[0] ? argv[0] : "");
         char* slash = strrchr(mod, '/');
 #ifdef _WIN32
-        if (strrchr(mod, '\\') > slash)
-            slash = strrchr(mod, '\\');
+        if (strrchr(mod, '\\\\') > slash)
+            slash = strrchr(mod, '\\\\');
 #endif
         snprintf(slash ? slash + 1 : mod, sizeof mod - (size_t)(slash ? slash + 1 - mod : 0), "ev_game.%s",
 #if defined(__APPLE__)
@@ -267,26 +261,24 @@ int main(int argc, char** argv)
     }
     if (!xi_game_load(mod, err, sizeof err))
     {
-        printf("cannot load the game: %s\n", err);
+        printf("cannot load the game: %s\\n", err);
         return 1;
     }
-    printf("game module %s (build %s)\n", mod, xi_game->build);
+    printf("game module %s (build %s)\\n", mod, xi_game->build);
 #endif
     if (!gwin_init())
     {
-        printf("cannot reserve the guest window\n");
+        printf("cannot reserve the guest window\\n");
         return 1;
     }
 #ifdef XI_SPLIT
     xi_game_bind();
 #endif
-    printf("guest window at %p\n", (void*)rt_guest_base);
+    printf("guest window at %p\\n", (void*)rt_guest_base);
     gt_init();
-    vfs_mount(GAME_DIR, argv[1]);
-    /* EVN_USER: the host folder behind the guest's C: drive (default ./evn-user), laid out as Wine
-     * does: drive_c\Windows (the game's prefs file lives there), drive_c\users\Player. The game
-     * folder is mounted over C:\EV Nova. */
-    const char* user = getenv("EVN_USER") ? getenv("EVN_USER") : "evn-user";
+    vfs_mount(GAME_DIR, game_dir);
+    const char* user = user_dir && *user_dir ? user_dir :
+        (getenv("EVN_USER") && *getenv("EVN_USER") ? getenv("EVN_USER") : "evn-user");
     char d[1024];
     static const char* const subs[] = { "", "/drive_c", "/drive_c/Windows", "/drive_c/Windows/System32", "/drive_c/users",
                                         "/drive_c/users/Player", "/drive_c/users/Player/Documents",
@@ -298,9 +290,9 @@ int main(int argc, char** argv)
         snprintf(d, sizeof d, "%s%s", user, subs[i]);
         plat_mkdir(d);
     }
-    snprintf(d, sizeof d, "%s/drive_c/", user); /* the trailing slash: "C:\\" maps onto it as a folder */
-    vfs_mount("C:\\", d);
-    k32_init(GAME_DIR, GAME_DIR "\\" EXE_NAME);
+    snprintf(d, sizeof d, "%s/drive_c/", user);
+    vfs_mount("C:\\\\", d);
+    k32_init(GAME_DIR, GAME_DIR "\\\\" EXE_NAME);
     k32_io_init();
     k32_misc_init();
     user32_init();
@@ -318,13 +310,28 @@ int main(int argc, char** argv)
     rt_set_native_handler(thunk_dispatch);
     if (!pe_load(exe))
         return 1;
-    msvcrt_bind(GAME_DIR "\\" EXE_NAME);
+    msvcrt_bind(GAME_DIR "\\\\" EXE_NAME);
     unsigned missing = thunk_report_missing();
-    printf("imports with no shim yet: %u (the run stops at the first one called)\n", missing);
-
-    pe_tls_callbacks(1); /* DLL_PROCESS_ATTACH */
-    /* The entry point takes no arguments and ends the process through ExitProcess. */
-    uint32_t r = guest_call(rt_image_oep, 0, NULL);
-    printf("the entry point returned %u\n", r);
+    printf("imports with no shim yet: %u (the run stops at the first one called)\\n", missing);
+    pe_tls_callbacks(1);
+    uint32_t result = guest_call(rt_image_oep, 0, NULL);
+    printf("the entry point returned %u\\n", result);
     return 0;
 }
+
+#ifndef __ANDROID__
+int main(int argc, char** argv)
+{
+#ifdef _WIN32
+    DWORD ended;
+    if (argc >= 2 && watch_game(&ended))
+        ExitProcess(ended);
+#endif
+    if (argc < 2)
+    {
+        printf("usage: boot <EV Nova folder>\\n");
+        return 2;
+    }
+    return boot_run(argv[1], getenv("EVN_USER"), getenv("EVN_MODULE"), argc, argv);
+}
+#endif

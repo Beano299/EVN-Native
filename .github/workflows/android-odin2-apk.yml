@@ -33,25 +33,28 @@ jobs:
       - name: Check out Android port
         uses: actions/checkout@v4
 
-      - name: Check out private game files
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ vars.EVN_GAME_FILES_REPO }}
-          token: ${{ secrets.EVN_GAME_FILES_TOKEN }}
-          path: inputs
-          persist-credentials: false
-          lfs: true
+      - name: Download private game-files release
+        env:
+          GH_TOKEN: ${{ secrets.EVN_GAME_FILES_TOKEN }}
+          GAME_REPO: ${{ vars.EVN_GAME_FILES_REPO }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/game-files" inputs
+          gh release download game-files \
+            --repo "$GAME_REPO" \
+            --pattern "EV_Nova_Community_Edition.zip" \
+            --dir "$RUNNER_TEMP/game-files"
+          unzip -q "$RUNNER_TEMP/game-files/EV_Nova_Community_Edition.zip" -d inputs
 
       - name: Verify private game files
         run: |
-          test -f "inputs/EV Nova.exe" || {
-            echo "::error::The private repository root must contain EV Nova.exe and the accompanying game data."
+          test -f "inputs/EV Nova/EV Nova.exe" || {
+            echo "::error::The game-files release ZIP must contain the EV Nova/ folder and EV Nova.exe."
             exit 1
           }
           python3 - <<'PY'
           import hashlib
           from pathlib import Path
-          exe = Path("inputs/EV Nova.exe")
+          exe = Path("inputs/EV Nova/EV Nova.exe")
           digest = hashlib.sha256(exe.read_bytes()).hexdigest()
           expected = "4fd5d9b4b98a0ea8ae479a582e0c353f30d75cb86816d1435cedaf591ceaef32"
           if digest != expected:
@@ -80,7 +83,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Generate game C and build APK
-        run: ./android/build-debug.sh "inputs"
+        run: ./android/build-debug.sh "inputs/EV Nova"
 
       - name: Upload Odin 2 debug APK
         uses: actions/upload-artifact@v4

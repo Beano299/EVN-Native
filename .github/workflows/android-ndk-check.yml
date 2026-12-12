@@ -43,6 +43,7 @@ jobs:
           test -x "$CC"
           "$CC" --version
           echo "Android syntax-check flags: -std=c11 -D_GNU_SOURCE -DRT_GUEST_WINDOW -DXI_SPLIT"
+          python3 tools/gen_builtin_fonts.py
 
           # Match the host's normal 64-bit guest-window build and its split-module mode.
           FLAGS=(
@@ -83,6 +84,7 @@ jobs:
             runtime/portable/music.c
             runtime/portable/movie_none.c
             runtime/portable/xi_load.c
+            runtime/portable/fonts.c
           )
 
           for source in "${SOURCES[@]}"; do

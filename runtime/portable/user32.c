@@ -750,7 +750,13 @@ static void pres_draw(void)
             return;
         }
         g_pres.tw = g_pres.w, g_pres.th = g_pres.h;
+        #if defined(__ANDROID__)
+        /* Android phones and handhelds are landscape-first: use the whole display for the
+         * original game's interface instead of leaving large letterbox bars around it. */
+        SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_STRETCH);
+#else
         SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+#endif
     }
     /* enlarged (the game's 1920 on a Retina screen's 3840, say): sharp pixels, as on the game's own
      * screen, not smoothed; shrunk (a small window): smoothed */
@@ -1596,6 +1602,18 @@ static int show_window(Wnd* w, int show)
         if (w->sdl)
         {
             SDL_ShowWindow(w->sdl);
+#if defined(__ANDROID__)
+            /* Show the game's main window across the Android landscape display from
+             * the title screen onward; keep SDL's input coordinates in sync. */
+            if (!w->parent)
+            {
+                SDL_SetWindowFullscreenMode(w->sdl, NULL);
+                SDL_SetWindowFullscreen(w->sdl, true);
+                SDL_SyncWindow(w->sdl);
+                note_shown(w);
+                g_pres.dirty = g_pres.px != NULL;
+            }
+#endif
             SDL_RaiseWindow(w->sdl);
             SDL_StartTextInput(w->sdl);
         }

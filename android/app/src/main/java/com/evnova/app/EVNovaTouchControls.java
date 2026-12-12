@@ -137,7 +137,7 @@ public final class EVNovaTouchControls extends View {
 
         float rx = w * 0.84f, ry = h * 0.78f;
         circle(canvas, rx, ry - dp(38), dp(37), "FIRE");
-        circle(canvas, rx + dp(74), ry, dp(37), "ALT");
+        circle(canvas, rx + dp(74), ry, dp(37), "2ND");
         circle(canvas, rx - dp(72), ry + dp(4), dp(29), "Z");
     }
 

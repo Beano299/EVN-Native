@@ -79,6 +79,56 @@ redistribute all game content. Engine/runtime development and a build that expec
 player to supply legally obtained game files can proceed separately, but this branch
 must not package or publish the proprietary game assets.
 
+## Latest implementation findings
+
+The shared runtime already initializes SDL3 video, events and gamepad support in
+`runtime/portable/user32.c`. It creates SDL windows and renderers, polls SDL events,
+and routes focus changes into the guest Win32 message layer. The existing
+`runtime/portable/input.c` translates SDL keyboard and gamepad events into the
+DirectInput-compatible state used by the game. This is the intended starting point
+for Odin 2 controls; a second Android-only renderer or controller stack is not planned.
+
+The Android work has also removed one known compiler incompatibility: the six bundled
+fonts are now converted by `tools/gen_builtin_fonts.py` into
+`build/builtin_fonts.h`, and `fonts.c` includes that generated header instead of
+using C23 `#embed`. The normal native build driver and Android syntax-check workflow
+invoke the generator. The updated workflow now includes `fonts.c` in its source list.
+This change is committed, but it is **not yet build-verified** because no fresh Actions
+run has been produced for the updated workflow.
+
+### Host integration boundary
+
+The current `tests/boot.c` is not an Android entry point. Its `main` requires a game
+folder argument, derives the executable and default module paths from desktop paths,
+creates a relative `evn-user` tree, mounts those paths into the guest filesystem, and
+then initializes the runtime. The Android host should preserve that initialization
+sequence while moving the path decisions out of the desktop-only `main`:
+
+- A shared host-start function should accept explicit game-data, writable-user and
+  game-module paths.
+- Desktop `main` should keep its current command-line behavior and call that function.
+- The Android SDL activity should launch the same native host with paths obtained from
+  Android's app context; pilots, preferences and logs must live in app-private storage.
+- The Android module must be packaged and loaded from a location permitted by Android's
+  native-library loading rules. Do not assume a desktop executable directory or current
+  working directory.
+- SDL's Android activity should own lifecycle integration. Pause/resume and audio
+  interruption must be checked against the guest's focus handling before declaring it
+  safe to background the app.
+
+### Immediate implementation sequence
+
+1. Refactor the boot sequence into a reusable host-start function with explicit paths.
+2. Add an SDL3 Android Gradle project and an `arm64-v8a` NDK/CMake build for the
+   runtime and game module. Use SDL's supported Android activity integration.
+3. Resolve actual NDK compile and link failures, including Android-specific POSIX,
+   dynamic-loading and filesystem differences.
+4. Launch with a minimal legally distributable app shell and verify the first frame
+   before adding touchscreen overlays.
+5. Add app-private save paths, SAF import for plug-ins/TCs, lifecycle handling and
+   Odin 2 controller validation.
+6. Produce a debug APK in CI only after the native target builds reproducibly.
+
 ## Status
 
 This branch currently contains planning and acceptance criteria only. No Android source

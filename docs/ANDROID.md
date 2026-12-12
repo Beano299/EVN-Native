@@ -27,8 +27,9 @@ game.
 - [x] Android NDK syntax checks passed for launcher and POSIX platform sources.
 - [x] SDL 3.4.16 and the complete portable runtime compile for Android ARM64;
       CMake produced `libevn_runtime.a`.
-- [x] Gradle 8.12 / Android Gradle Plugin 8.7.3 successfully compiled the app
-      resources, manifest and all SDL Java support sources.
+- [x] Gradle 8.12 / Android Gradle Plugin 8.7.3 Java compilation passed for the
+      Android activity and SDL Java support sources.
+- [x] Android helper scripts pass Bash syntax validation.
 - [ ] Link the monolithic native game library from local generated game C.
 - [ ] Package a debug APK from a checkout with locally generated game source.
 - [ ] Install and launch on AYN Odin 2; verify first frame and aspect ratio.
@@ -105,8 +106,10 @@ real pause/resume and audio-interruption behaviour still needs device testing.
 ## Current status
 
 The Android Gradle project, SDL Java glue, manifest, Gradle wrapper and NDK CMake target
-are committed. The latest branch commit (`fe5e9d69`) has all four Android CI workflows green:
-Android host entry compatibility, Android NDK compatibility, Gradle/SDL Java
-compilation, and the SDL3 + portable-runtime ARM64 CMake build. The final game library and playable
-APK still require the local translated CE r4 C source. No APK containing the game has
-yet been built, and no Odin 2 hardware test has been performed.
+are committed. The latest branch commit (`63c3f435`) has all four Android CI workflows green:
+Android host entry compatibility (including helper-script syntax), Android NDK
+compatibility, Gradle/SDL Java compilation, and the SDL3 + portable-runtime ARM64
+CMake build. These checks validate the Android shell and portable runtime, not the
+translated game C. The final game library and playable APK still require the local
+translated CE r4 C source. No APK containing the game has yet been built, and no
+Odin 2 hardware test has been performed.

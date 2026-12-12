@@ -1,0 +1,55 @@
+# Android port implementation roadmap
+
+This file tracks planned work for the EV Nova Android/Odin 2 build. It is a planning document; an item is not complete until it has been implemented and tested on a device.
+
+## Priority 1 — Stabilise the current EV Nova Android build
+
+- [ ] Fix AYN Odin 2 built-in physical controls. Current APK #14 has working on-screen controls, but the user reports that physical controls do not work. Diagnose Android input-device detection, key events, joystick axes/buttons, and the game's DirectInput device selection before changing mappings.
+- [ ] Verify 2ND and Z actions on the Odin 2.
+- [ ] Verify MAP, LAND, TGT, NEXT and HYPER actions with physical controls.
+- [ ] Verify touch controls remain available and do not block physical input.
+- [ ] Improve title-screen sizing and in-game text readability; verify on both Odin 2 and Samsung XCover 7.
+- [ ] Verify the original EV Nova launcher artwork is used by the installed APK.
+
+## Priority 2 — Add selectable EV scenarios
+
+Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in its own directory. Do not overwrite the existing EV Nova installation or mix scenario plug-ins.
+
+### EV Classic for Nova 1.1.6
+
+- [ ] Add as a separate selectable scenario.
+- [ ] Package the supplied `Nova Files` resources: `EV Data.rez`, `EV Fixes.rez`, `EV Graphics.rez`, `EV Sounds.rez`, and `EV Titles.rez`.
+- [ ] Include its supplied `Sillycon.ttf` and test the interface font on Android.
+- [ ] Test its optional `EV Manual Flares.rez` and `EV AI Rocket Hack.rez` plug-ins separately.
+- [ ] Test the supplied intro video and music on Android.
+- [ ] Preserve its own `Pilots` and plug-in folders.
+- Source instructions require EV Nova Community Edition r4 or later (or EV Nova mod 4 or later).
+
+### EV Override for Nova 1.1.6
+
+- [ ] Add as a separate selectable scenario.
+- [ ] Package its supplied `Override Data 1.rez`, `Override Data 2.rez`, `Override Fixes.rez`, `Override Graphics.rez`, `Override Sounds.rez`, and `Override Titles.rez`.
+- [ ] Include its supplied `Sillycon.ttf` and test the interface font on Android.
+- [ ] Test optional `EVO Random Mission Fix.rez` and `EVO AI Rocket Hack.rez` plug-ins separately.
+- [ ] Test the supplied intro video and music on Android.
+- [ ] Preserve its own pilots and plug-in folders.
+- Source instructions require EV Nova Community Edition r4 or later (or EV Nova mod 4 or later).
+
+## Priority 3 — rEV 1.1 enhancement for EV Classic
+
+- [ ] Offer rEV as an optional add-on to EV Classic, not as a standalone scenario.
+- [ ] Follow the supplied installation instructions: install the latest EV Classic for Nova first, then place selected .rez files in that scenario's plug-ins folder.
+- [ ] Include `rEV Base.rez`, `rEV Ships.rez`, `rEV Universe.rez`, and `rEV Yards.rez` in the tested base configuration.
+- [ ] Offer optional `rEV Data.rez` and `rEV xData.rez) separately and test compatibility.
+- [ ] Offer `rEV XL Ships 1.rez` and `rEV XL Ships 2.rez` only with the xData configuration, as recommended by the supplied readme.
+- [ ] Retain the included rEV graphics licence and required creator credits in any redistributed package.
+- [ ] Test each add-on combination for resource conflicts, startup stability and gameplay.
+
+## Acceptance checks
+
+- [ ] Each scenario launches independently from the in-app selector.
+- [ ] Switching scenarios does not mix or delete pilots, saves, plug-ins or settings.
+- [ ] Original EV Nova still launches unchanged.
+- [ ] Touch and physical controls work in menus and gameplay.
+- [ ] Fonts, graphics, audio and intro media are checked on actual Android hardware.
+- [ ] Only mark a scenario as supported after testing on the Odin 2 and a second Android device.

@@ -27,6 +27,8 @@ game.
 - [x] Android NDK syntax checks passed for launcher and POSIX platform sources.
 - [x] SDL 3.4.16 and the complete portable runtime compile for Android ARM64;
       CMake produced `libevn_runtime.a`.
+- [x] Android game-library CMake target uses C11 and caps Ninja compile concurrency at two
+      translated source files to reduce memory pressure (full game link still pending).
 - [x] Gradle 8.12 / Android Gradle Plugin 8.7.3 Java compilation passed for the
       Android activity and SDL Java support sources.
 - [x] Android helper scripts pass Bash syntax validation.

@@ -197,6 +197,19 @@ void input_sdl_event(const void* ev)
             SDL_CloseGamepad(p);
         break;
     }
+    case SDL_EVENT_JOYSTICK_ADDED:
+        if (!SDL_IsGamepad(e->jdevice.which) && !SDL_OpenJoystick(e->jdevice.which))
+            rt_log("[recomp] input: cannot open joystick: %s\\n", SDL_GetError());
+        else if (!SDL_IsGamepad(e->jdevice.which))
+            rt_log("[recomp] input: generic joystick %s\\n", SDL_GetJoystickNameForID(e->jdevice.which));
+        break;
+    case SDL_EVENT_JOYSTICK_REMOVED:
+    {
+        SDL_Joystick* p = SDL_GetJoystickFromID(e->jdevice.which);
+        if (p)
+            SDL_CloseJoystick(p);
+        break;
+    }
     default: break;
     }
     void (*notify)(int) = kind >= 0 ? g_ring[kind].notify : NULL;
@@ -277,8 +290,28 @@ void input_set_notify(int kind, void (*fn)(int kind))
     unlock();
 }
 
-/* --- gamepads -------------------------------------------------------------------------------------- */
-static SDL_Gamepad* pad(int index)
+/* --- gamepads and generic joysticks --------------------------------------------------------------- */
+static SDL_Joystick* generic_pad(int index)
+{
+    int n = 0, found = 0;
+    SDL_JoystickID* ids = SDL_GetJoysticks(&n);
+    SDL_Joystick* p = NULL;
+    for (int i = 0; ids && i < n; ++i)
+    {
+        if (SDL_IsGamepad(ids[i]))
+            continue;
+        if (found++ == index)
+        {
+            p = SDL_GetJoystickFromID(ids[i]);
+            if (!p) p = SDL_OpenJoystick(ids[i]);
+            break;
+        }
+    }
+    SDL_free(ids);
+    return p;
+}
+
+static SDL_Gamepad* gamepad(int index)
 {
     int n = 0;
     SDL_JoystickID* ids = SDL_GetGamepads(&n);
@@ -287,84 +320,159 @@ static SDL_Gamepad* pad(int index)
     return p;
 }
 
-int input_pad_count(void)
+static int gamepad_count(void)
 {
     int n = 0;
     SDL_free(SDL_GetGamepads(&n));
     return n;
 }
 
+static int is_gamepad_index(int index) { return index >= 0 && index < gamepad_count(); }
+
+int input_pad_count(void)
+{
+    int n = 0, total = 0;
+    SDL_JoystickID* ids = SDL_GetJoysticks(&n);
+    for (int i = 0; ids && i < n; ++i)
+        if (SDL_IsGamepad(ids[i]) || SDL_GetJoystickFromID(ids[i]))
+            ++total;
+    SDL_free(ids);
+    return total;
+}
+
 const char* input_pad_name(int index)
 {
-    SDL_Gamepad* p = pad(index);
-    return p ? SDL_GetGamepadName(p) : NULL;
+    if (index < 0) return NULL;
+    if (is_gamepad_index(index))
+    {
+        SDL_Gamepad* p = gamepad(index);
+        return p ? SDL_GetGamepadName(p) : NULL;
+    }
+    SDL_Joystick* p = generic_pad(index - gamepad_count());
+    return p ? SDL_GetJoystickName(p) : NULL;
 }
 
 static int16_t flip(int16_t v) { return v == -32768 ? 32767 : (int16_t)-v; }
 
+static int generic_button(SDL_Joystick* p, int index)
+{
+    return p && SDL_GetNumJoystickButtons(p) > index && SDL_GetJoystickButton(p, index);
+}
+
+static uint32_t generic_pov(SDL_Joystick* p)
+{
+    if (!p || SDL_GetNumJoystickHats(p) < 1) return 0xFFFFFFFFu;
+    Uint8 h = SDL_GetJoystickHat(p, 0);
+    int dx = (h & SDL_HAT_RIGHT ? 1 : 0) - (h & SDL_HAT_LEFT ? 1 : 0);
+    int dy = (h & SDL_HAT_DOWN ? 1 : 0) - (h & SDL_HAT_UP ? 1 : 0);
+    if (!dx && !dy) return 0xFFFFFFFFu;
+    static const uint32_t angle[3][3] = {
+        { 31500, 0, 4500 }, { 27000, 0xFFFFFFFFu, 9000 }, { 22500, 18000, 13500 }
+    };
+    return angle[dy + 1][dx + 1];
+}
+
 int input_xpad(int index, XPad* x)
 {
-    SDL_Gamepad* p = pad(index);
     memset(x, 0, sizeof *x);
-    if (!p)
-        return 0;
-    static const struct
+    if (index < 0) return 0;
+    if (is_gamepad_index(index))
     {
-        SDL_GamepadButton b;
-        uint16_t bit;
-    } MAP[] = {
-        { SDL_GAMEPAD_BUTTON_DPAD_UP, 0x0001 },      { SDL_GAMEPAD_BUTTON_DPAD_DOWN, 0x0002 },
-        { SDL_GAMEPAD_BUTTON_DPAD_LEFT, 0x0004 },    { SDL_GAMEPAD_BUTTON_DPAD_RIGHT, 0x0008 },
-        { SDL_GAMEPAD_BUTTON_START, 0x0010 },        { SDL_GAMEPAD_BUTTON_BACK, 0x0020 },
-        { SDL_GAMEPAD_BUTTON_LEFT_STICK, 0x0040 },   { SDL_GAMEPAD_BUTTON_RIGHT_STICK, 0x0080 },
-        { SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 0x0100 }, { SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 0x0200 },
-        { SDL_GAMEPAD_BUTTON_SOUTH, 0x1000 },        { SDL_GAMEPAD_BUTTON_EAST, 0x2000 },
-        { SDL_GAMEPAD_BUTTON_WEST, 0x4000 },         { SDL_GAMEPAD_BUTTON_NORTH, 0x8000 },
-    };
-    for (size_t i = 0; i < sizeof MAP / sizeof MAP[0]; ++i)
-        if (SDL_GetGamepadButton(p, MAP[i].b))
-            x->buttons |= MAP[i].bit;
-    x->lt = (uint8_t)(SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) >> 7);
-    x->rt = (uint8_t)(SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) >> 7);
-    x->lx = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFTX);
-    x->ly = flip(SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFTY)); /* SDL: down is positive */
-    x->rx = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHTX);
-    x->ry = flip(SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHTY));
+        SDL_Gamepad* p = gamepad(index);
+        if (!p) return 0;
+        static const struct { SDL_GamepadButton b; uint16_t bit; } MAP[] = {
+            { SDL_GAMEPAD_BUTTON_DPAD_UP, 0x0001 }, { SDL_GAMEPAD_BUTTON_DPAD_DOWN, 0x0002 },
+            { SDL_GAMEPAD_BUTTON_DPAD_LEFT, 0x0004 }, { SDL_GAMEPAD_BUTTON_DPAD_RIGHT, 0x0008 },
+            { SDL_GAMEPAD_BUTTON_START, 0x0010 }, { SDL_GAMEPAD_BUTTON_BACK, 0x0020 },
+            { SDL_GAMEPAD_BUTTON_LEFT_STICK, 0x0040 }, { SDL_GAMEPAD_BUTTON_RIGHT_STICK, 0x0080 },
+            { SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 0x0100 }, { SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 0x0200 },
+            { SDL_GAMEPAD_BUTTON_SOUTH, 0x1000 }, { SDL_GAMEPAD_BUTTON_EAST, 0x2000 },
+            { SDL_GAMEPAD_BUTTON_WEST, 0x4000 }, { SDL_GAMEPAD_BUTTON_NORTH, 0x8000 },
+        };
+        for (size_t i = 0; i < sizeof MAP / sizeof MAP[0]; ++i)
+            if (SDL_GetGamepadButton(p, MAP[i].b)) x->buttons |= MAP[i].bit;
+        x->lt = (uint8_t)(SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) >> 7);
+        x->rt = (uint8_t)(SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) >> 7);
+        x->lx = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFTX);
+        x->ly = flip(SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFTY));
+        x->rx = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHTX);
+        x->ry = flip(SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHTY));
+        return 1;
+    }
+    SDL_Joystick* p = generic_pad(index - gamepad_count());
+    if (!p) return 0;
+    /* Standard Android raw order: face buttons, shoulders, menu and stick clicks. */
+    if (generic_button(p, 0)) x->buttons |= 0x1000;
+    if (generic_button(p, 1)) x->buttons |= 0x2000;
+    if (generic_button(p, 2)) x->buttons |= 0x4000;
+    if (generic_button(p, 3)) x->buttons |= 0x8000;
+    if (generic_button(p, 4)) x->buttons |= 0x0100;
+    if (generic_button(p, 5)) x->buttons |= 0x0200;
+    if (generic_button(p, 6)) x->buttons |= 0x0020;
+    if (generic_button(p, 7)) x->buttons |= 0x0010;
+    if (generic_button(p, 8)) x->buttons |= 0x0040;
+    if (generic_button(p, 9)) x->buttons |= 0x0080;
+    if (SDL_GetNumJoystickAxes(p) > 0) x->lx = SDL_GetJoystickAxis(p, 0);
+    if (SDL_GetNumJoystickAxes(p) > 1) x->ly = flip(SDL_GetJoystickAxis(p, 1));
+    if (SDL_GetNumJoystickAxes(p) > 2) x->rx = SDL_GetJoystickAxis(p, 2);
+    if (SDL_GetNumJoystickAxes(p) > 3) x->ry = flip(SDL_GetJoystickAxis(p, 3));
+    if (SDL_GetNumJoystickAxes(p) > 4) x->lt = (uint8_t)((SDL_GetJoystickAxis(p, 4) + 32768) >> 8);
+    if (SDL_GetNumJoystickAxes(p) > 5) x->rt = (uint8_t)((SDL_GetJoystickAxis(p, 5) + 32768) >> 8);
     return 1;
 }
 
 void input_rumble(int index, uint16_t low, uint16_t high)
 {
-    SDL_Gamepad* p = pad(index);
-    if (p)
-        SDL_RumbleGamepad(p, low, high, (low || high) ? 0xFFFFFFFFu : 0);
+    if (index < 0 || !is_gamepad_index(index)) return;
+    SDL_Gamepad* p = gamepad(index);
+    if (p) SDL_RumbleGamepad(p, low, high, (low || high) ? 0xFFFFFFFFu : 0);
 }
 
 int input_pad_state(int index, PadState* s)
 {
-    SDL_Gamepad* p = pad(index);
     memset(s, 0, sizeof *s);
     s->pov = 0xFFFFFFFFu;
-    if (!p)
-        return 0;
-    s->x = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFTX);
-    s->y = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFTY);
-    s->rx = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHTX);
-    s->ry = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHTY);
-    /* triggers 0..32767 each: one axis, as XInput devices show in DirectInput */
-    s->z = (SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) - SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) / 2;
-    static const SDL_GamepadButton order[11] = { SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST,
-        SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_BACK,
-        SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_GAMEPAD_BUTTON_GUIDE };
-    for (int i = 0; i < 11; ++i)
-        s->buttons[i] = SDL_GetGamepadButton(p, order[i]) ? 0x80 : 0;
-    int up = SDL_GetGamepadButton(p, SDL_GAMEPAD_BUTTON_DPAD_UP), down = SDL_GetGamepadButton(p, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-    int left = SDL_GetGamepadButton(p, SDL_GAMEPAD_BUTTON_DPAD_LEFT), right = SDL_GetGamepadButton(p, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
-    int dx = right - left, dy = down - up;
-    if (dx || dy)
+    if (index < 0) return 0;
+    if (is_gamepad_index(index))
     {
-        static const uint32_t angle[3][3] = { { 31500, 0, 4500 }, { 27000, 0xFFFFFFFFu, 9000 }, { 22500, 18000, 13500 } };
-        s->pov = angle[dy + 1][dx + 1];
+        SDL_Gamepad* p = gamepad(index);
+        if (!p) return 0;
+        s->x = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFTX);
+        s->y = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFTY);
+        s->rx = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHTX);
+        s->ry = SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHTY);
+        s->z = (SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) - SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) / 2;
+        static const SDL_GamepadButton order[11] = {
+            SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST,
+            SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,
+            SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_STICK,
+            SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_GAMEPAD_BUTTON_GUIDE
+        };
+        for (int i = 0; i < 11; ++i)
+            s->buttons[i] = SDL_GetGamepadButton(p, order[i]) ? 0x80 : 0;
+        int up = SDL_GetGamepadButton(p, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        int down = SDL_GetGamepadButton(p, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        int left = SDL_GetGamepadButton(p, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+        int right = SDL_GetGamepadButton(p, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+        int dx = right - left, dy = down - up;
+        if (dx || dy)
+        {
+            static const uint32_t angle[3][3] = {
+                { 31500, 0, 4500 }, { 27000, 0xFFFFFFFFu, 9000 }, { 22500, 18000, 13500 }
+            };
+            s->pov = angle[dy + 1][dx + 1];
+        }
+        return 1;
     }
+    SDL_Joystick* p = generic_pad(index - gamepad_count());
+    if (!p) return 0;
+    if (SDL_GetNumJoystickAxes(p) > 0) s->x = SDL_GetJoystickAxis(p, 0);
+    if (SDL_GetNumJoystickAxes(p) > 1) s->y = SDL_GetJoystickAxis(p, 1);
+    if (SDL_GetNumJoystickAxes(p) > 2) s->rx = SDL_GetJoystickAxis(p, 2);
+    if (SDL_GetNumJoystickAxes(p) > 3) s->ry = SDL_GetJoystickAxis(p, 3);
+    if (SDL_GetNumJoystickAxes(p) > 4) s->z = SDL_GetJoystickAxis(p, 4);
+    for (int i = 0; i < 11; ++i)
+        s->buttons[i] = generic_button(p, i) ? 0x80 : 0;
+    s->pov = generic_pov(p);
     return 1;
 }

@@ -116,6 +116,14 @@ sequence while moving the path decisions out of the desktop-only `main`:
   interruption must be checked against the guest's focus handling before declaring it
   safe to background the app.
 
+The boot sequence has now been factored into `boot_run(game_dir, user_dir, module_path,
+argc, argv)`, declared in `tests/boot.h`. The desktop `main` keeps its existing
+command-line interface and delegates to this function; an Android build can compile
+the shared host with `__ANDROID__` defined (suppressing the desktop `main`) and call
+`boot_run` with paths from its app context. An explicit game-module path now takes
+precedence over `EVN_MODULE`. This is a host refactor only: there is not yet an Android
+caller, and it has not been compiled or run on Android.
+
 ### Immediate implementation sequence
 
 1. Refactor the boot sequence into a reusable host-start function with explicit paths.

@@ -20,6 +20,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __ANDROID__
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#endif
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -53,7 +57,10 @@
  * (kobj.c); 0 when that isn't the case. */
 int k_thread_fault(void);
 
-#ifndef _WIN32
+#if defined(__ANDROID__)
+/* SDLActivity owns Android lifecycle and signal handling. */
+static void catch_crashes(void) { }
+#elif !defined(_WIN32)
 /* SIGUSR2: this thread's native stack (translated functions are f_<guest address>) */
 static void on_stack_request(int sig)
 {
@@ -334,5 +341,38 @@ int main(int argc, char** argv)
         return 2;
     }
     return boot_run(argv[1], getenv("EVN_USER"), getenv("EVN_MODULE"), argc, argv);
+}
+#endif
+#ifdef __ANDROID__
+/* SDLActivity calls this exported entry point after loading the native library.
+ * Game files are user-supplied in the app-specific external files directory;
+ * saves and preferences stay in private internal storage. */
+SDLMAIN_DECLSPEC int SDL_main(int argc, char** argv)
+{
+    const char* external = SDL_GetAndroidExternalStoragePath();
+    const char* internal = SDL_GetAndroidInternalStoragePath();
+    if (!external || !internal)
+    {
+        SDL_Log("EV Nova: Android storage paths are unavailable: %s", SDL_GetError());
+        return 2;
+    }
+    char game_dir[1024], user_dir[1024];
+    if (snprintf(game_dir, sizeof game_dir, "%s/EV Nova", external) >= (int)sizeof game_dir ||
+        snprintf(user_dir, sizeof user_dir, "%s/evn-user", internal) >= (int)sizeof user_dir)
+    {
+        SDL_Log("EV Nova: Android storage path is too long");
+        return 2;
+    }
+    plat_mkdir(game_dir);
+    plat_mkdir(user_dir);
+    char exe[1100];
+    snprintf(exe, sizeof exe, "%s/EV Nova.exe", game_dir);
+    PlatStat st;
+    if (!plat_stat(exe, &st) || st.is_dir)
+    {
+        SDL_Log("EV Nova: place your legally obtained game files in: %s", game_dir);
+        return 2;
+    }
+    return boot_run(game_dir, user_dir, NULL, argc, argv);
 }
 #endif

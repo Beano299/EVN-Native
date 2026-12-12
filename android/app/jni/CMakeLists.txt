@@ -4,7 +4,7 @@ project(EVNovaAndroid LANGUAGES C)
 include(FetchContent)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
-set(EVN_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../.." )
+set(EVN_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../" )
 get_filename_component(EVN_ROOT "${EVN_ROOT}" ABSOLUTE)
 
 execute_process(

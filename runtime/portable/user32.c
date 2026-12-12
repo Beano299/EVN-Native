@@ -758,6 +758,12 @@ static void pres_draw(void)
         SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 #endif
     }
+    /* Android may enter fullscreen after the presenter/texture was first created. Reapply
+     * the presentation on every frame so SDL recalculates the full-screen destination after
+     * the window changes size; otherwise the original 4:3 menu can remain letterboxed. */
+#if defined(__ANDROID__)
+    SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_STRETCH);
+#endif
     /* enlarged (the game's 1920 on a Retina screen's 3840, say): sharp pixels, as on the game's own
      * screen, not smoothed; shrunk (a small window): smoothed */
     int ow = 0, oh = 0;

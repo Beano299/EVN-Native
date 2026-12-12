@@ -26,6 +26,28 @@ The native CMake target defaults to `EVN_BUILD_GAME=ON`. It deliberately stops
 with a clear error if `generated/c` is absent: a shell-only APK would not be a
 working game and must not be presented as one.
 
+
+## One-command local build
+
+After unzipping your own EV Nova Community Edition archive, run this from the
+repository root:
+
+```sh
+./android/build-debug.sh
+```
+
+If the game folder is elsewhere, pass its path:
+
+```sh
+./android/build-debug.sh "/path/to/EV Nova"
+```
+
+The script checks the executable against the committed CE r4 SHA-256 before
+using the existing metadata, builds the Rust recompiler, generates
+`generated/c` locally and then assembles the Android debug APK. It does not
+upload game files or generated code to GitHub. The expected APK output is
+`android/app/build/outputs/apk/debug/app-debug.apk`.
+
 ## Native architecture
 
 - `app/src/main/java/com/evnova/app/EVNovaActivity.java` subclasses SDL's

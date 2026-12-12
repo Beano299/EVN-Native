@@ -124,20 +124,38 @@ the shared host with `__ANDROID__` defined (suppressing the desktop `main`) and 
 precedence over `EVN_MODULE`. This is a host refactor only: there is not yet an Android
 caller, and it has not been compiled or run on Android.
 
+### SDL3 Android entry point and app shell
+
+The native host now provides an Android-only exported `SDL_main()` entry point.
+It obtains the app-specific external files directory and private internal files
+directory through SDL3's Android system APIs, expects the player to place their
+legally obtained game folder at `EV Nova/EV Nova.exe` under the former, and puts
+the writable guest `C:\\` tree under `evn-user/` in the latter. It deliberately
+does not bundle game data or request broad storage permissions.
+
+A small Android activity subclass and landscape manifest have also been added under
+`android/app/src/main`. The activity delegates lifecycle and input integration to
+SDL3's `SDLActivity`. These files are an overlay for SDL3's official Android project
+template, not a complete Gradle project: the SDL Java/JNI glue, Gradle wrapper and
+NDK CMake target are still missing. The entry point and Android shell have not yet
+been compiled, packaged or device-tested.
+
 ### Immediate implementation sequence
 
-1. Refactor the boot sequence into a reusable host-start function with explicit paths.
-2. Add an SDL3 Android Gradle project and an `arm64-v8a` NDK/CMake build for the
-   runtime and game module. Use SDL's supported Android activity integration.
+1. Keep the shared `boot_run()` entry and validate it with a native Android compile.
+2. Bring in the matching SDL3 Android project glue and finish the Gradle/NDK target for
+   `arm64-v8a`; the current activity/manifest are only an overlay.
 3. Resolve actual NDK compile and link failures, including Android-specific POSIX,
-   dynamic-loading and filesystem differences.
+   dynamic-loading and filesystem differences. Prefer a monolithic native library for
+   the first Android build unless the game-module loader is proven to work on-device.
 4. Launch with a minimal legally distributable app shell and verify the first frame
    before adding touchscreen overlays.
-5. Add app-private save paths, SAF import for plug-ins/TCs, lifecycle handling and
-   Odin 2 controller validation.
+5. Add SAF import for game folders and plug-ins/TCs, lifecycle handling and Odin 2
+   controller validation.
 6. Produce a debug APK in CI only after the native target builds reproducibly.
 
 ## Status
 
-This branch currently contains planning and acceptance criteria only. No Android source
-integration has been completed, no APK has been built, and no device test has been run.
+This branch now contains an SDL_main bridge, Android activity/manifest overlay, and shared
+host-start code. The Gradle project and NDK build target are still incomplete; no APK has
+been built and no device test has been run.

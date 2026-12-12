@@ -767,7 +767,7 @@ class SDLGenericMotionListener_API14 implements View.OnGenericMotionListener {
     // Generic Motion (mouse hover, joystick...) events go here
     @Override
     public boolean onGenericMotion(View v, MotionEvent event) {
-        if (event.getSource() == InputDevice.SOURCE_JOYSTICK)
+        if ((event.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK) == InputDevice.SOURCE_CLASS_JOYSTICK)
             return SDLControllerManager.handleJoystickMotionEvent(event);
 
         float x, y;

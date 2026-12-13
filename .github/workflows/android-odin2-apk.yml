@@ -7,6 +7,7 @@ on:
       - android/odin2-native
     paths:
       - '.github/workflows/android-odin2-apk.yml'
+      - 'android/app/src/main/java/com/evnova/app/**'
 
 permissions:
   contents: read

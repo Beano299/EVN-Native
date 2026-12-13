@@ -25,7 +25,7 @@ public final class EVNovaTouchControls extends View {
     private static final int NONE=0, UP=1, DOWN=2, LEFT=3, RIGHT=4, FIRE=5,
         SECONDARY=6, AFTERBURNER=7, MAP=8, LAND=9, TARGET=10, NEXT_TARGET=11, HYPER=12, ESC=13, SPEED=14, INFO=15, SYSTEM=16;
     private static final int MODE_DPAD=0, MODE_STICK=1;
-    private static final int[] CONTROLS={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,HYPER,ESC,SPEED,MAP,INFO,SYSTEM};
+    private static final int[] CONTROLS={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM};
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseIntArray heldKeys=new SparseIntArray();
     private final SharedPreferences prefs;
@@ -57,7 +57,7 @@ public final class EVNovaTouchControls extends View {
             case UP:case DOWN:case LEFT:case RIGHT:case AFTERBURNER:return w*.17f;
             case FIRE:case SECONDARY:return w*.76f-dp(40);
             case TARGET:return w*.76f-dp(112);
-            case LAND:case HYPER:return w*.76f+dp(36);
+            case LAND:case NEXT_TARGET:case HYPER:return w*.76f+dp(36);
             case ESC:return dp(18);
             case SPEED:return dp(84);
             case MAP:return w*.54f;
@@ -73,7 +73,8 @@ public final class EVNovaTouchControls extends View {
             case DOWN:return h*.78f+dp(58);
             case LEFT:case RIGHT:return h*.78f;
             case AFTERBURNER:return h*.78f-dp(132);
-            case FIRE:case HYPER:return h*.78f+dp(48);
+            case FIRE:case NEXT_TARGET:return h*.78f+dp(48);
+            case HYPER:return h*.78f+dp(112);
             case SECONDARY:case LAND:return h*.78f-dp(36);
             case TARGET:return h*.78f-dp(106);
             default:return dp(66);
@@ -113,7 +114,7 @@ public final class EVNovaTouchControls extends View {
             case FIRE:return "PRI";case SECONDARY:return "2ND";case AFTERBURNER:return "AFTER";
             case MAP:return "MAP";case LAND:return "LND";case TARGET:return "TGT";case NEXT_TARGET:return "NEXT";
             case HYPER:return "JMP";case ESC:return "ESC";case SPEED:return speedLatched?"2X ON":"2X";
-            case INFO:return "INFO";case SYSTEM:return "SYS";default:return "";}
+            case NEXT_TARGET:return "NEXT";case INFO:return "INFO";case SYSTEM:return "SYS";default:return "";}
     }
     private void down(int pointer,int control){
         int key=keyFor(control);

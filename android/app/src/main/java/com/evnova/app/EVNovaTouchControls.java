@@ -15,6 +15,7 @@ import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.SeekBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.util.SparseIntArray;
 
@@ -166,7 +167,9 @@ public final class EVNovaTouchControls extends View {
         Button quitButton=new Button(getContext());quitButton.setText("Quit game");quitButton.setAllCaps(false);panel.addView(quitButton);
         quitButton.setOnClickListener(v->new AlertDialog.Builder(getContext()).setTitle("Quit EV Nova?").setMessage("Close the game and return to Android?").setNegativeButton("Cancel",null).setPositiveButton("Quit",(d,w)->{if(getContext() instanceof android.app.Activity)((android.app.Activity)getContext()).finishAffinity();}).show());
         TextView note=new TextView(getContext());note.setText("At 0%, controls are invisible but remain active for the Odin 2 button mapper.");note.setTextSize(12);note.setPadding(0,dpInt(8),0,0);panel.addView(note);
-        new AlertDialog.Builder(getContext()).setTitle("Touch control settings").setView(panel).setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
+        ScrollView settingsScroll=new ScrollView(getContext());settingsScroll.setFillViewport(true);
+        settingsScroll.setVerticalScrollBarEnabled(true);settingsScroll.addView(panel);
+        new AlertDialog.Builder(getContext()).setTitle("Touch control settings").setView(settingsScroll).setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
             mode=group.getCheckedRadioButtonId()==1002?MODE_STICK:MODE_DPAD;opacity=opacitySlider.getProgress();
             prefs.edit().putInt("mode",mode).putInt("opacity",opacity).apply();for(int c=1;c<=16;c++)saveControl(c);invalidate();
         }).show();

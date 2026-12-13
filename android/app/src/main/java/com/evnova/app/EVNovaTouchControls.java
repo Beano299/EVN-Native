@@ -114,7 +114,7 @@ public final class EVNovaTouchControls extends View {
             case FIRE:return "PRI";case SECONDARY:return "2ND";case AFTERBURNER:return "AFTER";
             case MAP:return "MAP";case LAND:return "LND";case TARGET:return "TGT";case NEXT_TARGET:return "NEXT";
             case HYPER:return "JMP";case ESC:return "ESC";case SPEED:return speedLatched?"2X ON":"2X";
-            case NEXT_TARGET:return "NEXT";case INFO:return "INFO";case SYSTEM:return "SYS";default:return "";}
+            case INFO:return "INFO";case SYSTEM:return "SYS";default:return "";}
     }
     private void down(int pointer,int control){
         int key=keyFor(control);

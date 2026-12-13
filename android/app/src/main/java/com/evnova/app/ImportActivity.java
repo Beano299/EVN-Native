@@ -273,7 +273,7 @@ public final class ImportActivity extends Activity {
         for(String name:selected)plugins.put(name);
         org.json.JSONObject json=new org.json.JSONObject();json.put("plugins",plugins);
         try(Writer out=new OutputStreamWriter(new FileOutputStream(config),java.nio.charset.StandardCharsets.UTF_8)){
-            out.write(json.toString(2));out.write("\\n");
+            out.write(json.toString(2));out.write("\n");
         }
     }
     private void copyFile(File from,File to)throws Exception{

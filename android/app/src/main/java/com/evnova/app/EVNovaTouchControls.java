@@ -58,7 +58,7 @@ public final class EVNovaTouchControls extends View {
             case LEFT:return KeyEvent.KEYCODE_DPAD_LEFT; case RIGHT:return KeyEvent.KEYCODE_DPAD_RIGHT;
             case FIRE:return KeyEvent.KEYCODE_SPACE; case SECONDARY:return KeyEvent.KEYCODE_CTRL_LEFT;
             case AFTERBURNER:return KeyEvent.KEYCODE_Z; case MAP:return KeyEvent.KEYCODE_M;
-            case LAND:return KeyEvent.KEYCODE_L; case TARGET:return KeyEvent.KEYCODE_T;
+            case LAND:return KeyEvent.KEYCODE_L; case TARGET:return KeyEvent.KEYCODE_TAB;
             case NEXT_TARGET:return KeyEvent.KEYCODE_R; case HYPER:return KeyEvent.KEYCODE_J;
             case ESC:return KeyEvent.KEYCODE_ESCAPE; case SPEED:return KeyEvent.KEYCODE_CAPS_LOCK;
             case INFO:return KeyEvent.KEYCODE_I; case SYSTEM:return KeyEvent.KEYCODE_P;
@@ -149,10 +149,9 @@ public final class EVNovaTouchControls extends View {
             .setMessage("Leave the current flight and return to the game launcher?")
             .setNegativeButton("Cancel",null)
             .setPositiveButton("Return",(d,w)->{
-                Intent intent=new Intent(getContext(),ImportActivity.class);
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                getContext().startActivity(intent);
-                if(getContext() instanceof android.app.Activity)((android.app.Activity)getContext()).finish();
+                // ImportActivity stays underneath the game; finishing reveals its game selector.
+                if(getContext() instanceof android.app.Activity)
+                    ((android.app.Activity)getContext()).finish();
             }).show());
         Button quitButton=new Button(getContext());quitButton.setText("Quit game");quitButton.setAllCaps(false);
         panel.addView(quitButton);

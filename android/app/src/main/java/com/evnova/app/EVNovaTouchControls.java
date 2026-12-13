@@ -123,7 +123,7 @@ public final class EVNovaTouchControls extends View {
     }
     private void up(int pointer){int key=heldKeys.get(pointer,0);if(key!=0){SDLActivity.onNativeKeyUp(key);heldKeys.delete(pointer);}}
     private int hitButtons(float x,float y){
-        for(int i=CONTROLS.length-1;i>=0;i--){int c=CONTROLS[i];if(inside(x,y,cx(c),cy(c),radius(c)))return c;}
+        for(int i=CONTROLS.length-1;i>=0;i--){int c=CONTROLS[i];if(mode==MODE_STICK&&!editMode&&(c==UP||c==DOWN||c==LEFT||c==RIGHT))continue;if(inside(x,y,cx(c),cy(c),radius(c)))return c;}
         return NONE;
     }
     private void setStickDirection(float x,float y){

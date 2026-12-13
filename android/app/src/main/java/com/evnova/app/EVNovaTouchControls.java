@@ -3,6 +3,7 @@ package com.evnova.app;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -134,6 +135,27 @@ public final class EVNovaTouchControls extends View {
             public void onStopTrackingTouch(SeekBar b){}
         });
         panel.addView(slider);
+        Button titleButton=new Button(getContext());titleButton.setText("Return to title");titleButton.setAllCaps(false);
+        panel.addView(titleButton);
+        titleButton.setOnClickListener(v->new AlertDialog.Builder(getContext())
+            .setTitle("Return to title?")
+            .setMessage("Leave the current flight and return to the game launcher?")
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Return",(d,w)->{
+                Intent intent=new Intent(getContext(),ImportActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                getContext().startActivity(intent);
+                if(getContext() instanceof android.app.Activity)((android.app.Activity)getContext()).finish();
+            }).show());
+        Button quitButton=new Button(getContext());quitButton.setText("Quit game");quitButton.setAllCaps(false);
+        panel.addView(quitButton);
+        quitButton.setOnClickListener(v->new AlertDialog.Builder(getContext())
+            .setTitle("Quit EV Nova?")
+            .setMessage("Close the game and return to Android?")
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Quit",(d,w)->{
+                if(getContext() instanceof android.app.Activity)((android.app.Activity)getContext()).finishAffinity();
+            }).show());
         TextView note=new TextView(getContext());note.setText("At 0%, controls are invisible but remain active for the Odin 2 button mapper.");
         note.setTextSize(12);note.setPadding(0,dpInt(8),0,0);panel.addView(note);
         new AlertDialog.Builder(getContext()).setTitle("Touch control settings").setView(panel)

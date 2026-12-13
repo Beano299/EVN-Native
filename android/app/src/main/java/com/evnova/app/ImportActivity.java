@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.*;
 import java.util.Random;
@@ -81,27 +82,32 @@ public final class ImportActivity extends Activity {
 
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(22),dp(16),dp(22),dp(16));card.setBackground(panelBackground(0xFF10243A));
+        card.setPadding(dp(12),dp(8),dp(12),dp(8));card.setBackground(panelBackground(0xFF10243A));
+        ScrollView menuScroll=new ScrollView(this);menuScroll.setFillViewport(true);
+        menuScroll.setVerticalScrollBarEnabled(true);
+        LinearLayout menuContent=new LinearLayout(this);menuContent.setOrientation(LinearLayout.VERTICAL);
+        menuContent.setPadding(dp(10),dp(8),dp(10),dp(12));menuScroll.addView(menuContent);
+        card.addView(menuScroll,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
         LinearLayout.LayoutParams cardParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1.1f);
         root.addView(card,cardParams);
 
         TextView eyebrow=new TextView(this);eyebrow.setText("ESCAPE VELOCITY  •  NOVA");
-        eyebrow.setTextColor(0xFF65C8F2);eyebrow.setTextSize(11);eyebrow.setLetterSpacing(0.12f);card.addView(eyebrow);
+        eyebrow.setTextColor(0xFF65C8F2);eyebrow.setTextSize(11);eyebrow.setLetterSpacing(0.12f);menuContent.addView(eyebrow);
         TextView heading=new TextView(this);heading.setText("Choose your game");
         heading.setTextColor(Color.WHITE);heading.setTextSize(27);heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        heading.setPadding(0,dp(3),0,dp(8));card.addView(heading);
+        heading.setPadding(0,dp(3),0,dp(8));menuContent.addView(heading);
 
-        addMode(card,"EV Nova","Original Community Edition game",NOVA,hasGameFiles(),PICK_NOVA);
+        addMode(menuContent,"EV Nova","Original Community Edition game",NOVA,hasGameFiles(),PICK_NOVA);
         addMode(card,"EV Classic","Original Escape Velocity",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
         addMode(card,"EV Override","The second EV game",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
 
         TextView savesHeading=new TextView(this);savesHeading.setText("PILOT SAVE BACKUP");
         savesHeading.setTextColor(0xFF65C8F2);savesHeading.setTextSize(12);
         savesHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);savesHeading.setPadding(0,dp(12),0,dp(3));
-        card.addView(savesHeading);
+        menuContent.addView(savesHeading);
         LinearLayout saveRow=new LinearLayout(this);saveRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams saveRowParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(42));
-        card.addView(saveRow,saveRowParams);
+        menuContent.addView(saveRow,saveRowParams);
         Button exportPilots=new Button(this);exportPilots.setText("EXPORT PILOTS");exportPilots.setAllCaps(false);
         exportPilots.setTextSize(11);exportPilots.setTextColor(Color.WHITE);exportPilots.setBackground(panelBackground(0xFF176A9A));
         saveRow.addView(exportPilots,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1));
@@ -116,23 +122,23 @@ public final class ImportActivity extends Activity {
         rev.setAllCaps(false);rev.setTextSize(13);rev.setTextColor(Color.WHITE);
         rev.setEnabled(hasEdition(CLASSIC)&&!hasRev());rev.setBackground(panelBackground(rev.isEnabled()?0xFF176A9A:0xFF34485A));
         LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(42));
-        rp.topMargin=dp(5);card.addView(rev,rp);rev.setOnClickListener(v->chooseZip(PICK_REV));
+        rp.topMargin=dp(5);menuContent.addView(rev,rp);rev.setOnClickListener(v->chooseZip(PICK_REV));
 
         Button xdata=new Button(this);xdata.setText(hasRevXData()?"rEV xData installed":"Install optional rEV xData");
         xdata.setAllCaps(false);xdata.setTextSize(11);xdata.setTextColor(Color.WHITE);
         xdata.setEnabled(hasRev()&&!hasRevXData());xdata.setBackground(panelBackground(xdata.isEnabled()?0xFF176A9A:0xFF34485A));
         LinearLayout.LayoutParams xp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(34));
-        xp.topMargin=dp(3);card.addView(xdata,xp);xdata.setOnClickListener(v->chooseZip(PICK_REV_XDATA));
+        xp.topMargin=dp(3);menuContent.addView(xdata,xp);xdata.setOnClickListener(v->chooseZip(PICK_REV_XDATA));
 
         Button xl=new Button(this);xl.setText(hasRevXL()?"rEV XL Ships installed":"Install optional rEV XL Ships (requires xData)");
         xl.setAllCaps(false);xl.setTextSize(11);xl.setTextColor(Color.WHITE);
         xl.setEnabled(hasRevXData()&&!hasRevXL());xl.setBackground(panelBackground(xl.isEnabled()?0xFF176A9A:0xFF34485A));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(34));
-        lp.topMargin=dp(3);card.addView(xl,lp);xl.setOnClickListener(v->chooseZip(PICK_REV_XL));
+        lp.topMargin=dp(3);menuContent.addView(xl,lp);xl.setOnClickListener(v->chooseZip(PICK_REV_XL));
 
         TextView status=new TextView(this);status.setText(statusMessage);
         status.setTextColor(0xFFB9CADD);status.setTextSize(11);status.setPadding(0,dp(8),0,0);
-        card.addView(status);
+        menuContent.addView(status);
         setContentView(root);
     }
 

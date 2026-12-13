@@ -10,6 +10,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <activity
             android:name="com.evnova.app.EVNovaActivity"
+            android:process=":game"
             android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density|navigation"
             android:exported="false"
             android:screenOrientation="landscape"

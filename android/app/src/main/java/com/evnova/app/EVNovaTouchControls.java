@@ -149,9 +149,14 @@ public final class EVNovaTouchControls extends View {
             .setMessage("Leave the current flight and return to the game launcher?")
             .setNegativeButton("Cancel",null)
             .setPositiveButton("Return",(d,w)->{
-                // ImportActivity stays underneath the game; finishing reveals its game selector.
-                if(getContext() instanceof android.app.Activity)
-                    ((android.app.Activity)getContext()).finish();
+                // Explicitly bring the existing game selector back to the foreground.
+                if(getContext() instanceof android.app.Activity) {
+                    android.app.Activity activity=(android.app.Activity)getContext();
+                    Intent launcher=new Intent(activity,ImportActivity.class);
+                    launcher.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    activity.startActivity(launcher);
+                    activity.finish();
+                }
             }).show());
         Button quitButton=new Button(getContext());quitButton.setText("Quit game");quitButton.setAllCaps(false);
         panel.addView(quitButton);

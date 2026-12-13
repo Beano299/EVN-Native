@@ -93,7 +93,7 @@ public final class EVNovaTouchControls extends View {
             default:return dp(29);
         }
     }
-    private float radius(int c){return baseRadius(c)*Math.max(.65f,Math.min(1.8f,scales[c]));}
+    private float radius(int c){return baseRadius(c)*Math.max(.65f,Math.min(2.0f,scales[c]));}
     private void saveControl(int c){prefs.edit().putFloat("x_"+c,px[c]).putFloat("y_"+c,py[c]).putFloat("scale_"+c,scales[c]).apply();}
     private void resetLayout(){
         SharedPreferences.Editor e=prefs.edit();

@@ -20,7 +20,7 @@ import java.util.Random;
 import java.util.zip.*;
 
 public final class ImportActivity extends Activity {
-    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110;
+    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112;
     private static final String NOVA="EV Nova";
     private static final String CLASSIC="EV Classic for Nova";
     private static final String OVERRIDE="EV Override for Nova";
@@ -55,6 +55,8 @@ public final class ImportActivity extends Activity {
         return false;
     }
     private boolean hasRev(){return new File(editionFolder(CLASSIC),"Plugins/rEV 1.1/rEV Base.rez").isFile();}
+    private boolean hasRevXData(){return new File(editionFolder(CLASSIC),"Plugins/rEV 1.1/rEV xData.rez").isFile();}
+    private boolean hasRevXL(){File p=new File(editionFolder(CLASSIC),"Plugins/rEV 1.1");return new File(p,"rEV XL Ships 1.rez").isFile()&&new File(p,"rEV XL Ships 2.rez").isFile();}
 
     private GradientDrawable panelBackground(int color) {
         GradientDrawable d=new GradientDrawable();
@@ -92,6 +94,18 @@ public final class ImportActivity extends Activity {
         rev.setEnabled(hasEdition(CLASSIC)&&!hasRev());rev.setBackground(panelBackground(rev.isEnabled()?0xFF176A9A:0xFF34485A));
         LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(42));
         rp.topMargin=dp(5);card.addView(rev,rp);rev.setOnClickListener(v->chooseZip(PICK_REV));
+
+        Button xdata=new Button(this);xdata.setText(hasRevXData()?"rEV xData installed":"Install optional rEV xData");
+        xdata.setAllCaps(false);xdata.setTextSize(11);xdata.setTextColor(Color.WHITE);
+        xdata.setEnabled(hasRev()&&!hasRevXData());xdata.setBackground(panelBackground(xdata.isEnabled()?0xFF176A9A:0xFF34485A));
+        LinearLayout.LayoutParams xp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(34));
+        xp.topMargin=dp(3);card.addView(xdata,xp);xdata.setOnClickListener(v->chooseZip(PICK_REV_XDATA));
+
+        Button xl=new Button(this);xl.setText(hasRevXL()?"rEV XL Ships installed":"Install optional rEV XL Ships (requires xData)");
+        xl.setAllCaps(false);xl.setTextSize(11);xl.setTextColor(Color.WHITE);
+        xl.setEnabled(hasRevXData()&&!hasRevXL());xl.setBackground(panelBackground(xl.isEnabled()?0xFF176A9A:0xFF34485A));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(34));
+        lp.topMargin=dp(3);card.addView(xl,lp);xl.setOnClickListener(v->chooseZip(PICK_REV_XL));
 
         TextView status=new TextView(this);status.setText(statusMessage);
         status.setTextColor(0xFFB9CADD);status.setTextSize(11);status.setPadding(0,dp(8),0,0);
@@ -170,7 +184,14 @@ public final class ImportActivity extends Activity {
                 }else if(requestCode==PICK_REV){
                     if(!hasEdition(CLASSIC))throw new Exception("Import EV Classic first.");
                     installRev(uri);
-                    statusMessage="rEV 1.1 installed for EV Classic. Recommended rEV Data is included; extra ship packs remain optional.";
+                    statusMessage="rEV 1.1 installed and enabled for EV Classic, with recommended rEV Data.";
+                }else if(requestCode==PICK_REV_XDATA){
+                    installRevOptional(uri,new String[]{"rEV xData.rez"});
+                    statusMessage="Optional rEV xData installed. You can now add the XL ship packs if wanted.";
+                }else if(requestCode==PICK_REV_XL){
+                    if(!hasRevXData())throw new Exception("Install rEV xData before the XL Ships packs.");
+                    installRevOptional(uri,new String[]{"rEV XL Ships 1.rez","rEV XL Ships 2.rez"});
+                    statusMessage="Optional rEV XL Ships packs installed.";
                 }
                 runOnUiThread(this::showScreen);
             }catch(Exception e){

@@ -2087,8 +2087,8 @@ void shell_init(const char* game_guest, int argc, char** argv)
 #if defined(__ANDROID__)
     /* Android handheld screens benefit from slightly larger in-game dialogs and interface text.
      * Keep an explicit EVN_UI_SCALE override available for testing and other devices. */
-    if ((!us || !*us) && sh.ui < 1.15f)
-        sh.ui = 1.15f;
+    if ((!us || !*us) && sh.ui < 1.30f)
+        sh.ui = 1.30f;
 #endif
     if (us && atof(us) >= 0.5)
         sh.ui = (float)atof(us);

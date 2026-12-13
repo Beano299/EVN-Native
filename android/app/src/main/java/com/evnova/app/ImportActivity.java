@@ -1,6 +1,7 @@
 package com.evnova.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -17,14 +18,18 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.*;
 import java.util.Random;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import java.util.zip.*;
 
 public final class ImportActivity extends Activity {
-    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112;
+    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112, PICK_PILOT_IMPORT=4113, PICK_PILOT_EXPORT=4114;
     private static final String NOVA="EV Nova";
     private static final String CLASSIC="EV Classic for Nova";
     private static final String OVERRIDE="EV Override for Nova";
     private String statusMessage="Import your legally obtained game ZIPs to get started.";
+    private String pilotEdition=NOVA;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -88,6 +93,23 @@ public final class ImportActivity extends Activity {
         addMode(card,"EV Nova","Original Community Edition game",NOVA,hasGameFiles(),PICK_NOVA);
         addMode(card,"EV Classic","Original Escape Velocity",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
         addMode(card,"EV Override","The second EV game",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
+
+        TextView savesHeading=new TextView(this);savesHeading.setText("PILOT SAVE BACKUP");
+        savesHeading.setTextColor(0xFF65C8F2);savesHeading.setTextSize(12);
+        savesHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);savesHeading.setPadding(0,dp(12),0,dp(3));
+        card.addView(savesHeading);
+        LinearLayout saveRow=new LinearLayout(this);saveRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams saveRowParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(42));
+        card.addView(saveRow,saveRowParams);
+        Button exportPilots=new Button(this);exportPilots.setText("EXPORT PILOTS");exportPilots.setAllCaps(false);
+        exportPilots.setTextSize(11);exportPilots.setTextColor(Color.WHITE);exportPilots.setBackground(panelBackground(0xFF176A9A));
+        saveRow.addView(exportPilots,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1));
+        exportPilots.setOnClickListener(v->choosePilotEdition(true));
+        Button importPilots=new Button(this);importPilots.setText("IMPORT PILOTS");importPilots.setAllCaps(false);
+        importPilots.setTextSize(11);importPilots.setTextColor(Color.WHITE);importPilots.setBackground(panelBackground(0xFF176A9A));
+        LinearLayout.LayoutParams importParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1);
+        importParams.leftMargin=dp(6);saveRow.addView(importPilots,importParams);
+        importPilots.setOnClickListener(v->choosePilotEdition(false));
 
         Button rev=new Button(this);rev.setText(hasRev()?"rEV 1.1 installed":"Install rEV 1.1 for EV Classic");
         rev.setAllCaps(false);rev.setTextSize(13);rev.setTextColor(Color.WHITE);
@@ -167,7 +189,24 @@ public final class ImportActivity extends Activity {
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
         if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
-        Uri uri=data.getData();statusMessage="Importing files… Please keep EV Nova open.";showScreen();
+        Uri uri=data.getData();
+        if(requestCode==PICK_PILOT_EXPORT){
+            statusMessage="Exporting pilot saves…";showScreen();
+            new Thread(()->{try{exportPilots(uri);statusMessage="Pilot backup exported successfully.";}
+                catch(Exception e){statusMessage="Pilot export failed: "+e.getMessage();}
+                runOnUiThread(this::showScreen);
+            },"EVNova-Pilot-Export").start();
+            return;
+        }
+        if(requestCode==PICK_PILOT_IMPORT){
+            statusMessage="Importing pilot saves…";showScreen();
+            new Thread(()->{try{importPilots(data);statusMessage="Pilot import completed. Existing saves were backed up before replacement.";}
+                catch(Exception e){statusMessage="Pilot import failed: "+e.getMessage();}
+                runOnUiThread(this::showScreen);
+            },"EVNova-Pilot-Import").start();
+            return;
+        }
+        statusMessage="Importing files… Please keep EV Nova open.";showScreen();
         new Thread(()->{
             try{
                 if(requestCode==PICK_NOVA){
@@ -198,6 +237,103 @@ public final class ImportActivity extends Activity {
                 statusMessage="Import failed: "+e.getMessage();runOnUiThread(this::showScreen);
             }
         },"EVNova-Game-Import").start();
+    }
+
+    private void choosePilotEdition(boolean exporting){
+        String[] editions={NOVA,CLASSIC,OVERRIDE};
+        new AlertDialog.Builder(this).setTitle(exporting?"Export which game's pilots?":"Import pilots into which game?")
+            .setItems(editions,(dialog,which)->{
+                pilotEdition=editions[which];
+                if(exporting){
+                    Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    startActivityForResult(intent,PICK_PILOT_EXPORT);
+                }else{
+                    Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("*/*");
+                    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+                    startActivityForResult(intent,PICK_PILOT_IMPORT);
+                }
+            }).show();
+    }
+
+    private void exportPilots(Uri treeUri)throws Exception{
+        File pilots=new File(editionFolder(pilotEdition),"Pilots");
+        File[] files=pilots.listFiles((dir,name)->name.toLowerCase(Locale.ROOT).endsWith(".plt"));
+        if(files==null||files.length==0)throw new Exception("No .plt pilot files were found for "+pilotEdition+".");
+        int flags=Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+        try{getContentResolver().takePersistableUriPermission(treeUri,flags);}catch(Exception ignored){}
+        Uri treeDoc=DocumentsContract.buildDocumentUriUsingTree(treeUri,DocumentsContract.getTreeDocumentId(treeUri));
+        String stamp=new SimpleDateFormat("yyyyMMdd-HHmmss",Locale.US).format(new Date());
+        Uri backupFolder=DocumentsContract.createDocument(getContentResolver(),treeDoc,DocumentsContract.Document.MIME_TYPE_DIR,
+            "EV Nova "+pilotEdition+" Pilots "+stamp);
+        if(backupFolder==null)throw new Exception("Android could not create a backup folder in the selected location.");
+        int copied=0;
+        for(File pilot:files){
+            Uri target=DocumentsContract.createDocument(getContentResolver(),backupFolder,"application/octet-stream",pilot.getName());
+            if(target==null)throw new Exception("Could not create "+pilot.getName()+" in the backup folder.");
+            try(InputStream in=new BufferedInputStream(new FileInputStream(pilot));
+                OutputStream out=new BufferedOutputStream(getContentResolver().openOutputStream(target,"w"))){
+                if(out==null)throw new Exception("Could not write "+pilot.getName()+".");
+                copyStream(in,out);
+            }
+            copied++;
+        }
+        if(copied==0)throw new Exception("No pilot files were exported.");
+    }
+
+    private void importPilots(Intent data)throws Exception{
+        java.util.ArrayList<Uri> selected=new java.util.ArrayList<>();
+        if(data.getClipData()!=null){
+            android.content.ClipData clip=data.getClipData();
+            for(int i=0;i<clip.getItemCount();i++)if(clip.getItemAt(i).getUri()!=null)selected.add(clip.getItemAt(i).getUri());
+        }else if(data.getData()!=null)selected.add(data.getData());
+        if(selected.isEmpty())throw new Exception("No files were selected.");
+        File pilots=new File(editionFolder(pilotEdition),"Pilots");
+        if(!pilots.exists()&&!pilots.mkdirs())throw new Exception("Cannot create the pilot folder for "+pilotEdition+".");
+        File backups=new File(editionFolder(pilotEdition),"Pilot Backups");
+        int imported=0;StringBuilder rejected=new StringBuilder();
+        for(Uri source:selected){
+            String name=displayName(source);
+            if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".plt")){
+                if(rejected.length()>0)rejected.append(", ");
+                rejected.append(name==null?"unnamed file":name);
+                continue;
+            }
+            if(name.contains("/")||name.contains("\\")||name.equals(".")||name.equals(".."))
+                throw new Exception("Unsafe pilot filename: "+name);
+            File destination=new File(pilots,name);
+            if(destination.exists()){
+                if(!backups.exists()&&!backups.mkdirs())throw new Exception("Cannot create a safety backup folder.");
+                File backup=new File(backups,name+"."+System.currentTimeMillis()+".bak");
+                copyFile(destination,backup);
+            }
+            try(InputStream in=new BufferedInputStream(getContentResolver().openInputStream(source));
+                OutputStream out=new BufferedOutputStream(new FileOutputStream(destination))){
+                if(in==null)throw new Exception("Cannot read "+name+".");
+                copyStream(in,out);
+            }
+            imported++;
+        }
+        if(imported==0)throw new Exception("No .plt files were imported. Select one or more pilot files.");
+        if(rejected.length()>0)statusMessage="Imported "+imported+" pilot(s). Skipped non-.plt files: "+rejected+".";
+        else statusMessage="Imported "+imported+" pilot(s) into "+pilotEdition+".";
+    }
+
+    private String displayName(Uri uri){
+        String name=null;
+        try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
+            if(c!=null&&c.moveToFirst())name=c.getString(0);
+        }catch(Exception ignored){}
+        if(name==null){String last=uri.getLastPathSegment();if(last!=null)name=last;}
+        return name;
+    }
+
+    private void copyStream(InputStream in,OutputStream out)throws Exception{
+        byte[] buffer=new byte[65536];int n;
+        while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+        out.flush();
     }
 
     private void extractZip(Uri uri,File destination)throws Exception{

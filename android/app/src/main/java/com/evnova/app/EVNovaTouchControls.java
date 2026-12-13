@@ -1,209 +1,212 @@
 package com.evnova.app;
 
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.util.SparseIntArray;
-import android.view.InputDevice;
+import android.graphics.RectF;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import android.util.SparseIntArray;
 
 import org.libsdl.app.SDLActivity;
 
-/**
- * Optional touch controls for devices without a physical gamepad.
- * Controls are hidden initially so the title screen and menus remain unobstructed.
- */
+/** Configurable touch overlay. Transparency never disables its touch hit areas. */
 public final class EVNovaTouchControls extends View {
+    private static final int NONE=0, UP=1, DOWN=2, LEFT=3, RIGHT=4, FIRE=5,
+        SECONDARY=6, AFTERBURNER=7, MAP=8, LAND=9, TARGET=10, NEXT_TARGET=11, HYPER=12;
+    private static final int MODE_DPAD=0, MODE_STICK=1;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseIntArray heldKeys = new SparseIntArray();
-    private boolean shown = false;
-    private int activeToggle = -1;
-
-    private static final int NONE = 0;
-    private static final int UP = 1, DOWN = 2, LEFT = 3, RIGHT = 4;
-    private static final int FIRE = 5, SECONDARY = 6, AFTERBURNER = 7;
-    private static final int MAP = 8, LAND = 9, TARGET = 10, NEXT_TARGET = 11, HYPER = 12;
+    private final SharedPreferences prefs;
+    private boolean controlsVisible;
+    private int opacity;
+    private int mode;
+    private int togglePointer=-1, settingsPointer=-1, stickPointer=-1;
+    private int stickMask=0;
 
     public EVNovaTouchControls(Context context) {
         super(context);
+        prefs=context.getSharedPreferences("evnova_touch_controls", Context.MODE_PRIVATE);
+        controlsVisible=prefs.getBoolean("visible", true);
+        opacity=prefs.getInt("opacity", 55);
+        mode=prefs.getInt("mode", MODE_DPAD);
         setFocusable(false);
         setClickable(true);
         setLayerType(View.LAYER_TYPE_HARDWARE, null);
     }
 
-    private float dp(float v) {
-        return v * getResources().getDisplayMetrics().density;
+    private float dp(float value) { return value*getResources().getDisplayMetrics().density; }
+    private boolean inside(float x,float y,float cx,float cy,float r) {
+        float dx=x-cx,dy=y-cy; return dx*dx+dy*dy<=r*r;
     }
-
-    private boolean hasPhysicalController() {
-        for (int id : InputDevice.getDeviceIds()) {
-            InputDevice device = InputDevice.getDevice(id);
-            if (device == null) continue;
-            int sources = device.getSources();
-            if ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
-                (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) {
-                return true;
-            }
+    private float leftX(){return getWidth()*0.17f;}
+    private float leftY(){return getHeight()*0.78f;}
+    private int keyFor(int c) {
+        switch(c) {
+            case UP:return KeyEvent.KEYCODE_DPAD_UP; case DOWN:return KeyEvent.KEYCODE_DPAD_DOWN;
+            case LEFT:return KeyEvent.KEYCODE_DPAD_LEFT; case RIGHT:return KeyEvent.KEYCODE_DPAD_RIGHT;
+            case FIRE:return KeyEvent.KEYCODE_SPACE; case SECONDARY:return KeyEvent.KEYCODE_CTRL_LEFT;
+            case AFTERBURNER:return KeyEvent.KEYCODE_Z; case MAP:return KeyEvent.KEYCODE_M;
+            case LAND:return KeyEvent.KEYCODE_L; case TARGET:return KeyEvent.KEYCODE_T;
+            case NEXT_TARGET:return KeyEvent.KEYCODE_R; case HYPER:return KeyEvent.KEYCODE_J;
+            default:return 0;
         }
-        return false;
     }
-
-    private int hit(float x, float y) {
-        float w = getWidth(), h = getHeight();
-        float radius = dp(31);
-        float cx = w * 0.17f, cy = h * 0.78f, step = dp(58);
-        if (inside(x, y, cx, cy - step, radius)) return UP;
-        if (inside(x, y, cx, cy + step, radius)) return DOWN;
-        if (inside(x, y, cx - step, cy, radius)) return LEFT;
-        if (inside(x, y, cx + step, cy, radius)) return RIGHT;
-
-        float rx = w * 0.84f, ry = h * 0.78f;
-        if (inside(x, y, rx, ry - dp(42), dp(44))) return FIRE;
-        if (inside(x, y, rx + dp(82), ry, dp(48))) return SECONDARY;
-        if (inside(x, y, rx - dp(82), ry + dp(4), dp(44))) return AFTERBURNER;
-
-        float menuY = h - dp(58), menuStart = w / 2f - 2 * dp(68), menuStep = dp(68);
-        if (inside(x, y, menuStart, menuY, dp(29))) return MAP;
-        if (inside(x, y, menuStart + menuStep, menuY, dp(29))) return LAND;
-        if (inside(x, y, menuStart + 2 * menuStep, menuY, dp(29))) return TARGET;
-        if (inside(x, y, menuStart + 3 * menuStep, menuY, dp(29))) return NEXT_TARGET;
-        if (inside(x, y, menuStart + 4 * menuStep, menuY, dp(29))) return HYPER;
+    private void down(int pointer,int control) {
+        int key=keyFor(control);
+        if(key!=0 && heldKeys.get(pointer,0)==0) {
+            heldKeys.put(pointer,key); SDLActivity.onNativeKeyDown(key);
+        }
+    }
+    private void up(int pointer) {
+        int key=heldKeys.get(pointer,0);
+        if(key!=0){SDLActivity.onNativeKeyUp(key);heldKeys.delete(pointer);}
+    }
+    private int hitButtons(float x,float y) {
+        float r=dp(31),cx=leftX(),cy=leftY(),step=dp(58);
+        if(mode==MODE_DPAD) {
+            if(inside(x,y,cx,cy-step,r))return UP;
+            if(inside(x,y,cx,cy+step,r))return DOWN;
+            if(inside(x,y,cx-step,cy,r))return LEFT;
+            if(inside(x,y,cx+step,cy,r))return RIGHT;
+        }
+        float rx=getWidth()*0.84f,ry=getHeight()*0.78f;
+        if(inside(x,y,rx,ry-dp(42),dp(44)))return FIRE;
+        if(inside(x,y,rx+dp(82),ry,dp(48)))return SECONDARY;
+        if(inside(x,y,rx-dp(82),ry+dp(4),dp(44)))return AFTERBURNER;
+        float my=getHeight()-dp(58),ms=getWidth()/2f-2*dp(68),st=dp(68);
+        if(inside(x,y,ms,my,dp(29)))return MAP;
+        if(inside(x,y,ms+st,my,dp(29)))return LAND;
+        if(inside(x,y,ms+2*st,my,dp(29)))return TARGET;
+        if(inside(x,y,ms+3*st,my,dp(29)))return NEXT_TARGET;
+        if(inside(x,y,ms+4*st,my,dp(29)))return HYPER;
         return NONE;
     }
-
-    private boolean inside(float x, float y, float cx, float cy, float r) {
-        float dx = x - cx, dy = y - cy;
-        return dx * dx + dy * dy <= r * r;
-    }
-
-    private int keyFor(int control) {
-        switch (control) {
-            case UP: return KeyEvent.KEYCODE_DPAD_UP;
-            case DOWN: return KeyEvent.KEYCODE_DPAD_DOWN;
-            case LEFT: return KeyEvent.KEYCODE_DPAD_LEFT;
-            case RIGHT: return KeyEvent.KEYCODE_DPAD_RIGHT;
-            case FIRE: return KeyEvent.KEYCODE_SPACE;
-            case SECONDARY: return KeyEvent.KEYCODE_CTRL_LEFT;
-            case AFTERBURNER: return KeyEvent.KEYCODE_Z;
-            case MAP: return KeyEvent.KEYCODE_M;
-            case LAND: return KeyEvent.KEYCODE_L;
-            case TARGET: return KeyEvent.KEYCODE_T;
-            case NEXT_TARGET: return KeyEvent.KEYCODE_R;
-            case HYPER: return KeyEvent.KEYCODE_J;
-            default: return 0;
+    private void setStickDirection(float x,float y) {
+        float dx=x-leftX(),dy=y-leftY(),distance=(float)Math.sqrt(dx*dx+dy*dy);
+        int next=0;
+        if(distance>dp(20)) {
+            if(Math.abs(dx)>dp(18))next|=dx<0?1:2;
+            if(Math.abs(dy)>dp(18))next|=dy<0?4:8;
         }
-    }
-
-    private void sendDown(int pointerId, int control) {
-        int key = keyFor(control);
-        if (key != 0) {
-            heldKeys.put(pointerId, key);
-            SDLActivity.onNativeKeyDown(key);
+        int[] bits={1,2,4,8},controls={LEFT,RIGHT,UP,DOWN};
+        for(int i=0;i<bits.length;i++) {
+            boolean was=(stickMask&bits[i])!=0,now=(next&bits[i])!=0;
+            if(was&&!now)SDLActivity.onNativeKeyUp(keyFor(controls[i]));
+            if(!was&&now)SDLActivity.onNativeKeyDown(keyFor(controls[i]));
         }
+        stickMask=next;
+        invalidate();
     }
-
-    private void sendUp(int pointerId) {
-        int key = heldKeys.get(pointerId, 0);
-        if (key != 0) {
-            SDLActivity.onNativeKeyUp(key);
-            heldKeys.delete(pointerId);
-        }
+    private void releaseStick() {
+        int[] bits={1,2,4,8},controls={LEFT,RIGHT,UP,DOWN};
+        for(int i=0;i<bits.length;i++)if((stickMask&bits[i])!=0)
+            SDLActivity.onNativeKeyUp(keyFor(controls[i]));
+        stickMask=0;stickPointer=-1;
     }
-
-    private void circle(Canvas c, float x, float y, float r, String label) {
-        paint.setColor(0x665B7895);
-        paint.setStyle(Paint.Style.FILL);
-        c.drawCircle(x, y, r, paint);
-        paint.setColor(0xDDEAF3FF);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(dp(2));
-        c.drawCircle(x, y, r, paint);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTextSize(dp(22));
-        c.drawText(label, x, y + dp(8), paint);
-    }
-
-    @Override
-    protected void onDraw(Canvas canvas) {
-        super.onDraw(canvas);
-        float w = getWidth(), h = getHeight();
-        float toggleW = dp(104), toggleH = dp(38);
-        float tx = w - toggleW - dp(12), ty = dp(12);
-
-        paint.setColor(0xAA182535);
-        canvas.drawRoundRect(tx, ty, tx + toggleW, ty + toggleH, dp(12), dp(12), paint);
-        paint.setColor(0xFFEAF2FA);
-        paint.setTextSize(dp(14));
-        paint.setTextAlign(Paint.Align.CENTER);
-        canvas.drawText(shown ? "Hide controls" : "Controls", tx + toggleW / 2, ty + dp(24), paint);
-
-        if (!shown) return;
-
-        float cx = w * 0.17f, cy = h * 0.78f, step = dp(58), r = dp(31);
-        circle(canvas, cx, cy - step, r, "↑");
-        circle(canvas, cx, cy + step, r, "↓");
-        circle(canvas, cx - step, cy, r, "←");
-        circle(canvas, cx + step, cy, r, "→");
-
-        float rx = w * 0.84f, ry = h * 0.78f;
-        circle(canvas, rx, ry - dp(42), dp(44), "FIRE");
-        circle(canvas, rx + dp(82), ry, dp(48), "2ND");
-        circle(canvas, rx - dp(82), ry + dp(4), dp(44), "Z");
-
-        float menuY = h - dp(58), menuStart = w / 2f - 2 * dp(68), menuStep = dp(68);
-        circle(canvas, menuStart, menuY, dp(29), "MAP");
-        circle(canvas, menuStart + menuStep, menuY, dp(29), "LAND");
-        circle(canvas, menuStart + 2 * menuStep, menuY, dp(29), "TGT");
-        circle(canvas, menuStart + 3 * menuStep, menuY, dp(29), "NEXT");
-        circle(canvas, menuStart + 4 * menuStep, menuY, dp(29), "HYPER");
-    }
-
-    @Override
-    public boolean onTouchEvent(MotionEvent event) {
-        int action = event.getActionMasked();
-        int index = event.getActionIndex();
-        int pointerId = event.getPointerId(index);
-        float x = event.getX(index), y = event.getY(index);
-        float w = getWidth(), h = getHeight();
-        float toggleW = dp(104), toggleH = dp(38);
-        boolean onToggle = x >= w - toggleW - dp(12) && y <= toggleH + dp(12);
-
-        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
-            if (onToggle) {
-                activeToggle = pointerId;
-                shown = !shown;
+    private void showSettings() {
+        LinearLayout panel=new LinearLayout(getContext());
+        panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(4));
+        panel.setOrientation(LinearLayout.VERTICAL);
+        TextView modeLabel=new TextView(getContext());modeLabel.setText("Movement control");modeLabel.setTextSize(16);
+        panel.addView(modeLabel);
+        RadioGroup group=new RadioGroup(getContext());group.setOrientation(RadioGroup.VERTICAL);
+        RadioButton dpad=new RadioButton(getContext());dpad.setText("D-pad");dpad.setId(1001);
+        RadioButton stick=new RadioButton(getContext());stick.setText("Analogue joystick");stick.setId(1002);
+        group.addView(dpad);group.addView(stick);group.check(mode==MODE_STICK?1002:1001);
+        panel.addView(group);
+        TextView opacityLabel=new TextView(getContext());opacityLabel.setPadding(0,dpInt(16),0,0);
+        opacityLabel.setText("Button visibility: "+opacity+"%");
+        panel.addView(opacityLabel);
+        SeekBar slider=new SeekBar(getContext());slider.setMax(100);slider.setProgress(opacity);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar b,int value,boolean user){opacityLabel.setText("Button visibility: "+value+"%");}
+            public void onStartTrackingTouch(SeekBar b){}
+            public void onStopTrackingTouch(SeekBar b){}
+        });
+        panel.addView(slider);
+        TextView note=new TextView(getContext());note.setText("At 0%, controls are invisible but remain active for the Odin 2 button mapper.");
+        note.setTextSize(12);note.setPadding(0,dpInt(8),0,0);panel.addView(note);
+        new AlertDialog.Builder(getContext()).setTitle("Touch control settings").setView(panel)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
+                mode=group.getCheckedRadioButtonId()==1002?MODE_STICK:MODE_DPAD;
+                opacity=slider.getProgress();
+                prefs.edit().putInt("mode",mode).putInt("opacity",opacity).apply();
                 invalidate();
-                return true;
-            }
-            if (shown) {
-                int control = hit(x, y);
-                if (control != NONE) {
-                    sendDown(pointerId, control);
-                    invalidate();
-                    return true;
-                }
-            }
+            }).show();
+    }
+    private int dpInt(int v){return (int)dp(v);}
+    private void circle(Canvas c,float x,float y,float r,String label) {
+        int alpha=(int)(opacity*2.55f);
+        paint.setStyle(Paint.Style.FILL);paint.setColor(0x005B7895);paint.setAlpha((int)(alpha*0.38f));
+        c.drawCircle(x,y,r,paint);
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));
+        paint.setColor(0xFFEAF3FF);paint.setAlpha(alpha);c.drawCircle(x,y,r,paint);
+        paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);
+        paint.setTextSize(dp(label.length()>4?13:21));paint.setColor(0xFFEAF3FF);paint.setAlpha(alpha);
+        c.drawText(label,x,y+dp(7),paint);
+    }
+    @Override protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        float w=getWidth(),h=getHeight(),a=opacity/100f;
+        float bw=dp(106),bh=dp(38),right=w-dp(12),top=dp(12);
+        paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw,top,right,top+bh,dp(11),dp(11),paint);
+        paint.setColor(0xFFEAF2FA);paint.setTextSize(dp(13));paint.setTextAlign(Paint.Align.CENTER);
+        canvas.drawText(controlsVisible?"Hide overlay":"Show overlay",right-bw/2,top+dp(24),paint);
+        paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw-dp(48),top,right-bw-dp(8),top+bh,dp(11),dp(11),paint);
+        canvas.drawText("⚙",right-bw-dp(28),top+dp(25),paint);
+        if(!controlsVisible||opacity==0)return;
+        if(mode==MODE_DPAD) {
+            float x=leftX(),y=leftY(),s=dp(58),r=dp(31);
+            circle(canvas,x,y-s,r,"↑");circle(canvas,x,y+s,r,"↓");
+            circle(canvas,x-s,y,r,"←");circle(canvas,x+s,y,r,"→");
+        } else {
+            float x=leftX(),y=leftY(),r=dp(83);
+            paint.setStyle(Paint.Style.FILL);paint.setColor(0x665B7895);paint.setAlpha((int)(a*95));canvas.drawCircle(x,y,r,paint);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(0xFFEAF3FF);paint.setAlpha((int)(a*210));canvas.drawCircle(x,y,r,paint);
+            paint.setStyle(Paint.Style.FILL);paint.setColor(0xFFDDEEFF);paint.setAlpha((int)(a*230));
+            canvas.drawCircle(x,y,dp(28),paint);
+        }
+        float rx=w*0.84f,ry=h*0.78f;
+        circle(canvas,rx,ry-dp(42),dp(44),"FIRE");circle(canvas,rx+dp(82),ry,dp(48),"2ND");circle(canvas,rx-dp(82),ry+dp(4),dp(44),"Z");
+        float my=h-dp(58),ms=w/2f-2*dp(68),st=dp(68);
+        circle(canvas,ms,my,dp(29),"MAP");circle(canvas,ms+st,my,dp(29),"LAND");
+        circle(canvas,ms+2*st,my,dp(29),"TGT");circle(canvas,ms+3*st,my,dp(29),"NEXT");circle(canvas,ms+4*st,my,dp(29),"HYPER");
+    }
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        int action=e.getActionMasked(),index=e.getActionIndex(),id=e.getPointerId(index);
+        float x=e.getX(index),y=e.getY(index),w=getWidth();
+        float top=dp(12),bottom=top+dp(38),right=w-dp(12),bw=dp(106);
+        boolean toggle=x>=right-bw&&x<=right&&y>=top&&y<=bottom;
+        boolean settings=x>=right-bw-dp(48)&&x<right-bw-dp(8)&&y>=top&&y<=bottom;
+        if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN) {
+            if(toggle){togglePointer=id;controlsVisible=!controlsVisible;prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}
+            if(settings){settingsPointer=id;showSettings();return true;}
+            if(mode==MODE_STICK&&inside(x,y,leftX(),leftY(),dp(95))&&stickPointer==-1){stickPointer=id;setStickDirection(x,y);return true;}
+            int c=hitButtons(x,y);if(c!=NONE){down(id,c);return true;}
             return false;
         }
-
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP ||
-            action == MotionEvent.ACTION_CANCEL) {
-            if (activeToggle == pointerId) activeToggle = -1;
-            sendUp(pointerId);
-            invalidate();
-            return true;
-        }
-
-        if (action == MotionEvent.ACTION_MOVE) {
-            boolean handled = false;
-            for (int i = 0; i < event.getPointerCount(); i++) {
-                int id = event.getPointerId(i);
-                if (heldKeys.get(id, 0) != 0) handled = true;
+        if(action==MotionEvent.ACTION_MOVE) {
+            if(stickPointer!=-1) {
+                for(int i=0;i<e.getPointerCount();i++)if(e.getPointerId(i)==stickPointer)setStickDirection(e.getX(i),e.getY(i));
+                return true;
             }
-            return handled;
+            return heldKeys.size()>0;
+        }
+        if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP||action==MotionEvent.ACTION_CANCEL) {
+            if(id==stickPointer)releaseStick();
+            if(id==togglePointer)togglePointer=-1;
+            if(id==settingsPointer)settingsPointer=-1;
+            up(id);return true;
         }
         return true;
     }

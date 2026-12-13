@@ -34,6 +34,7 @@ public final class EVNovaTouchControls extends View {
     private int mode;
     private int togglePointer=-1, settingsPointer=-1, stickPointer=-1;
     private int stickMask=0;
+    private boolean speedLatched=false;
 
     public EVNovaTouchControls(Context context) {
         super(context);
@@ -67,6 +68,14 @@ public final class EVNovaTouchControls extends View {
     }
     private void down(int pointer,int control) {
         int key=keyFor(control);
+        if(control==SPEED && key!=0) {
+            // 2X mode is polled as a held key by EV Nova; keep it down until tapped again.
+            if(speedLatched) SDLActivity.onNativeKeyUp(key);
+            else SDLActivity.onNativeKeyDown(key);
+            speedLatched=!speedLatched;
+            invalidate();
+            return;
+        }
         if(key!=0 && heldKeys.get(pointer,0)==0) {
             heldKeys.put(pointer,key); SDLActivity.onNativeKeyDown(key);
         }
@@ -218,11 +227,19 @@ public final class EVNovaTouchControls extends View {
         circle(canvas,rx+dp(36),ry-dp(36),br,"LND");
         circle(canvas,rx+dp(36),ry+dp(48),br,"JMP");
         float zoneTop=dp(66),left=dp(18),gap=dp(66);
-        circle(canvas,left,zoneTop,br,"ESC");circle(canvas,left+gap,zoneTop,br,"2X");
+        circle(canvas,left,zoneTop,br,"ESC");circle(canvas,left+gap,zoneTop,br,speedLatched?"2X ON":"2X");
         float mx=w*0.54f;
         circle(canvas,mx,zoneTop,br,"MAP");circle(canvas,mx+gap,zoneTop,br,"INFO");
         circle(canvas,mx+2*gap,zoneTop,br,"SYS");
     }
+    @Override protected void onDetachedFromWindow() {
+        if(speedLatched) {
+            SDLActivity.onNativeKeyUp(keyFor(SPEED));
+            speedLatched=false;
+        }
+        super.onDetachedFromWindow();
+    }
+
     @Override public boolean onTouchEvent(MotionEvent e) {
         int action=e.getActionMasked(),index=e.getActionIndex(),id=e.getPointerId(index);
         float x=e.getX(index),y=e.getY(index),w=getWidth();

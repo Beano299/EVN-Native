@@ -232,7 +232,49 @@ public final class ImportActivity extends Activity {
         File recommended=new File(source,"Optionals/rEV Data.rez");
         if(!recommended.isFile())throw new Exception("Missing recommended rEV Data.rez.");
         copyFile(recommended,new File(plugin,"rEV Data.rez"));
+        enableRevPlugin();
         deleteTree(temp);
+    }
+    private void installRevOptional(Uri uri,String[] names)throws Exception{
+        if(!hasRev())throw new Exception("Install rEV 1.1 for EV Classic first.");
+        File temp=new File(getCacheDir(),"rev-optional-import");deleteTree(temp);
+        if(!temp.mkdirs())throw new Exception("Cannot prepare the rEV optional import folder.");
+        try{
+            extractZip(uri,temp);
+            File optionalDir=new File(temp,"rEV 1.1/Optionals");
+            File plugin=new File(editionFolder(CLASSIC),"Plugins/rEV 1.1");
+            for(String name:names){
+                File source=new File(optionalDir,name);
+                if(!source.isFile())throw new Exception("Missing "+name+" in rEV ZIP.");
+                copyFile(source,new File(plugin,name));
+            }
+        }finally{deleteTree(temp);}
+    }
+    private void enableRevPlugin()throws Exception{
+        File config=new File(editionFolder(CLASSIC),"edition.json");
+        java.util.LinkedHashSet<String> selected=new java.util.LinkedHashSet<>();
+        if(config.isFile()){
+            String old;
+            try(InputStream in=new FileInputStream(config);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+                byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)bytes.write(buffer,0,n);
+                old=bytes.toString("UTF-8");
+            }
+            org.json.JSONObject previous=new org.json.JSONObject(old);
+            org.json.JSONArray existing=previous.optJSONArray("plugins");
+            if(existing!=null)for(int i=0;i<existing.length();i++){
+                String value=existing.optString(i,null);if(value!=null)selected.add(value);
+            }
+        }else{
+            selected.add("EV AI Rocket Hack.rez");
+            selected.add("EV Manual Flares.rez");
+        }
+        selected.add("rEV 1.1");
+        org.json.JSONArray plugins=new org.json.JSONArray();
+        for(String name:selected)plugins.put(name);
+        org.json.JSONObject json=new org.json.JSONObject();json.put("plugins",plugins);
+        try(Writer out=new OutputStreamWriter(new FileOutputStream(config),java.nio.charset.StandardCharsets.UTF_8)){
+            out.write(json.toString(2));out.write("\\n");
+        }
     }
     private void copyFile(File from,File to)throws Exception{
         File parent=to.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create plug-in folder.");

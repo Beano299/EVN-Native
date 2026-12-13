@@ -11,6 +11,9 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
+import android.widget.AdapterView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -153,11 +156,26 @@ public final class EVNovaTouchControls extends View {
         TextView editNote=new TextView(getContext());editNote.setText("Layout editor: "+(editMode?"ON":"OFF")+" — when on, drag any button to move it.");editNote.setPadding(0,dpInt(12),0,0);panel.addView(editNote);
         Button editButton=new Button(getContext());editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");editButton.setAllCaps(false);panel.addView(editButton);
         editButton.setOnClickListener(v->{editMode=!editMode;editNote.setText("Layout editor: "+(editMode?"ON":"OFF")+" — when on, drag any button to move it.");editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");});
-        TextView sizeLabel=new TextView(getContext());sizeLabel.setPadding(0,dpInt(8),0,0);sizeLabel.setText("Size of selected "+labelFor(selectedControl)+" button: "+Math.round(scales[selectedControl]*100)+"%");panel.addView(sizeLabel);
-        SeekBar sizeSlider=new SeekBar(getContext());sizeSlider.setMax(135);sizeSlider.setProgress(Math.round((scales[selectedControl]-.65f)*100));
-        sizeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int v,boolean u){scales[selectedControl]=.65f+v/100f;sizeLabel.setText("Size of selected "+labelFor(selectedControl)+" button: "+Math.round(scales[selectedControl]*100)+"%");invalidate();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
-        panel.addView(sizeSlider);
-        TextView sizeHint=new TextView(getContext());sizeHint.setText("Tap a button in layout edit mode to select it, then adjust its size here.");sizeHint.setTextSize(12);panel.addView(sizeHint);
+        TextView chooseLabel=new TextView(getContext());chooseLabel.setPadding(0,dpInt(10),0,dpInt(3));chooseLabel.setText("Choose a button to position or resize");panel.addView(chooseLabel);
+        final int[] editableControls={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM};
+        String[] editableNames={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Afterburner","Primary fire","Secondary fire","Target","Land","Next target","Hyper jump","Escape","2X speed","Map","Info","System"};
+        Spinner controlPicker=new Spinner(getContext());
+        ArrayAdapter<String> controlAdapter=new ArrayAdapter<>(getContext(),android.R.layout.simple_spinner_item,editableNames);
+        controlAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);controlPicker.setAdapter(controlAdapter);
+        int selectedIndex=0;for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl)selectedIndex=i;
+        controlPicker.setSelection(selectedIndex);panel.addView(controlPicker);
+        TextView sizeLabel=new TextView(getContext());sizeLabel.setPadding(0,dpInt(8),0,0);panel.addView(sizeLabel);
+        SeekBar sizeSlider=new SeekBar(getContext());sizeSlider.setMax(135);panel.addView(sizeSlider);
+        Runnable refreshSize=()->{sizeLabel.setText("Size of "+editableNames[java.util.Arrays.asList(editableControls).indexOf(selectedControl)]+": "+Math.round(scales[selectedControl]*100)+"%");sizeSlider.setProgress(Math.round((scales[selectedControl]-.65f)*100));};
+        controlPicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(AdapterView<?> parent,View view,int position,long rowId){selectedControl=editableControls[position];refreshSize.run();invalidate();}
+            public void onNothingSelected(AdapterView<?> parent){}
+        });
+        sizeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int v,boolean u){scales[selectedControl]=.65f+v/100f;refreshSize.run();invalidate();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
+        Button bringIntoView=new Button(getContext());bringIntoView.setText("Bring selected button into view");bringIntoView.setAllCaps(false);panel.addView(bringIntoView);
+        bringIntoView.setOnClickListener(v->{px[selectedControl]=.5f;py[selectedControl]=.72f;invalidate();});
+        TextView sizeHint=new TextView(getContext());sizeHint.setText("You can select any control here, even if it is off-screen. Turn layout editing on to drag it after bringing it into view.");sizeHint.setTextSize(12);panel.addView(sizeHint);
+        refreshSize.run();
         Button reset=new Button(getContext());reset.setText("Reset button positions and sizes");reset.setAllCaps(false);panel.addView(reset);
         reset.setOnClickListener(v->new AlertDialog.Builder(getContext()).setTitle("Reset touch layout?").setMessage("Restore all buttons to their recommended positions and sizes?").setNegativeButton("Cancel",null).setPositiveButton("Reset",(d,w)->{resetLayout();}).show());
         Button titleButton=new Button(getContext());titleButton.setText("Return to launcher");titleButton.setAllCaps(false);panel.addView(titleButton);

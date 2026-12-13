@@ -365,6 +365,18 @@ SDLMAIN_DECLSPEC int SDL_main(int argc, char** argv)
     }
     plat_mkdir(game_dir);
     plat_mkdir(user_dir);
+    /* Keep each selected game's pilots and plug-ins in its own edition folder. */
+    if (setenv("EVN_HOME", user_dir, 1) != 0)
+    {
+        SDL_Log("EV Nova: cannot set the editions folder");
+        return 2;
+    }
+    const char* edition = argc > 1 && argv[1] && argv[1][0] ? argv[1] : "EV Nova";
+    if (setenv("EVN_EDITION", edition, 1) != 0)
+    {
+        SDL_Log("EV Nova: cannot select the requested game edition");
+        return 2;
+    }
     char exe[1100];
     snprintf(exe, sizeof exe, "%s/EV Nova.exe", game_dir);
     PlatStat st;

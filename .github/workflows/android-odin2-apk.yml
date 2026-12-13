@@ -2,6 +2,11 @@ name: Android Odin 2 APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - android/odin2-native
+    paths:
+      - '.github/workflows/android-odin2-apk.yml'
 
 permissions:
   contents: read

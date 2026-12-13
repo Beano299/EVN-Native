@@ -58,7 +58,7 @@ public final class EVNovaTouchControls extends View {
             case LEFT:return KeyEvent.KEYCODE_DPAD_LEFT; case RIGHT:return KeyEvent.KEYCODE_DPAD_RIGHT;
             case FIRE:return KeyEvent.KEYCODE_SPACE; case SECONDARY:return KeyEvent.KEYCODE_CTRL_LEFT;
             case AFTERBURNER:return KeyEvent.KEYCODE_Z; case MAP:return KeyEvent.KEYCODE_M;
-            case LAND:return KeyEvent.KEYCODE_L; case TARGET:return KeyEvent.KEYCODE_APOSTROPHE;
+            case LAND:return KeyEvent.KEYCODE_L; case TARGET:return KeyEvent.KEYCODE_TAB;
             case NEXT_TARGET:return KeyEvent.KEYCODE_R; case HYPER:return KeyEvent.KEYCODE_J;
             case ESC:return KeyEvent.KEYCODE_ESCAPE; case SPEED:return KeyEvent.KEYCODE_CAPS_LOCK;
             case INFO:return KeyEvent.KEYCODE_I; case SYSTEM:return KeyEvent.KEYCODE_P;

@@ -20,63 +20,106 @@ import java.util.Random;
 import java.util.zip.*;
 
 public final class ImportActivity extends Activity {
-    private static final int PICK_ZIP=4107;
-    private TextView status;
+    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110;
+    private static final String NOVA="EV Nova";
+    private static final String CLASSIC="EV Classic for Nova";
+    private static final String OVERRIDE="EV Override for Nova";
+    private String statusMessage="Import your legally obtained game ZIPs to get started.";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         showScreen();
     }
+
     private File gameFolder(){return new File(getExternalFilesDir(null),"EV Nova");}
+    private File userFolder(){return new File(getFilesDir(),"evn-user");}
+    private File editionFolder(String name){return new File(userFolder(),name);}
     private boolean hasGameFiles(){return new File(gameFolder(),"EV Nova.exe").isFile();}
+    private boolean contains(File dir,String wanted){
+        File[] entries=dir==null?null:dir.listFiles();
+        if(entries==null)return false;
+        for(File f:entries){
+            if(f.isFile()&&f.getName().equalsIgnoreCase(wanted))return true;
+            if(f.isDirectory()&&contains(f,wanted))return true;
+        }
+        return false;
+    }
+    private boolean hasEdition(String name){File d=editionFolder(name);return contains(d,".nplay")||containsSuffix(d,".nplay");}
+    private boolean containsSuffix(File dir,String suffix){
+        File[] entries=dir==null?null:dir.listFiles();
+        if(entries==null)return false;
+        for(File f:entries){
+            if(f.isFile()&&f.getName().toLowerCase().endsWith(suffix))return true;
+            if(f.isDirectory()&&containsSuffix(f,suffix))return true;
+        }
+        return false;
+    }
+    private boolean hasRev(){return new File(editionFolder(CLASSIC),"Plugins/rEV 1.1/rEV Base.rez").isFile();}
 
     private GradientDrawable panelBackground(int color) {
         GradientDrawable d=new GradientDrawable();
-        d.setColor(color);d.setCornerRadius(28);d.setStroke(1,0xFF34516C);return d;
+        d.setColor(color);d.setCornerRadius(24);d.setStroke(1,0xFF34516C);return d;
     }
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
 
     private void showScreen() {
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);root.setGravity(Gravity.CENTER);
-        root.setPadding(dp(28),dp(20),dp(28),dp(20));root.setBackgroundColor(0xFF071321);
+        root.setPadding(dp(24),dp(16),dp(24),dp(16));root.setBackgroundColor(0xFF071321);
 
         SpaceArt art=new SpaceArt(this);
-        LinearLayout.LayoutParams artParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1.05f);
-        artParams.setMargins(0,0,dp(20),0);root.addView(art,artParams);
+        LinearLayout.LayoutParams artParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,0.9f);
+        artParams.setMargins(0,0,dp(18),0);root.addView(art,artParams);
 
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(28),dp(24),dp(28),dp(24));card.setBackground(panelBackground(0xFF10243A));
-        LinearLayout.LayoutParams cardParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1f);
+        card.setPadding(dp(22),dp(16),dp(22),dp(16));card.setBackground(panelBackground(0xFF10243A));
+        LinearLayout.LayoutParams cardParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1.1f);
         root.addView(card,cardParams);
 
         TextView eyebrow=new TextView(this);eyebrow.setText("ESCAPE VELOCITY  •  NOVA");
-        eyebrow.setTextColor(0xFF65C8F2);eyebrow.setTextSize(12);eyebrow.setLetterSpacing(0.12f);
-        card.addView(eyebrow);
-        TextView heading=new TextView(this);heading.setText("Prepare for launch");
-        heading.setTextColor(Color.WHITE);heading.setTextSize(29);heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        heading.setPadding(0,dp(8),0,dp(8));card.addView(heading);
-        TextView instructions=new TextView(this);
-        instructions.setText("Choose your original EV Nova Community Edition ZIP. We’ll unpack the game data into this app’s private folder. Your ZIP is not included in the app.");
-        instructions.setTextColor(0xFFB9CADD);instructions.setTextSize(15);instructions.setLineSpacing(dp(3),1f);
-        card.addView(instructions);
-        if(hasGameFiles()){
-            Button launch=new Button(this);launch.setText("LAUNCH EV NOVA");launch.setAllCaps(false);
-            launch.setTextSize(16);launch.setTextColor(Color.WHITE);launch.setBackground(panelBackground(0xFF176A9A));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(54));
-            lp.topMargin=dp(22);card.addView(launch,lp);launch.setOnClickListener(v->launchGame());
-        }
-        Button choose=new Button(this);choose.setText("SELECT GAME ZIP");choose.setAllCaps(false);
-        choose.setTextSize(16);choose.setTextColor(Color.WHITE);choose.setBackground(panelBackground(0xFF176A9A));
-        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(54));
-        bp.topMargin=dp(22);card.addView(choose,bp);choose.setOnClickListener(v->chooseZip());
-        status=new TextView(this);status.setText("No game files imported yet.");
-        status.setTextColor(0xFF8FAFC7);status.setTextSize(13);status.setPadding(0,dp(16),0,0);card.addView(status);
+        eyebrow.setTextColor(0xFF65C8F2);eyebrow.setTextSize(11);eyebrow.setLetterSpacing(0.12f);card.addView(eyebrow);
+        TextView heading=new TextView(this);heading.setText("Choose your game");
+        heading.setTextColor(Color.WHITE);heading.setTextSize(27);heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        heading.setPadding(0,dp(3),0,dp(8));card.addView(heading);
+
+        addMode(card,"EV Nova","Original Community Edition game",NOVA,hasGameFiles(),PICK_NOVA);
+        addMode(card,"EV Classic","Original Escape Velocity",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
+        addMode(card,"EV Override","The second EV game",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
+
+        Button rev=new Button(this);rev.setText(hasRev()?"rEV 1.1 installed":"Install rEV 1.1 for EV Classic");
+        rev.setAllCaps(false);rev.setTextSize(13);rev.setTextColor(Color.WHITE);
+        rev.setEnabled(hasEdition(CLASSIC)&&!hasRev());rev.setBackground(panelBackground(rev.isEnabled()?0xFF176A9A:0xFF34485A));
+        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(42));
+        rp.topMargin=dp(5);card.addView(rev,rp);rev.setOnClickListener(v->chooseZip(PICK_REV));
+
+        TextView status=new TextView(this);status.setText(statusMessage);
+        status.setTextColor(0xFFB9CADD);status.setTextSize(11);status.setPadding(0,dp(8),0,0);
+        card.addView(status);
         setContentView(root);
     }
 
-    /** Original in-app space illustration, drawn locally so it works offline. */
+    private void addMode(LinearLayout card,String title,String subtitle,String edition,boolean ready,int requestCode){
+        TextView label=new TextView(this);label.setText(title+(ready?"  •  READY":""));
+        label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);label.setTextSize(15);
+        label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);label.setPadding(0,dp(5),0,0);card.addView(label);
+        TextView desc=new TextView(this);desc.setText(subtitle);
+        desc.setTextColor(0xFF9EB6C9);desc.setTextSize(10);card.addView(desc);
+        LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(38));
+        rowParams.topMargin=dp(3);card.addView(row,rowParams);
+        Button launch=new Button(this);launch.setText("PLAY");launch.setAllCaps(false);launch.setTextSize(12);
+        launch.setTextColor(Color.WHITE);launch.setEnabled(ready);
+        launch.setBackground(panelBackground(ready?0xFF176A9A:0xFF34485A));
+        row.addView(launch,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,0.8f));
+        launch.setOnClickListener(v->launchGame(edition));
+        Button add=new Button(this);add.setText(ready?"REPLACE ZIP":"IMPORT ZIP");add.setAllCaps(false);add.setTextSize(11);
+        add.setTextColor(Color.WHITE);add.setBackground(panelBackground(0xFF263F57));
+        LinearLayout.LayoutParams addParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1.2f);
+        addParams.leftMargin=dp(6);row.addView(add,addParams);add.setOnClickListener(v->chooseZip(requestCode));
+    }
+
+    /** Offline space illustration used on the launcher. */
     private final class SpaceArt extends View {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Random random=new Random(42);
@@ -103,26 +146,49 @@ public final class ImportActivity extends Activity {
         }
     }
 
-    private void chooseZip(){
+    private void chooseZip(int requestCode){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("application/zip");startActivityForResult(intent,PICK_ZIP);
+        intent.setType("application/zip");startActivityForResult(intent,requestCode);
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode!=PICK_ZIP||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
-        status.setText("Importing game files… Please keep EV Nova open.");Uri uri=data.getData();
-        new Thread(()->{try{extractZip(uri);runOnUiThread(()->{if(hasGameFiles())launchGame();else status.setText("EV Nova.exe was not found. Choose the ZIP containing the EV Nova folder.");});}
-            catch(Exception e){runOnUiThread(()->status.setText("Import failed: "+e.getMessage()));}},"EVNova-Game-Import").start();
+        if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+        Uri uri=data.getData();statusMessage="Importing files… Please keep EV Nova open.";showScreen();
+        new Thread(()->{
+            try{
+                if(requestCode==PICK_NOVA){
+                    File base=getExternalFilesDir(null);if(base==null)throw new Exception("Android storage is unavailable.");
+                    extractZip(uri,base);
+                    if(!hasGameFiles())throw new Exception("EV Nova.exe was not found. Choose the EV Nova Community Edition ZIP.");
+                    statusMessage="EV Nova Community Edition imported. You can now play it or install the other games.";
+                }else if(requestCode==PICK_CLASSIC||requestCode==PICK_OVERRIDE){
+                    String edition=requestCode==PICK_CLASSIC?CLASSIC:OVERRIDE;
+                    File dest=editionFolder(edition);if(!dest.exists()&&!dest.mkdirs())throw new Exception("Cannot create the game folder.");
+                    extractZip(uri,dest);
+                    if(!hasEdition(edition))throw new Exception("The ZIP does not contain a valid .nplay or Nova Files folder.");
+                    statusMessage=edition+" imported successfully.";
+                }else if(requestCode==PICK_REV){
+                    if(!hasEdition(CLASSIC))throw new Exception("Import EV Classic first.");
+                    installRev(uri);
+                    statusMessage="rEV 1.1 installed for EV Classic. Recommended rEV Data is included; extra ship packs remain optional.";
+                }
+                runOnUiThread(this::showScreen);
+            }catch(Exception e){
+                statusMessage="Import failed: "+e.getMessage();runOnUiThread(this::showScreen);
+            }
+        },"EVNova-Game-Import").start();
     }
-    private void extractZip(Uri uri)throws Exception{
-        File base=getExternalFilesDir(null);if(base==null)throw new Exception("Android storage is unavailable.");
-        File root=base.getCanonicalFile();byte[] buffer=new byte[65536];int entries=0;
+
+    private void extractZip(Uri uri,File destination)throws Exception{
+        if(!destination.exists()&&!destination.mkdirs())throw new Exception("Cannot create the destination folder.");
+        File root=destination.getCanonicalFile();byte[] buffer=new byte[65536];int entries=0;
         InputStream raw=getContentResolver().openInputStream(uri);if(raw==null)throw new Exception("Cannot open selected ZIP.");
         try(ZipInputStream zip=new ZipInputStream(new BufferedInputStream(raw))){
             ZipEntry entry;while((entry=zip.getNextEntry())!=null){
                 String name=entry.getName().replace('\\','/');
                 if(name.startsWith("/")||name.equals("..")||name.contains("../"))throw new Exception("Unsafe path in ZIP.");
-                File out=new File(root,name).getCanonicalFile();if(!out.toPath().startsWith(root.toPath()))throw new Exception("Unsafe path in ZIP.");
+                File out=new File(root,name).getCanonicalFile();
+                if(!out.toPath().startsWith(root.toPath()))throw new Exception("Unsafe path in ZIP.");
                 if(entry.isDirectory()){if(!out.exists()&&!out.mkdirs())throw new Exception("Cannot create game folder.");}
                 else{File parent=out.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create game folder.");
                     try(BufferedOutputStream file=new BufferedOutputStream(new FileOutputStream(out))){int n;while((n=zip.read(buffer))!=-1)file.write(buffer,0,n);}}
@@ -131,5 +197,38 @@ public final class ImportActivity extends Activity {
         }
         if(entries==0)throw new Exception("The ZIP appears to be empty.");
     }
-    private void launchGame(){startActivity(new Intent(this,EVNovaActivity.class));finish();}
+
+    private void installRev(Uri uri)throws Exception{
+        File temp=new File(getCacheDir(),"rev-import");deleteTree(temp);
+        if(!temp.mkdirs())throw new Exception("Cannot prepare the rEV import folder.");
+        extractZip(uri,temp);
+        File source=new File(temp,"rEV 1.1");
+        if(!source.isDirectory())throw new Exception("The ZIP does not contain the rEV 1.1 folder.");
+        File plugin=new File(editionFolder(CLASSIC),"Plugins/rEV 1.1");
+        if(!plugin.exists()&&!plugin.mkdirs())throw new Exception("Cannot create the EV Classic plug-ins folder.");
+        String[] base={"rEV Base.rez","rEV Ships.rez","rEV Universe.rez","rEV Yards.rez","rEV License.rtf"};
+        for(String name:base){File f=new File(source,name);if(!f.isFile())throw new Exception("Missing "+name+" in rEV ZIP.");copyFile(f,new File(plugin,name));}
+        File recommended=new File(source,"Optionals/rEV Data.rez");
+        if(!recommended.isFile())throw new Exception("Missing recommended rEV Data.rez.");
+        copyFile(recommended,new File(plugin,"rEV Data.rez"));
+        deleteTree(temp);
+    }
+    private void copyFile(File from,File to)throws Exception{
+        File parent=to.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create plug-in folder.");
+        try(InputStream in=new BufferedInputStream(new FileInputStream(from));OutputStream out=new BufferedOutputStream(new FileOutputStream(to))){
+            byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+        }
+    }
+    private void deleteTree(File f){
+        if(f==null||!f.exists())return;
+        File[] children=f.listFiles();if(children!=null)for(File child:children)deleteTree(child);
+        f.delete();
+    }
+
+    private void launchGame(String edition){
+        Intent intent=new Intent(this,EVNovaActivity.class);
+        intent.putExtra("evnova.edition",edition);
+        startActivity(intent);
+        // Keep this launcher underneath the game so Return to Launcher can come back here.
+    }
 }

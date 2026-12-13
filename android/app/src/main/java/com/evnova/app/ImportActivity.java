@@ -26,7 +26,6 @@ public final class ImportActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         showScreen();
-        if(hasGameFiles())launchGame();
     }
     private File gameFolder(){return new File(getExternalFilesDir(null),"EV Nova");}
     private boolean hasGameFiles(){return new File(gameFolder(),"EV Nova.exe").isFile();}
@@ -62,6 +61,12 @@ public final class ImportActivity extends Activity {
         instructions.setText("Choose your original EV Nova Community Edition ZIP. We’ll unpack the game data into this app’s private folder. Your ZIP is not included in the app.");
         instructions.setTextColor(0xFFB9CADD);instructions.setTextSize(15);instructions.setLineSpacing(dp(3),1f);
         card.addView(instructions);
+        if(hasGameFiles()){
+            Button launch=new Button(this);launch.setText("LAUNCH EV NOVA");launch.setAllCaps(false);
+            launch.setTextSize(16);launch.setTextColor(Color.WHITE);launch.setBackground(panelBackground(0xFF176A9A));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(54));
+            lp.topMargin=dp(22);card.addView(launch,lp);launch.setOnClickListener(v->launchGame());
+        }
         Button choose=new Button(this);choose.setText("SELECT GAME ZIP");choose.setAllCaps(false);
         choose.setTextSize(16);choose.setTextColor(Color.WHITE);choose.setBackground(panelBackground(0xFF176A9A));
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(54));

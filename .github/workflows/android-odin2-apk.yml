@@ -9,6 +9,7 @@ on:
     paths:
       - '.github/workflows/android-odin2-apk.yml'
       - 'android/app/src/main/java/com/evnova/app/**'
+      - 'runtime/portable/shell.c'
 
 permissions:
   contents: read

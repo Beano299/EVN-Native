@@ -213,11 +213,11 @@ public final class EVNovaTouchControls extends View {
         circle(canvas,rx-dp(112),ry-dp(106),br,"TGT");
         circle(canvas,rx+dp(36),ry-dp(36),br,"LND");
         circle(canvas,rx+dp(36),ry+dp(48),br,"JMP");
-        float top=dp(66),left=dp(18),gap=dp(66);
-        circle(canvas,left,top,br,"ESC");circle(canvas,left+gap,top,br,"2X");
+        float zoneTop=dp(66),left=dp(18),gap=dp(66);
+        circle(canvas,left,zoneTop,br,"ESC");circle(canvas,left+gap,zoneTop,br,"2X");
         float mx=w*0.54f;
-        circle(canvas,mx,top,br,"MAP");circle(canvas,mx+gap,top,br,"INFO");
-        circle(canvas,mx+2*gap,top,br,"SYS");
+        circle(canvas,mx,zoneTop,br,"MAP");circle(canvas,mx+gap,zoneTop,br,"INFO");
+        circle(canvas,mx+2*gap,zoneTop,br,"SYS");
     }
     @Override public boolean onTouchEvent(MotionEvent e) {
         int action=e.getActionMasked(),index=e.getActionIndex(),id=e.getPointerId(index);

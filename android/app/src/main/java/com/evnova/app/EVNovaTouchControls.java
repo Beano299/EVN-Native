@@ -24,7 +24,7 @@ import org.libsdl.app.SDLActivity;
 /** Configurable touch overlay. Transparency never disables its touch hit areas. */
 public final class EVNovaTouchControls extends View {
     private static final int NONE=0, UP=1, DOWN=2, LEFT=3, RIGHT=4, FIRE=5,
-        SECONDARY=6, AFTERBURNER=7, MAP=8, LAND=9, TARGET=10, NEXT_TARGET=11, HYPER=12;
+        SECONDARY=6, AFTERBURNER=7, MAP=8, LAND=9, TARGET=10, NEXT_TARGET=11, HYPER=12, ESC=13, SPEED=14, INFO=15, SYSTEM=16;
     private static final int MODE_DPAD=0, MODE_STICK=1;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseIntArray heldKeys = new SparseIntArray();
@@ -59,7 +59,7 @@ public final class EVNovaTouchControls extends View {
             case FIRE:return KeyEvent.KEYCODE_SPACE; case SECONDARY:return KeyEvent.KEYCODE_CTRL_LEFT;
             case AFTERBURNER:return KeyEvent.KEYCODE_Z; case MAP:return KeyEvent.KEYCODE_M;
             case LAND:return KeyEvent.KEYCODE_L; case TARGET:return KeyEvent.KEYCODE_T;
-            case NEXT_TARGET:return KeyEvent.KEYCODE_R; case HYPER:return KeyEvent.KEYCODE_J;
+            case NEXT_TARGET:return KeyEvent.KEYCODE_R; case HYPER:return KeyEvent.KEYCODE_J;\n            case ESC:return KeyEvent.KEYCODE_ESCAPE; case SPEED:return KeyEvent.KEYCODE_CAPS_LOCK;\n            case INFO:return KeyEvent.KEYCODE_I; case SYSTEM:return KeyEvent.KEYCODE_P;
             default:return 0;
         }
     }
@@ -81,16 +81,20 @@ public final class EVNovaTouchControls extends View {
             if(inside(x,y,cx-step,cy,r))return LEFT;
             if(inside(x,y,cx+step,cy,r))return RIGHT;
         }
-        float rx=getWidth()*0.84f,ry=getHeight()*0.78f;
-        if(inside(x,y,rx,ry-dp(42),dp(29)))return FIRE;
-        if(inside(x,y,rx-dp(82),ry-dp(42),dp(29)))return TARGET;
-        if(inside(x,y,rx+dp(82),ry,dp(29)))return SECONDARY;
-        if(inside(x,y,rx-dp(82),ry+dp(4),dp(29)))return AFTERBURNER;
-        float my=getHeight()-dp(58),ms=getWidth()/2f-2*dp(68),st=dp(68);
-        if(inside(x,y,ms,my,dp(29)))return MAP;
-        if(inside(x,y,ms+st,my,dp(29)))return LAND;
-        if(inside(x,y,ms+2*st,my,dp(29)))return NEXT_TARGET;
-        if(inside(x,y,ms+3*st,my,dp(29)))return HYPER;
+        if(inside(x,y,cx,cy-dp(132),dp(27)))return AFTERBURNER;
+        float rx=getWidth()*0.76f,ry=getHeight()*0.78f,br=dp(29);
+        if(inside(x,y,rx-dp(40),ry+dp(48),br))return FIRE;
+        if(inside(x,y,rx-dp(40),ry-dp(36),br))return SECONDARY;
+        if(inside(x,y,rx-dp(112),ry-dp(106),br))return TARGET;
+        if(inside(x,y,rx+dp(36),ry-dp(36),br))return LAND;
+        if(inside(x,y,rx+dp(36),ry+dp(48),br))return HYPER;
+        float top=dp(66),left=dp(18),gap=dp(66);
+        if(inside(x,y,left,top,br))return ESC;
+        if(inside(x,y,left+gap,top,br))return SPEED;
+        float mx=getWidth()*0.54f;
+        if(inside(x,y,mx,top,br))return MAP;
+        if(inside(x,y,mx+gap,top,br))return INFO;
+        if(inside(x,y,mx+2*gap,top,br))return SYSTEM;
         return NONE;
     }
     private void setStickDirection(float x,float y) {
@@ -199,11 +203,19 @@ public final class EVNovaTouchControls extends View {
             paint.setStyle(Paint.Style.FILL);paint.setColor(0xFFDDEEFF);paint.setAlpha((int)(a*230));
             canvas.drawCircle(x,y,dp(28),paint);
         }
-        float rx=w*0.84f,ry=h*0.78f;
-        circle(canvas,rx,ry-dp(42),dp(29),"FIRE");circle(canvas,rx-dp(82),ry-dp(42),dp(29),"CYCLE");circle(canvas,rx+dp(82),ry,dp(29),"2ND");circle(canvas,rx-dp(82),ry+dp(4),dp(29),"Z");
-        float my=h-dp(58),ms=w/2f-2*dp(68),st=dp(68);
-        circle(canvas,ms,my,dp(29),"MAP");circle(canvas,ms+st,my,dp(29),"LAND");
-        circle(canvas,ms+2*st,my,dp(29),"NEXT");circle(canvas,ms+3*st,my,dp(29),"HYPER");
+        float lx=leftX(),ly=leftY();
+        circle(canvas,lx,ly-dp(132),dp(27),"AFTER");
+        float rx=w*0.76f,ry=h*0.78f,br=dp(29);
+        circle(canvas,rx-dp(40),ry+dp(48),br,"PRI");
+        circle(canvas,rx-dp(40),ry-dp(36),br,"2ND");
+        circle(canvas,rx-dp(112),ry-dp(106),br,"TGT");
+        circle(canvas,rx+dp(36),ry-dp(36),br,"LND");
+        circle(canvas,rx+dp(36),ry+dp(48),br,"JMP");
+        float top=dp(66),left=dp(18),gap=dp(66);
+        circle(canvas,left,top,br,"ESC");circle(canvas,left+gap,top,br,"2X");
+        float mx=w*0.54f;
+        circle(canvas,mx,top,br,"MAP");circle(canvas,mx+gap,top,br,"INFO");
+        circle(canvas,mx+2*gap,top,br,"SYS");
     }
     @Override public boolean onTouchEvent(MotionEvent e) {
         int action=e.getActionMasked(),index=e.getActionIndex(),id=e.getPointerId(index);

@@ -1,4 +1,5 @@
 name: Android Odin 2 APK
+# Rebuild trigger updated after controls settings import fix
 
 on:
   workflow_dispatch:

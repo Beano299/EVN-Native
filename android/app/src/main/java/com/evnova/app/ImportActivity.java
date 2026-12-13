@@ -98,8 +98,8 @@ public final class ImportActivity extends Activity {
         heading.setPadding(0,dp(3),0,dp(8));menuContent.addView(heading);
 
         addMode(menuContent,"EV Nova","Original Community Edition game",NOVA,hasGameFiles(),PICK_NOVA);
-        addMode(card,"EV Classic","Original Escape Velocity",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
-        addMode(card,"EV Override","The second EV game",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
+        addMode(menuContent,"EV Classic","Original Escape Velocity",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
+        addMode(menuContent,"EV Override","The second EV game",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
 
         TextView savesHeading=new TextView(this);savesHeading.setText("PILOT SAVE BACKUP");
         savesHeading.setTextColor(0xFF65C8F2);savesHeading.setTextSize(12);

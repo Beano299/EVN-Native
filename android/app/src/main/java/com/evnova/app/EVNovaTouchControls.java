@@ -82,10 +82,10 @@ public final class EVNovaTouchControls extends View {
             if(inside(x,y,cx+step,cy,r))return RIGHT;
         }
         float rx=getWidth()*0.84f,ry=getHeight()*0.78f;
-        if(inside(x,y,rx,ry-dp(42),dp(44)))return FIRE;
-        if(inside(x,y,rx-dp(82),ry-dp(42),dp(42)))return TARGET;
-        if(inside(x,y,rx+dp(82),ry,dp(48)))return SECONDARY;
-        if(inside(x,y,rx-dp(82),ry+dp(4),dp(44)))return AFTERBURNER;
+        if(inside(x,y,rx,ry-dp(42),dp(29)))return FIRE;
+        if(inside(x,y,rx-dp(82),ry-dp(42),dp(29)))return TARGET;
+        if(inside(x,y,rx+dp(82),ry,dp(29)))return SECONDARY;
+        if(inside(x,y,rx-dp(82),ry+dp(4),dp(29)))return AFTERBURNER;
         float my=getHeight()-dp(58),ms=getWidth()/2f-2*dp(68),st=dp(68);
         if(inside(x,y,ms,my,dp(29)))return MAP;
         if(inside(x,y,ms+st,my,dp(29)))return LAND;
@@ -136,7 +136,7 @@ public final class EVNovaTouchControls extends View {
             public void onStopTrackingTouch(SeekBar b){}
         });
         panel.addView(slider);
-        Button titleButton=new Button(getContext());titleButton.setText("Return to title");titleButton.setAllCaps(false);
+        Button titleButton=new Button(getContext());titleButton.setText("Return to launcher");titleButton.setAllCaps(false);
         panel.addView(titleButton);
         titleButton.setOnClickListener(v->new AlertDialog.Builder(getContext())
             .setTitle("Return to title?")
@@ -144,7 +144,7 @@ public final class EVNovaTouchControls extends View {
             .setNegativeButton("Cancel",null)
             .setPositiveButton("Return",(d,w)->{
                 Intent intent=new Intent(getContext(),ImportActivity.class);
-                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 getContext().startActivity(intent);
                 if(getContext() instanceof android.app.Activity)((android.app.Activity)getContext()).finish();
             }).show());
@@ -200,7 +200,7 @@ public final class EVNovaTouchControls extends View {
             canvas.drawCircle(x,y,dp(28),paint);
         }
         float rx=w*0.84f,ry=h*0.78f;
-        circle(canvas,rx,ry-dp(42),dp(44),"FIRE");circle(canvas,rx-dp(82),ry-dp(42),dp(42),"CYCLE");circle(canvas,rx+dp(82),ry,dp(48),"2ND");circle(canvas,rx-dp(82),ry+dp(4),dp(44),"Z");
+        circle(canvas,rx,ry-dp(42),dp(29),"FIRE");circle(canvas,rx-dp(82),ry-dp(42),dp(29),"CYCLE");circle(canvas,rx+dp(82),ry,dp(29),"2ND");circle(canvas,rx-dp(82),ry+dp(4),dp(29),"Z");
         float my=h-dp(58),ms=w/2f-2*dp(68),st=dp(68);
         circle(canvas,ms,my,dp(29),"MAP");circle(canvas,ms+st,my,dp(29),"LAND");
         circle(canvas,ms+2*st,my,dp(29),"NEXT");circle(canvas,ms+3*st,my,dp(29),"HYPER");

@@ -166,7 +166,7 @@ public final class EVNovaTouchControls extends View {
         controlPicker.setSelection(selectedIndex);panel.addView(controlPicker);
         TextView sizeLabel=new TextView(getContext());sizeLabel.setPadding(0,dpInt(8),0,0);panel.addView(sizeLabel);
         SeekBar sizeSlider=new SeekBar(getContext());sizeSlider.setMax(135);panel.addView(sizeSlider);
-        Runnable refreshSize=()->{sizeLabel.setText("Size of "+editableNames[java.util.Arrays.asList(editableControls).indexOf(selectedControl)]+": "+Math.round(scales[selectedControl]*100)+"%");sizeSlider.setProgress(Math.round((scales[selectedControl]-.65f)*100));};
+        Runnable refreshSize=()->{String chosenName="button";for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl){chosenName=editableNames[i];break;}sizeLabel.setText("Size of "+chosenName+": "+Math.round(scales[selectedControl]*100)+"%");sizeSlider.setProgress(Math.round((scales[selectedControl]-.65f)*100));};
         controlPicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onItemSelected(AdapterView<?> parent,View view,int position,long rowId){selectedControl=editableControls[position];refreshSize.run();invalidate();}
             public void onNothingSelected(AdapterView<?> parent){}

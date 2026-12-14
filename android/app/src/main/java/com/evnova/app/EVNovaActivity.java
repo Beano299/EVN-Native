@@ -54,12 +54,18 @@ public final class EVNovaActivity extends SDLActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         InputDevice device = event.getDevice();
-        if (device != null && isControllerSource(device.getSources())) {
+        // Odin 2 built-in controls can be exposed by Android as keyboard-class
+        // gpio keys rather than SOURCE_GAMEPAD. Record every physical device so
+        // the diagnostics panel does not silently miss those key events.
+        if (device != null && event.getDeviceId() >= 0) {
             addControllerEvent("KEY " + device.getName() + " id=" + event.getDeviceId()
-                    + " source=0x" + Integer.toHexString(event.getSource())
+                    + " deviceSources=0x" + Integer.toHexString(device.getSources())
+                    + " eventSource=0x" + Integer.toHexString(event.getSource())
                     + " action=" + String.valueOf(event.getAction())
                     + " code=" + event.getKeyCode() + "("
                     + KeyEvent.keyCodeToString(event.getKeyCode()) + ")"
+                    + " scanCode=" + event.getScanCode()
+                    + " meta=0x" + Integer.toHexString(event.getMetaState())
                     + " repeat=" + event.getRepeatCount());
         }
         return super.dispatchKeyEvent(event);

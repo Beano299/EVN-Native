@@ -48,6 +48,7 @@ public final class EVNovaTouchControls extends View {
         boolean migrateAnalogueDefault=prefs.getInt("analogue_default_version",0)<1;
         boolean migrateShortcutSizes=prefs.getInt("shortcut_size_version",0)<1;
         boolean migrateHudClearance=prefs.getInt("hud_clearance_version",0)<1;
+        boolean migrateSecondaryLandSpacing=prefs.getInt("secondary_land_spacing_version",0)<1;
         for(int c=1;c<=17;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
             scales[c]=prefs.getFloat("scale_"+c,1f);
@@ -70,6 +71,14 @@ public final class EVNovaTouchControls extends View {
             int[] lowerRight={FIRE,SECONDARY,NEXT_TARGET,TARGET,LAND,HYPER};
             for(int c:lowerRight){px[c]=-1f;py[c]=-1f;prefs.edit().remove("x_"+c).remove("y_"+c).apply();}
             prefs.edit().putInt("hud_clearance_version",1).apply();
+        }
+        if(migrateSecondaryLandSpacing){
+            // Separate the secondary-fire and land buttons and override any old saved overlap.
+            px[SECONDARY]=-1f;py[SECONDARY]=-1f;
+            px[LAND]=-1f;py[LAND]=-1f;
+            prefs.edit().remove("x_"+SECONDARY).remove("y_"+SECONDARY)
+                .remove("x_"+LAND).remove("y_"+LAND)
+                .putInt("secondary_land_spacing_version",1).apply();
         }
         setFocusable(false);setClickable(true);setLayerType(View.LAYER_TYPE_HARDWARE,null);
     }
@@ -94,7 +103,7 @@ public final class EVNovaTouchControls extends View {
             case SECONDARY:return w*.735f;
             case NEXT_TARGET:return w*.805f;
             case TARGET:return w*.875f;
-            case LAND:return w*.775f;
+            case LAND:return w*.815f;
             case HYPER:return w*.865f;
             default:return w*.76f;
         }
@@ -113,7 +122,7 @@ public final class EVNovaTouchControls extends View {
             case SECONDARY:return h*.69f;
             case NEXT_TARGET:return h*.825f;
             case TARGET:return h*.76f;
-            case LAND:return h*.60f;
+            case LAND:return h*.49f;
             case HYPER:return h*.58f;
             default:return h*.085f;
         }

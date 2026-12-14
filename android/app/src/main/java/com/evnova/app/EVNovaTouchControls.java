@@ -49,6 +49,7 @@ public final class EVNovaTouchControls extends View {
         boolean migrateShortcutSizes=prefs.getInt("shortcut_size_version",0)<1;
         boolean migrateHudClearance=prefs.getInt("hud_clearance_version",0)<1;
         boolean migrateSecondaryLandSpacing=prefs.getInt("secondary_land_spacing_version",0)<1;
+        boolean migrateLandBetweenSecondaryJump=prefs.getInt("land_between_secondary_jump_version",0)<1;
         for(int c=1;c<=17;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
             scales[c]=prefs.getFloat("scale_"+c,1f);
@@ -80,6 +81,16 @@ public final class EVNovaTouchControls extends View {
                 .remove("x_"+LAND).remove("y_"+LAND)
                 .putInt("secondary_land_spacing_version",1).apply();
         }
+        if(migrateLandBetweenSecondaryJump){
+            // Arrange the three adjacent actions as a compact, non-overlapping row.
+            int[] cluster={SECONDARY,LAND,HYPER};
+            SharedPreferences.Editor e=prefs.edit();
+            for(int c:cluster){
+                px[c]=-1f;py[c]=-1f;scales[c]=.78f;
+                e.remove("x_"+c).remove("y_"+c).putFloat("scale_"+c,.78f);
+            }
+            e.putInt("land_between_secondary_jump_version",1).apply();
+        }
         setFocusable(false);setClickable(true);setLayerType(View.LAYER_TYPE_HARDWARE,null);
     }
 
@@ -100,11 +111,11 @@ public final class EVNovaTouchControls extends View {
             case SYSTEM:return w*.605f;
             case BOARD:return w*.685f;
             case FIRE:return w*.665f;
-            case SECONDARY:return w*.735f;
+            case SECONDARY:return w*.70f;
             case NEXT_TARGET:return w*.805f;
             case TARGET:return w*.875f;
-            case LAND:return w*.815f;
-            case HYPER:return w*.865f;
+            case LAND:return w*.79f;
+            case HYPER:return w*.88f;
             default:return w*.76f;
         }
     }
@@ -119,11 +130,9 @@ public final class EVNovaTouchControls extends View {
             case AFTERBURNER:return h*.81f;
             case ESC:case SPEED:case MAP:case INFO:case SYSTEM:case BOARD:return h*.085f;
             case FIRE:return h*.81f;
-            case SECONDARY:return h*.69f;
+            case SECONDARY:case LAND:case HYPER:return h*.70f;
             case NEXT_TARGET:return h*.825f;
             case TARGET:return h*.76f;
-            case LAND:return h*.49f;
-            case HYPER:return h*.58f;
             default:return h*.085f;
         }
     }

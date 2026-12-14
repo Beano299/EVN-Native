@@ -379,6 +379,14 @@ int input_xpad(int index, XPad* x)
             if (h & SDL_HAT_LEFT) x->buttons |= 0x0004;
             if (h & SDL_HAT_RIGHT) x->buttons |= 0x0008;
         }
+        else if (SDL_GetNumJoystickAxes(j) > 5)
+        {
+            int16_t hx = SDL_GetJoystickAxis(j, 4), hy = SDL_GetJoystickAxis(j, 5);
+            if (hy < -16000) x->buttons |= 0x0001;
+            if (hy > 16000) x->buttons |= 0x0002;
+            if (hx < -16000) x->buttons |= 0x0004;
+            if (hx > 16000) x->buttons |= 0x0008;
+        }
         return 1;
     }
     SDL_Gamepad* p = pad(index);
@@ -438,16 +446,23 @@ int input_pad_state(int index, PadState* s)
         s->z = (ltv - rtv) / 2;
         for (int b = 0; b < SDL_GetNumJoystickButtons(j) && b < 11; ++b)
             s->buttons[b] = SDL_GetJoystickButton(j, b) ? 0x80 : 0;
+        int dx = 0, dy = 0;
         if (SDL_GetNumJoystickHats(j) > 0)
         {
             Uint8 h = SDL_GetJoystickHat(j, 0);
-            int dx = !!(h & SDL_HAT_RIGHT) - !!(h & SDL_HAT_LEFT);
-            int dy = !!(h & SDL_HAT_DOWN) - !!(h & SDL_HAT_UP);
-            if (dx || dy)
-            {
-                static const uint32_t angle[3][3] = { { 31500, 0, 4500 }, { 27000, 0xFFFFFFFFu, 9000 }, { 22500, 18000, 13500 } };
-                s->pov = angle[dy + 1][dx + 1];
-            }
+            dx = !!(h & SDL_HAT_RIGHT) - !!(h & SDL_HAT_LEFT);
+            dy = !!(h & SDL_HAT_DOWN) - !!(h & SDL_HAT_UP);
+        }
+        else if (na > 5)
+        {
+            int16_t hx = SDL_GetJoystickAxis(j, 4), hy = SDL_GetJoystickAxis(j, 5);
+            dx = (hx > 16000) - (hx < -16000);
+            dy = (hy > 16000) - (hy < -16000);
+        }
+        if (dx || dy)
+        {
+            static const uint32_t angle[3][3] = { { 31500, 0, 4500 }, { 27000, 0xFFFFFFFFu, 9000 }, { 22500, 18000, 13500 } };
+            s->pov = angle[dy + 1][dx + 1];
         }
         return 1;
     }

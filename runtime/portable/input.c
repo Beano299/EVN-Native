@@ -433,6 +433,17 @@ int input_xpad(int index, XPad* x)
     if (generic_button(p, 7)) x->buttons |= 0x0010;
     if (generic_button(p, 8)) x->buttons |= 0x0040;
     if (generic_button(p, 9)) x->buttons |= 0x0080;
+    /* Some Android handhelds expose their D-pad as a joystick hat rather than
+     * four buttons. DirectInput's POV path already reads this hat; mirror it
+     * into XPad's D-pad bits as well for callers using the XInput-style state. */
+    if (SDL_GetNumJoystickHats(p) > 0)
+    {
+        Uint8 hat = SDL_GetJoystickHat(p, 0);
+        if (hat & SDL_HAT_UP) x->buttons |= 0x0001;
+        if (hat & SDL_HAT_DOWN) x->buttons |= 0x0002;
+        if (hat & SDL_HAT_LEFT) x->buttons |= 0x0004;
+        if (hat & SDL_HAT_RIGHT) x->buttons |= 0x0008;
+    }
     if (SDL_GetNumJoystickAxes(p) > 0) x->lx = SDL_GetJoystickAxis(p, 0);
     if (SDL_GetNumJoystickAxes(p) > 1) x->ly = flip(SDL_GetJoystickAxis(p, 1));
     if (SDL_GetNumJoystickAxes(p) > 2) x->rx = SDL_GetJoystickAxis(p, 2);

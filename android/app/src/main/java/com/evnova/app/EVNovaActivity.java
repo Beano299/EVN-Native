@@ -57,7 +57,7 @@ public final class EVNovaActivity extends SDLActivity {
         if (device != null && isControllerSource(device.getSources())) {
             addControllerEvent("KEY " + device.getName() + " id=" + event.getDeviceId()
                     + " source=0x" + Integer.toHexString(event.getSource())
-                    + " action=" + KeyEvent.actionToString(event.getAction())
+                    + " action=" + String.valueOf(event.getAction())
                     + " code=" + event.getKeyCode() + "("
                     + KeyEvent.keyCodeToString(event.getKeyCode()) + ")"
                     + " repeat=" + event.getRepeatCount());

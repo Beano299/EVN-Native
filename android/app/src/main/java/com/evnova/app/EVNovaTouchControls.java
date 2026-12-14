@@ -44,12 +44,17 @@ public final class EVNovaTouchControls extends View {
         prefs=context.getSharedPreferences("evnova_touch_controls",Context.MODE_PRIVATE);
         controlsVisible=prefs.getBoolean("visible",true);
         opacity=prefs.getInt("opacity",55);
-        mode=prefs.getInt("mode",MODE_DPAD);
+        mode=prefs.getInt("mode",MODE_STICK);
+        boolean migrateAnalogueDefault=prefs.getInt("analogue_default_version",0)<1;
         boolean migrateShortcutSizes=prefs.getInt("shortcut_size_version",0)<1;
         boolean migrateHudClearance=prefs.getInt("hud_clearance_version",0)<1;
         for(int c=1;c<=17;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
             scales[c]=prefs.getFloat("scale_"+c,1f);
+        }
+        if(migrateAnalogueDefault){
+            mode=MODE_STICK;
+            prefs.edit().putInt("mode",MODE_STICK).putInt("analogue_default_version",1).apply();
         }
         if(migrateShortcutSizes){
             int[] smallShortcuts={ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
@@ -59,6 +64,9 @@ public final class EVNovaTouchControls extends View {
             prefs.edit().remove("x_"+BOARD).remove("y_"+BOARD).putInt("shortcut_size_version",1).apply();
         }
         if(migrateHudClearance){
+            // Reapply the spaced D-pad defaults so the four directional buttons cannot overlap.
+            int[] dpad={UP,DOWN,LEFT,RIGHT};
+            for(int c:dpad){px[c]=-1f;py[c]=-1f;scales[c]=1f;prefs.edit().remove("x_"+c).remove("y_"+c).putFloat("scale_"+c,1f).apply();}
             int[] lowerRight={FIRE,SECONDARY,NEXT_TARGET,TARGET,LAND,HYPER};
             for(int c:lowerRight){px[c]=-1f;py[c]=-1f;prefs.edit().remove("x_"+c).remove("y_"+c).apply();}
             prefs.edit().putInt("hud_clearance_version",1).apply();
@@ -72,9 +80,9 @@ public final class EVNovaTouchControls extends View {
     private float defaultX(int c){
         float w=getWidth();
         switch(c){
-            case UP:case DOWN:return w*.19f;
-            case LEFT:return w*.14f;
-            case RIGHT:return w*.24f;
+            case UP:case DOWN:return w*.17f;
+            case LEFT:return w*.09f;
+            case RIGHT:return w*.25f;
             case AFTERBURNER:return w*.34f;
             case ESC:return w*.285f;
             case SPEED:return w*.365f;
@@ -96,8 +104,8 @@ public final class EVNovaTouchControls extends View {
     private float defaultY(int c){
         float h=getHeight();
         switch(c){
-            case UP:return h*.64f;
-            case DOWN:return h*.76f;
+            case UP:return h*.59f;
+            case DOWN:return h*.81f;
             case LEFT:case RIGHT:return h*.70f;
             case AFTERBURNER:return h*.81f;
             case ESC:case SPEED:case MAP:case INFO:case SYSTEM:case BOARD:return h*.085f;

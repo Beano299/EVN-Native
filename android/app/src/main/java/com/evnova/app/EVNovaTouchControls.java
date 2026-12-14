@@ -104,7 +104,7 @@ public final class EVNovaTouchControls extends View {
             default:return dp(29);
         }
     }
-    private boolean rectangular(int c){return c==ESC||c==MAP||c==INFO||c==SYSTEM;}
+    private boolean rectangular(int c){return c==ESC||c==SPEED||c==MAP||c==INFO||c==SYSTEM;}
     private boolean hitControl(float x,float y,int c){
         float cx=cx(c),cy=cy(c),r=radius(c);
         if(rectangular(c))return Math.abs(x-cx)<=r*1.45f&&Math.abs(y-cy)<=r*.78f;

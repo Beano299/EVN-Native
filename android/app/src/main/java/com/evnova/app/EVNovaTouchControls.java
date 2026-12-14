@@ -27,9 +27,9 @@ import org.libsdl.app.SDLActivity;
 /** Configurable touch overlay with persistent per-button placement and sizing. */
 public final class EVNovaTouchControls extends View {
     private static final int NONE=0, UP=1, DOWN=2, LEFT=3, RIGHT=4, FIRE=5,
-        SECONDARY=6, AFTERBURNER=7, MAP=8, LAND=9, TARGET=10, NEXT_TARGET=11, HYPER=12, ESC=13, SPEED=14, INFO=15, SYSTEM=16;
+        SECONDARY=6, AFTERBURNER=7, MAP=8, LAND=9, TARGET=10, NEXT_TARGET=11, HYPER=12, ESC=13, SPEED=14, INFO=15, SYSTEM=16, BOARD=17;
     private static final int MODE_DPAD=0, MODE_STICK=1;
-    private static final int[] CONTROLS={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM};
+    private static final int[] CONTROLS={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseIntArray heldKeys=new SparseIntArray();
     private final SharedPreferences prefs;
@@ -37,7 +37,7 @@ public final class EVNovaTouchControls extends View {
     private int opacity,mode,selectedControl=FIRE;
     private int togglePointer=-1,settingsPointer=-1,stickPointer=-1,dragPointer=-1,dragControl=NONE;
     private int stickMask=0;
-    private final float[] px=new float[17],py=new float[17],scales=new float[17];
+    private final float[] px=new float[18],py=new float[18],scales=new float[18];
 
     public EVNovaTouchControls(Context context) {
         super(context);
@@ -45,7 +45,7 @@ public final class EVNovaTouchControls extends View {
         controlsVisible=prefs.getBoolean("visible",true);
         opacity=prefs.getInt("opacity",55);
         mode=prefs.getInt("mode",MODE_DPAD);
-        for(int c=1;c<=16;c++){
+        for(int c=1;c<=17;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
             scales[c]=prefs.getFloat("scale_"+c,1f);
         }
@@ -67,6 +67,7 @@ public final class EVNovaTouchControls extends View {
             case MAP:return w*.54f;
             case INFO:return w*.54f+dp(66);
             case SYSTEM:return w*.54f+dp(132);
+            case BOARD:return w*.76f+dp(104);
             default:return w*.76f;
         }
     }
@@ -110,6 +111,7 @@ public final class EVNovaTouchControls extends View {
             case NEXT_TARGET:return KeyEvent.KEYCODE_R;case HYPER:return KeyEvent.KEYCODE_J;
             case ESC:return KeyEvent.KEYCODE_ESCAPE;case SPEED:return KeyEvent.KEYCODE_CAPS_LOCK;
             case INFO:return KeyEvent.KEYCODE_I;case SYSTEM:return KeyEvent.KEYCODE_P;
+            case BOARD:return KeyEvent.KEYCODE_B;
             default:return 0;
         }
     }
@@ -118,7 +120,7 @@ public final class EVNovaTouchControls extends View {
             case FIRE:return "PRI";case SECONDARY:return "2ND";case AFTERBURNER:return "AFTER";
             case MAP:return "MAP";case LAND:return "LND";case TARGET:return "TGT";case NEXT_TARGET:return "NEXT";
             case HYPER:return "JMP";case ESC:return "ESC";case SPEED:return speedLatched?"2X ON":"2X";
-            case INFO:return "INFO";case SYSTEM:return "SYS";default:return "";}
+            case INFO:return "INFO";case SYSTEM:return "SYS";case BOARD:return "BOARD";default:return "";}
     }
     private void down(int pointer,int control){
         int key=keyFor(control);
@@ -157,8 +159,8 @@ public final class EVNovaTouchControls extends View {
         Button editButton=new Button(getContext());editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");editButton.setAllCaps(false);panel.addView(editButton);
         editButton.setOnClickListener(v->{editMode=!editMode;editNote.setText("Layout editor: "+(editMode?"ON":"OFF")+" — when on, drag any button to move it.");editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");});
         TextView chooseLabel=new TextView(getContext());chooseLabel.setPadding(0,dpInt(10),0,dpInt(3));chooseLabel.setText("Choose a button to position or resize");panel.addView(chooseLabel);
-        final int[] editableControls={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM};
-        String[] editableNames={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Afterburner","Primary fire","Secondary fire","Target","Land","Next target","Hyper jump","Escape","2X speed","Map","Info","System"};
+        final int[] editableControls={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
+        String[] editableNames={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Afterburner","Primary fire","Secondary fire","Target","Land","Next target","Hyper jump","Escape","2X speed","Map","Info","System","Board ship"};
         Spinner controlPicker=new Spinner(getContext());
         ArrayAdapter<String> controlAdapter=new ArrayAdapter<>(getContext(),android.R.layout.simple_spinner_item,editableNames);
         controlAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);controlPicker.setAdapter(controlAdapter);
@@ -189,7 +191,7 @@ public final class EVNovaTouchControls extends View {
         settingsScroll.setVerticalScrollBarEnabled(true);settingsScroll.addView(panel);
         new AlertDialog.Builder(getContext()).setTitle("Touch control settings").setView(settingsScroll).setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
             mode=group.getCheckedRadioButtonId()==1002?MODE_STICK:MODE_DPAD;opacity=opacitySlider.getProgress();
-            prefs.edit().putInt("mode",mode).putInt("opacity",opacity).apply();for(int c=1;c<=16;c++)saveControl(c);invalidate();
+            prefs.edit().putInt("mode",mode).putInt("opacity",opacity).apply();for(int c=1;c<=17;c++)saveControl(c);invalidate();
         }).show();
     }
     private void circle(Canvas c,int control){

@@ -10,6 +10,8 @@ on:
       - '.github/workflows/android-odin2-apk.yml'
       - 'android/app/src/main/java/com/evnova/app/**'
       - 'runtime/portable/shell.c'
+      - 'runtime/portable/input.c'
+      - 'runtime/portable/dinput.c'
 
 permissions:
   contents: read

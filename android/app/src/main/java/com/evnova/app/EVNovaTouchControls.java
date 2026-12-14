@@ -104,6 +104,12 @@ public final class EVNovaTouchControls extends View {
             default:return dp(29);
         }
     }
+    private boolean rectangular(int c){return c==ESC||c==MAP||c==INFO||c==SYSTEM;}
+    private boolean hitControl(float x,float y,int c){
+        float cx=cx(c),cy=cy(c),r=radius(c);
+        if(rectangular(c))return Math.abs(x-cx)<=r*1.45f&&Math.abs(y-cy)<=r*.78f;
+        return inside(x,y,cx,cy,r);
+    }
     private float radius(int c){return baseRadius(c)*Math.max(.65f,Math.min(2.0f,scales[c]));}
     private void saveControl(int c){prefs.edit().putFloat("x_"+c,px[c]).putFloat("y_"+c,py[c]).putFloat("scale_"+c,scales[c]).apply();}
     private void resetLayout(){
@@ -134,12 +140,17 @@ public final class EVNovaTouchControls extends View {
     }
     private void down(int pointer,int control){
         int key=keyFor(control);
-        if(control==SPEED&&key!=0){if(speedLatched)SDLActivity.onNativeKeyUp(key);else SDLActivity.onNativeKeyDown(key);speedLatched=!speedLatched;invalidate();return;}
+        if(control==SPEED&&key!=0){
+            // Send a complete Caps Lock key press so SDL receives the toggle event,
+            // rather than leaving a key-down held indefinitely.
+            SDLActivity.onNativeKeyDown(key);SDLActivity.onNativeKeyUp(key);
+            speedLatched=!speedLatched;invalidate();return;
+        }
         if(key!=0&&heldKeys.get(pointer,0)==0){heldKeys.put(pointer,key);SDLActivity.onNativeKeyDown(key);}
     }
     private void up(int pointer){int key=heldKeys.get(pointer,0);if(key!=0){SDLActivity.onNativeKeyUp(key);heldKeys.delete(pointer);}}
     private int hitButtons(float x,float y){
-        for(int i=CONTROLS.length-1;i>=0;i--){int c=CONTROLS[i];if(mode==MODE_STICK&&!editMode&&(c==UP||c==DOWN||c==LEFT||c==RIGHT))continue;if(inside(x,y,cx(c),cy(c),radius(c)))return c;}
+        for(int i=CONTROLS.length-1;i>=0;i--){int c=CONTROLS[i];if(mode==MODE_STICK&&!editMode&&(c==UP||c==DOWN||c==LEFT||c==RIGHT))continue;if(hitControl(x,y,c))return c;}
         return NONE;
     }
     private void setStickDirection(float x,float y){
@@ -206,10 +217,13 @@ public final class EVNovaTouchControls extends View {
     }
     private void circle(Canvas c,int control){
         float x=cx(control),y=cy(control),r=radius(control);int alpha=(int)(opacity*2.55f);
-        paint.setStyle(Paint.Style.FILL);paint.setColor(0x005B7895);paint.setAlpha((int)(alpha*.38f));c.drawCircle(x,y,r,paint);
-        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(0xFFEAF3FF);paint.setAlpha(alpha);c.drawCircle(x,y,r,paint);
+        boolean rect=rectangular(control);float left=x-r*1.45f,right=x+r*1.45f,top=y-r*.78f,bottom=y+r*.78f;
+        paint.setStyle(Paint.Style.FILL);paint.setColor(0x005B7895);paint.setAlpha((int)(alpha*.38f));
+        if(rect)c.drawRoundRect(left,top,right,bottom,dp(9),dp(9),paint);else c.drawCircle(x,y,r,paint);
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(0xFFEAF3FF);paint.setAlpha(alpha);
+        if(rect)c.drawRoundRect(left,top,right,bottom,dp(9),dp(9),paint);else c.drawCircle(x,y,r,paint);
         paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(dp(labelFor(control).length()>4?13:21));paint.setColor(0xFFEAF3FF);paint.setAlpha(alpha);c.drawText(labelFor(control),x,y+dp(7),paint);
-        if(editMode&&selectedControl==control){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(3));paint.setColor(0xFFFFC857);paint.setAlpha(255);c.drawCircle(x,y,r+dp(5),paint);}
+        if(editMode&&selectedControl==control){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(3));paint.setColor(0xFFFFC857);paint.setAlpha(255);if(rect)c.drawRoundRect(left-dp(5),top-dp(5),right+dp(5),bottom+dp(5),dp(9),dp(9),paint);else c.drawCircle(x,y,r+dp(5),paint);}
     }
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);float w=getWidth();float bw=dp(106),right=w-dp(12),top=dp(12);
@@ -225,7 +239,7 @@ public final class EVNovaTouchControls extends View {
         }else if(mode==MODE_DPAD||editMode){circle(canvas,UP);circle(canvas,DOWN);circle(canvas,LEFT);circle(canvas,RIGHT);}
         for(int c:CONTROLS){if(c==UP||c==DOWN||c==LEFT||c==RIGHT)continue;circle(canvas,c);}
     }
-    @Override protected void onDetachedFromWindow(){if(speedLatched){SDLActivity.onNativeKeyUp(keyFor(SPEED));speedLatched=false;}super.onDetachedFromWindow();}
+    @Override protected void onDetachedFromWindow(){super.onDetachedFromWindow();}
 
     @Override public boolean onTouchEvent(MotionEvent e){
         int action=e.getActionMasked(),index=e.getActionIndex(),id=e.getPointerId(index);float x=e.getX(index),y=e.getY(index),w=getWidth();

@@ -345,6 +345,16 @@ int input_pad_count(void)
     SDL_JoystickID* ids = SDL_GetJoysticks(&n);
     /* Count every SDL joystick ID, including generic Android devices that
      * have not been opened yet. generic_pad() opens them lazily when polled. */
+    static int logged_devices;
+    if (!logged_devices)
+    {
+        logged_devices = 1;
+        rt_log("[recomp] input: SDL reports %d joystick device(s)\\n", n);
+        for (int i = 0; ids && i < n; ++i)
+            rt_log("[recomp] input: device %d id=%u type=%s name=%s\\n", i,
+                (unsigned)ids[i], SDL_IsGamepad(ids[i]) ? "gamepad" : "generic",
+                SDL_GetJoystickNameForID(ids[i]) ? SDL_GetJoystickNameForID(ids[i]) : "(unnamed)");
+    }
     for (int i = 0; ids && i < n; ++i)
         ++total;
     SDL_free(ids);

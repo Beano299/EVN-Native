@@ -315,7 +315,17 @@ static SDL_Gamepad* gamepad(int index)
 {
     int n = 0;
     SDL_JoystickID* ids = SDL_GetGamepads(&n);
-    SDL_Gamepad* p = ids && index >= 0 && index < n ? SDL_GetGamepadFromID(ids[index]) : NULL;
+    SDL_Gamepad* p = NULL;
+    if (ids && index >= 0 && index < n)
+    {
+        /* Android handheld controls can be present before SDL's ADDED event is
+         * delivered to the runtime. Open lazily as a fallback when the game
+         * first polls the device, rather than reporting a connected pad with
+         * no readable state. */
+        p = SDL_GetGamepadFromID(ids[index]);
+        if (!p)
+            p = SDL_OpenGamepad(ids[index]);
+    }
     SDL_free(ids);
     return p;
 }

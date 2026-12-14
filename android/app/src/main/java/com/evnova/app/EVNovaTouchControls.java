@@ -53,7 +53,9 @@ public final class EVNovaTouchControls extends View {
         if(migrateShortcutSizes){
             int[] smallShortcuts={ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
             for(int c:smallShortcuts){scales[c]=.65f;prefs.edit().putFloat("scale_"+c,.65f).apply();}
-            prefs.edit().putInt("shortcut_size_version",1).apply();
+            // BOARD was previously placed on the right side; move it into the new top row.
+            px[BOARD]=-1f;py[BOARD]=-1f;
+            prefs.edit().remove("x_"+BOARD).remove("y_"+BOARD).putInt("shortcut_size_version",1).apply();
         }
         setFocusable(false);setClickable(true);setLayerType(View.LAYER_TYPE_HARDWARE,null);
     }

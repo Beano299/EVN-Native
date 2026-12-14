@@ -46,6 +46,7 @@ public final class EVNovaTouchControls extends View {
         opacity=prefs.getInt("opacity",55);
         mode=prefs.getInt("mode",MODE_DPAD);
         boolean migrateShortcutSizes=prefs.getInt("shortcut_size_version",0)<1;
+        boolean migrateHudClearance=prefs.getInt("hud_clearance_version",0)<1;
         for(int c=1;c<=17;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
             scales[c]=prefs.getFloat("scale_"+c,1f);
@@ -56,6 +57,11 @@ public final class EVNovaTouchControls extends View {
             // BOARD was previously placed on the right side; move it into the new top row.
             px[BOARD]=-1f;py[BOARD]=-1f;
             prefs.edit().remove("x_"+BOARD).remove("y_"+BOARD).putInt("shortcut_size_version",1).apply();
+        }
+        if(migrateHudClearance){
+            int[] lowerRight={FIRE,SECONDARY,NEXT_TARGET,TARGET,LAND,HYPER};
+            for(int c:lowerRight){px[c]=-1f;py[c]=-1f;prefs.edit().remove("x_"+c).remove("y_"+c).apply();}
+            prefs.edit().putInt("hud_clearance_version",1).apply();
         }
         setFocusable(false);setClickable(true);setLayerType(View.LAYER_TYPE_HARDWARE,null);
     }
@@ -76,12 +82,12 @@ public final class EVNovaTouchControls extends View {
             case INFO:return w*.525f;
             case SYSTEM:return w*.605f;
             case BOARD:return w*.685f;
-            case FIRE:return w*.735f;
-            case SECONDARY:return w*.795f;
-            case NEXT_TARGET:return w*.855f;
-            case TARGET:return w*.945f;
-            case LAND:return w*.87f;
-            case HYPER:return w*.955f;
+            case FIRE:return w*.665f;
+            case SECONDARY:return w*.735f;
+            case NEXT_TARGET:return w*.805f;
+            case TARGET:return w*.875f;
+            case LAND:return w*.775f;
+            case HYPER:return w*.865f;
             default:return w*.76f;
         }
     }
@@ -101,7 +107,6 @@ public final class EVNovaTouchControls extends View {
             case TARGET:return h*.76f;
             case LAND:return h*.60f;
             case HYPER:return h*.58f;
-            case BOARD:return h*.48f;
             default:return h*.085f;
         }
     }

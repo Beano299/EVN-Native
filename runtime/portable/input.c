@@ -343,9 +343,10 @@ int input_pad_count(void)
 {
     int n = 0, total = 0;
     SDL_JoystickID* ids = SDL_GetJoysticks(&n);
+    /* Count every SDL joystick ID, including generic Android devices that
+     * have not been opened yet. generic_pad() opens them lazily when polled. */
     for (int i = 0; ids && i < n; ++i)
-        if (SDL_IsGamepad(ids[i]) || SDL_GetJoystickFromID(ids[i]))
-            ++total;
+        ++total;
     SDL_free(ids);
     return total;
 }

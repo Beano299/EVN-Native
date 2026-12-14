@@ -436,6 +436,7 @@ int input_xpad(int index, XPad* x)
     /* Some Android handhelds expose their D-pad as a joystick hat rather than
      * four buttons. DirectInput's POV path already reads this hat; mirror it
      * into XPad's D-pad bits as well for callers using the XInput-style state. */
+    int axes = SDL_GetNumJoystickAxes(p);
     if (SDL_GetNumJoystickHats(p) > 0)
     {
         Uint8 hat = SDL_GetJoystickHat(p, 0);
@@ -444,12 +445,22 @@ int input_xpad(int index, XPad* x)
         if (hat & SDL_HAT_LEFT) x->buttons |= 0x0004;
         if (hat & SDL_HAT_RIGHT) x->buttons |= 0x0008;
     }
-    if (SDL_GetNumJoystickAxes(p) > 0) x->lx = SDL_GetJoystickAxis(p, 0);
-    if (SDL_GetNumJoystickAxes(p) > 1) x->ly = flip(SDL_GetJoystickAxis(p, 1));
-    if (SDL_GetNumJoystickAxes(p) > 2) x->rx = SDL_GetJoystickAxis(p, 2);
-    if (SDL_GetNumJoystickAxes(p) > 3) x->ry = flip(SDL_GetJoystickAxis(p, 3));
-    if (SDL_GetNumJoystickAxes(p) > 4) x->lt = (uint8_t)((SDL_GetJoystickAxis(p, 4) + 32768) >> 8);
-    if (SDL_GetNumJoystickAxes(p) > 5) x->rt = (uint8_t)((SDL_GetJoystickAxis(p, 5) + 32768) >> 8);
+    else if (axes > 5)
+    {
+        /* Some Android handhelds expose the D-pad as axes 4/5. */
+        int16_t hx = SDL_GetJoystickAxis(p, 4), hy = SDL_GetJoystickAxis(p, 5);
+        if (hy < -16000) x->buttons |= 0x0001;
+        if (hy > 16000) x->buttons |= 0x0002;
+        if (hx < -16000) x->buttons |= 0x0004;
+        if (hx > 16000) x->buttons |= 0x0008;
+    }
+    if (axes > 0) x->lx = SDL_GetJoystickAxis(p, 0);
+    if (axes > 1) x->ly = flip(SDL_GetJoystickAxis(p, 1));
+    if (axes > 2) x->rx = SDL_GetJoystickAxis(p, 2);
+    if (axes > 3) x->ry = flip(SDL_GetJoystickAxis(p, 3));
+    /* On these Android devices triggers follow the two D-pad axes. */
+    if (axes > 6) x->lt = (uint8_t)(((int32_t)SDL_GetJoystickAxis(p, 6) + 32768) >> 8);
+    if (axes > 7) x->rt = (uint8_t)(((int32_t)SDL_GetJoystickAxis(p, 7) + 32768) >> 8);
     return 1;
 }
 
@@ -498,13 +509,27 @@ int input_pad_state(int index, PadState* s)
     }
     SDL_Joystick* p = generic_pad(index - gamepad_count());
     if (!p) return 0;
-    if (SDL_GetNumJoystickAxes(p) > 0) s->x = SDL_GetJoystickAxis(p, 0);
-    if (SDL_GetNumJoystickAxes(p) > 1) s->y = SDL_GetJoystickAxis(p, 1);
-    if (SDL_GetNumJoystickAxes(p) > 2) s->rx = SDL_GetJoystickAxis(p, 2);
-    if (SDL_GetNumJoystickAxes(p) > 3) s->ry = SDL_GetJoystickAxis(p, 3);
-    if (SDL_GetNumJoystickAxes(p) > 4) s->z = SDL_GetJoystickAxis(p, 4);
+    int axes = SDL_GetNumJoystickAxes(p);
+    if (axes > 0) s->x = SDL_GetJoystickAxis(p, 0);
+    if (axes > 1) s->y = SDL_GetJoystickAxis(p, 1);
+    if (axes > 2) s->rx = SDL_GetJoystickAxis(p, 2);
+    if (axes > 3) s->ry = SDL_GetJoystickAxis(p, 3);
+    if (axes > 7)
+        s->z = (SDL_GetJoystickAxis(p, 6) - SDL_GetJoystickAxis(p, 7)) / 2;
+    else if (axes > 4)
+        s->z = SDL_GetJoystickAxis(p, 4);
     for (int i = 0; i < 11; ++i)
         s->buttons[i] = generic_button(p, i) ? 0x80 : 0;
     s->pov = generic_pov(p);
+    if (s->pov == 0xFFFFFFFFu && axes > 5)
+    {
+        int16_t hx = SDL_GetJoystickAxis(p, 4), hy = SDL_GetJoystickAxis(p, 5);
+        int dx = (hx > 16000) - (hx < -16000);
+        int dy = (hy > 16000) - (hy < -16000);
+        static const uint32_t angle[3][3] = {
+            { 31500, 0, 4500 }, { 27000, 0xFFFFFFFFu, 9000 }, { 22500, 18000, 13500 }
+        };
+        if (dx || dy) s->pov = angle[dy + 1][dx + 1];
+    }
     return 1;
 }

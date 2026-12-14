@@ -238,7 +238,9 @@ public final class EVNovaTouchControls extends View {
         refreshSize.run();
         Button reset=new Button(getContext());reset.setText("Reset button positions and sizes");reset.setAllCaps(false);panel.addView(reset);
         reset.setOnClickListener(v->new AlertDialog.Builder(getContext()).setTitle("Reset touch layout?").setMessage("Restore all buttons to their recommended positions and sizes?").setNegativeButton("Cancel",null).setPositiveButton("Reset",(d,w)->{resetLayout();}).show());
-        Button diagnosticsButton=new Button(getContext());diagnosticsButton.setText("Controller diagnostics");diagnosticsButton.setAllCaps(false);panel.addView(diagnosticsButton);\n        diagnosticsButton.setOnClickListener(v->EVNovaActivity.showControllerDiagnostics(getContext()));\n        Button titleButton=new Button(getContext());titleButton.setText("Return to launcher");titleButton.setAllCaps(false);panel.addView(titleButton);
+        Button diagnosticsButton=new Button(getContext());diagnosticsButton.setText("Controller diagnostics");diagnosticsButton.setAllCaps(false);panel.addView(diagnosticsButton);
+        diagnosticsButton.setOnClickListener(v->EVNovaActivity.showControllerDiagnostics(getContext()));
+        Button titleButton=new Button(getContext());titleButton.setText("Return to launcher");titleButton.setAllCaps(false);panel.addView(titleButton);
         titleButton.setOnClickListener(v->new AlertDialog.Builder(getContext()).setTitle("Return to title?").setMessage("Leave the current flight and return to the game launcher?").setNegativeButton("Cancel",null).setPositiveButton("Return",(d,w)->{
             if(getContext() instanceof android.app.Activity){android.app.Activity a=(android.app.Activity)getContext();Intent i=new Intent(a,ImportActivity.class);i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);a.startActivity(i);a.finish();}
         }).show());

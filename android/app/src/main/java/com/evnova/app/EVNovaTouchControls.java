@@ -33,7 +33,7 @@ public final class EVNovaTouchControls extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseIntArray heldKeys=new SparseIntArray();
     private final SharedPreferences prefs;
-    private boolean controlsVisible,editMode,speedLatched;
+    private boolean controlsVisible,editMode;
     private int opacity,mode,selectedControl=FIRE;
     private int togglePointer=-1,settingsPointer=-1,stickPointer=-1,dragPointer=-1,dragControl=NONE;
     private int stickMask=0;
@@ -45,9 +45,15 @@ public final class EVNovaTouchControls extends View {
         controlsVisible=prefs.getBoolean("visible",true);
         opacity=prefs.getInt("opacity",55);
         mode=prefs.getInt("mode",MODE_DPAD);
+        boolean migrateShortcutSizes=prefs.getInt("shortcut_size_version",0)<1;
         for(int c=1;c<=17;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
             scales[c]=prefs.getFloat("scale_"+c,1f);
+        }
+        if(migrateShortcutSizes){
+            int[] smallShortcuts={ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
+            for(int c:smallShortcuts){scales[c]=.65f;prefs.edit().putFloat("scale_"+c,.65f).apply();}
+            prefs.edit().putInt("shortcut_size_version",1).apply();
         }
         setFocusable(false);setClickable(true);setLayerType(View.LAYER_TYPE_HARDWARE,null);
     }
@@ -62,18 +68,18 @@ public final class EVNovaTouchControls extends View {
             case LEFT:return w*.14f;
             case RIGHT:return w*.24f;
             case AFTERBURNER:return w*.34f;
-            case ESC:return w*.325f;
-            case SPEED:return w*.405f;
-            case MAP:return w*.485f;
-            case INFO:return w*.565f;
-            case SYSTEM:return w*.645f;
+            case ESC:return w*.285f;
+            case SPEED:return w*.365f;
+            case MAP:return w*.445f;
+            case INFO:return w*.525f;
+            case SYSTEM:return w*.605f;
+            case BOARD:return w*.685f;
             case FIRE:return w*.735f;
             case SECONDARY:return w*.795f;
             case NEXT_TARGET:return w*.855f;
             case TARGET:return w*.945f;
             case LAND:return w*.87f;
             case HYPER:return w*.955f;
-            case BOARD:return w*.88f;
             default:return w*.76f;
         }
     }
@@ -86,7 +92,7 @@ public final class EVNovaTouchControls extends View {
             case DOWN:return h*.76f;
             case LEFT:case RIGHT:return h*.70f;
             case AFTERBURNER:return h*.81f;
-            case ESC:case SPEED:case MAP:case INFO:case SYSTEM:return h*.085f;
+            case ESC:case SPEED:case MAP:case INFO:case SYSTEM:case BOARD:return h*.085f;
             case FIRE:return h*.81f;
             case SECONDARY:return h*.69f;
             case NEXT_TARGET:return h*.825f;
@@ -104,7 +110,7 @@ public final class EVNovaTouchControls extends View {
             default:return dp(29);
         }
     }
-    private boolean rectangular(int c){return c==ESC||c==SPEED||c==MAP||c==INFO||c==SYSTEM;}
+    private boolean rectangular(int c){return c==ESC||c==SPEED||c==MAP||c==INFO||c==SYSTEM||c==BOARD;}
     private boolean hitControl(float x,float y,int c){
         float cx=cx(c),cy=cy(c),r=radius(c);
         if(rectangular(c))return Math.abs(x-cx)<=r*1.45f&&Math.abs(y-cy)<=r*.78f;
@@ -125,7 +131,7 @@ public final class EVNovaTouchControls extends View {
             case AFTERBURNER:return KeyEvent.KEYCODE_Z;case MAP:return KeyEvent.KEYCODE_M;
             case LAND:return KeyEvent.KEYCODE_L;case TARGET:return KeyEvent.KEYCODE_GRAVE;
             case NEXT_TARGET:return KeyEvent.KEYCODE_R;case HYPER:return KeyEvent.KEYCODE_J;
-            case ESC:return KeyEvent.KEYCODE_ESCAPE;case SPEED:return KeyEvent.KEYCODE_CAPS_LOCK;
+            case ESC:return KeyEvent.KEYCODE_ESCAPE;case SPEED:return KeyEvent.KEYCODE_TAB;
             case INFO:return KeyEvent.KEYCODE_I;case SYSTEM:return KeyEvent.KEYCODE_P;
             case BOARD:return KeyEvent.KEYCODE_B;
             default:return 0;
@@ -135,16 +141,14 @@ public final class EVNovaTouchControls extends View {
         switch(c){case UP:return "↑";case DOWN:return "↓";case LEFT:return "←";case RIGHT:return "→";
             case FIRE:return "PRI";case SECONDARY:return "2ND";case AFTERBURNER:return "AFTER";
             case MAP:return "MAP";case LAND:return "LND";case TARGET:return "TGT";case NEXT_TARGET:return "NEXT";
-            case HYPER:return "JMP";case ESC:return "ESC";case SPEED:return speedLatched?"2X ON":"2X";
+            case HYPER:return "JMP";case ESC:return "ESC";case SPEED:return "2X";
             case INFO:return "INFO";case SYSTEM:return "SYS";case BOARD:return "BOARD";default:return "";}
     }
     private void down(int pointer,int control){
         int key=keyFor(control);
         if(control==SPEED&&key!=0){
-            // Send a complete Caps Lock key press so SDL receives the toggle event,
-            // rather than leaving a key-down held indefinitely.
-            SDLActivity.onNativeKeyDown(key);SDLActivity.onNativeKeyUp(key);
-            speedLatched=!speedLatched;invalidate();return;
+            // EV Nova's 2x-speed toggle is bound to Tab; send a normal key tap.
+            SDLActivity.onNativeKeyDown(key);SDLActivity.onNativeKeyUp(key);return;
         }
         if(key!=0&&heldKeys.get(pointer,0)==0){heldKeys.put(pointer,key);SDLActivity.onNativeKeyDown(key);}
     }

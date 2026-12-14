@@ -58,39 +58,49 @@ public final class EVNovaTouchControls extends View {
     private float defaultX(int c){
         float w=getWidth();
         switch(c){
-            case UP:case DOWN:case LEFT:case RIGHT:case AFTERBURNER:return w*.17f;
-            case FIRE:case SECONDARY:return w*.76f-dp(40);
-            case TARGET:return w*.76f-dp(112);
-            case LAND:case NEXT_TARGET:case HYPER:return w*.76f+dp(36);
-            case ESC:return dp(18);
-            case SPEED:return dp(84);
-            case MAP:return w*.54f;
-            case INFO:return w*.54f+dp(66);
-            case SYSTEM:return w*.54f+dp(132);
-            case BOARD:return w*.76f+dp(104);
+            case UP:case DOWN:return w*.19f;
+            case LEFT:return w*.14f;
+            case RIGHT:return w*.24f;
+            case AFTERBURNER:return w*.34f;
+            case ESC:return w*.325f;
+            case SPEED:return w*.405f;
+            case MAP:return w*.485f;
+            case INFO:return w*.565f;
+            case SYSTEM:return w*.645f;
+            case FIRE:return w*.735f;
+            case SECONDARY:return w*.795f;
+            case NEXT_TARGET:return w*.855f;
+            case TARGET:return w*.945f;
+            case LAND:return w*.87f;
+            case HYPER:return w*.955f;
+            case BOARD:return w*.88f;
             default:return w*.76f;
         }
     }
+    private float stickCenterX(){return getWidth()*.19f;}
+    private float stickCenterY(){return getHeight()*.70f;}
     private float defaultY(int c){
         float h=getHeight();
         switch(c){
-            case UP:return h*.78f-dp(58);
-            case DOWN:return h*.78f+dp(58);
-            case LEFT:case RIGHT:return h*.78f;
-            case AFTERBURNER:return h*.78f-dp(132);
-            case FIRE:case NEXT_TARGET:return h*.78f+dp(48);
-            case HYPER:return h*.78f+dp(112);
-            case SECONDARY:case LAND:return h*.78f-dp(36);
-            case TARGET:return h*.78f-dp(106);
-            default:return dp(66);
+            case UP:return h*.64f;
+            case DOWN:return h*.76f;
+            case LEFT:case RIGHT:return h*.70f;
+            case AFTERBURNER:return h*.81f;
+            case ESC:case SPEED:case MAP:case INFO:case SYSTEM:return h*.085f;
+            case FIRE:return h*.81f;
+            case SECONDARY:return h*.69f;
+            case NEXT_TARGET:return h*.825f;
+            case TARGET:return h*.76f;
+            case LAND:return h*.60f;
+            case HYPER:return h*.58f;
+            case BOARD:return h*.48f;
+            default:return h*.085f;
         }
     }
     private float cx(int c){return px[c]>=0?px[c]*getWidth():defaultX(c);}
     private float cy(int c){return py[c]>=0?py[c]*getHeight():defaultY(c);}
     private float baseRadius(int c){
         switch(c){
-            case UP:case DOWN:case LEFT:case RIGHT:return dp(31);
-            case AFTERBURNER:return dp(27);
             default:return dp(29);
         }
     }
@@ -98,7 +108,7 @@ public final class EVNovaTouchControls extends View {
     private void saveControl(int c){prefs.edit().putFloat("x_"+c,px[c]).putFloat("y_"+c,py[c]).putFloat("scale_"+c,scales[c]).apply();}
     private void resetLayout(){
         SharedPreferences.Editor e=prefs.edit();
-        for(int c=1;c<=16;c++){px[c]=-1;py[c]=-1;scales[c]=1f;e.remove("x_"+c).remove("y_"+c).remove("scale_"+c);}
+        for(int c=1;c<=17;c++){px[c]=-1;py[c]=-1;scales[c]=1f;e.remove("x_"+c).remove("y_"+c).remove("scale_"+c);}
         e.apply();invalidate();
     }
     private int keyFor(int c){
@@ -133,7 +143,7 @@ public final class EVNovaTouchControls extends View {
         return NONE;
     }
     private void setStickDirection(float x,float y){
-        float dx=x-defaultX(LEFT),dy=y-defaultY(LEFT),distance=(float)Math.sqrt(dx*dx+dy*dy);int next=0;
+        float dx=x-stickCenterX(),dy=y-stickCenterY(),distance=(float)Math.sqrt(dx*dx+dy*dy);int next=0;
         if(distance>dp(20)){if(Math.abs(dx)>dp(18))next|=dx<0?1:2;if(Math.abs(dy)>dp(18))next|=dy<0?4:8;}
         int[] bits={1,2,4,8},controls={LEFT,RIGHT,UP,DOWN};
         for(int i=0;i<bits.length;i++){boolean was=(stickMask&bits[i])!=0,now=(next&bits[i])!=0;if(was&&!now)SDLActivity.onNativeKeyUp(keyFor(controls[i]));if(!was&&now)SDLActivity.onNativeKeyDown(keyFor(controls[i]));}
@@ -208,7 +218,7 @@ public final class EVNovaTouchControls extends View {
         paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw-dp(48),top,right-bw-dp(8),top+dp(38),dp(11),dp(11),paint);canvas.drawText("⚙",right-bw-dp(28),top+dp(25),paint);
         if(!controlsVisible||opacity==0)return;
         if(mode==MODE_STICK&&!editMode){
-            float x=defaultX(LEFT),y=defaultY(LEFT),r=dp(83),a=opacity/100f;
+            float x=stickCenterX(),y=stickCenterY(),r=dp(83),a=opacity/100f;
             paint.setStyle(Paint.Style.FILL);paint.setColor(0x665B7895);paint.setAlpha((int)(a*95));canvas.drawCircle(x,y,r,paint);
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(0xFFEAF3FF);paint.setAlpha((int)(a*210));canvas.drawCircle(x,y,r,paint);
             paint.setStyle(Paint.Style.FILL);paint.setColor(0xFFDDEEFF);paint.setAlpha((int)(a*230));canvas.drawCircle(x,y,dp(28),paint);
@@ -226,7 +236,7 @@ public final class EVNovaTouchControls extends View {
             if(toggle){togglePointer=id;controlsVisible=!controlsVisible;prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}
             if(settings){settingsPointer=id;showSettings();return true;}
             if(!controlsVisible)return true;
-            if(mode==MODE_STICK&&!editMode&&inside(x,y,defaultX(LEFT),defaultY(LEFT),dp(95))&&stickPointer==-1){stickPointer=id;setStickDirection(x,y);return true;}
+            if(mode==MODE_STICK&&!editMode&&inside(x,y,stickCenterX(),stickCenterY(),dp(95))&&stickPointer==-1){stickPointer=id;setStickDirection(x,y);return true;}
             int c=hitButtons(x,y);
             if(editMode&&c!=NONE){selectedControl=c;dragControl=c;dragPointer=id;invalidate();return true;}
             if(c!=NONE){down(id,c);return true;}

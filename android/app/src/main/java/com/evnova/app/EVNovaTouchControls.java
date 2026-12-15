@@ -52,6 +52,7 @@ public final class EVNovaTouchControls extends View {
         boolean migrateLandBetweenSecondaryJump=prefs.getInt("land_between_secondary_jump_version",0)<1;
         boolean migrateLandscapeZones=prefs.getInt("landscape_zones_version",0)<1;
         boolean migrateShortcutRow=prefs.getInt("shortcut_row_version",0)<1;
+        boolean migrateReferenceLayout=prefs.getInt("reference_layout_version",0)<1;
         for(int c=1;c<=17;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
             scales[c]=prefs.getFloat("scale_"+c,1f);
@@ -104,7 +105,6 @@ public final class EVNovaTouchControls extends View {
             e.putInt("landscape_zones_version",1).apply();
         }
         if(migrateShortcutRow){
-            // Always start the six navigation shortcuts in one evenly spaced top row.
             int[] row={ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
             SharedPreferences.Editor e=prefs.edit();
             for(int c:row){
@@ -112,6 +112,20 @@ public final class EVNovaTouchControls extends View {
                 e.remove("x_"+c).remove("y_"+c).putFloat("scale_"+c,.65f);
             }
             e.putInt("shortcut_row_version",1).apply();
+        }
+        if(migrateReferenceLayout){
+            // Match the supplied 1856x832 landscape reference exactly; discard all
+            // previously saved coordinates so older layouts cannot shift the controls.
+            SharedPreferences.Editor e=prefs.edit();
+            for(int c=1;c<=17;c++){
+                px[c]=-1f;py[c]=-1f;
+                e.remove("x_"+c).remove("y_"+c);
+            }
+            int[] row={ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
+            for(int c:row){scales[c]=.65f;e.putFloat("scale_"+c,.65f);}
+            int[] flight={AFTERBURNER,FIRE,SECONDARY,TARGET,NEXT_TARGET,LAND,HYPER};
+            for(int c:flight){scales[c]=1f;e.putFloat("scale_"+c,1f);}
+            e.putInt("reference_layout_version",1).apply();
         }
         setFocusable(false);setClickable(true);setLayerType(View.LAYER_TYPE_HARDWARE,null);
     }
@@ -122,25 +136,25 @@ public final class EVNovaTouchControls extends View {
     private float defaultX(int c){
         float w=getWidth();
         switch(c){
-            // Bottom-left flight zone: joystick/D-pad and afterburner.
-            case UP:case DOWN:return w*.15f;
-            case LEFT:return w*.075f;
-            case RIGHT:return w*.225f;
-            case AFTERBURNER:return w*.32f;
-            // Six evenly spaced navigation shortcuts across one straight row.
-            case ESC:return w*.07f;
-            case SPEED:return w*.24f;
-            case MAP:return w*.41f;
-            case INFO:return w*.58f;
-            case SYSTEM:return w*.75f;
-            case BOARD:return w*.92f;
-            // Bottom-right combat zone, pulled inward to keep the HUD clear.
-            case FIRE:return w*.68f;
-            case NEXT_TARGET:return w*.78f;
-            case SECONDARY:return w*.68f;
-            case TARGET:return w*.78f;
-            case LAND:return w*.68f;
-            case HYPER:return w*.78f;
+            // Top shortcut row, matching the supplied reference screenshot.
+            case ESC:return w*.327f;
+            case SPEED:return w*.408f;
+            case MAP:return w*.491f;
+            case INFO:return w*.572f;
+            case SYSTEM:return w*.652f;
+            case BOARD:return w*.737f;
+            // Lower-left flight stick and afterburner.
+            case UP:case DOWN:return w*.19f;
+            case LEFT:return w*.115f;
+            case RIGHT:return w*.265f;
+            case AFTERBURNER:return w*.301f;
+            // Lower-right action cluster.
+            case LAND:return w*.778f;
+            case SECONDARY:return w*.847f;
+            case NEXT_TARGET:return w*.717f;
+            case TARGET:return w*.829f;
+            case HYPER:return w*.683f;
+            case FIRE:return w*.762f;
             default:return w*.76f;
         }
     }
@@ -152,12 +166,13 @@ public final class EVNovaTouchControls extends View {
             case UP:return h*.59f;
             case DOWN:return h*.81f;
             case LEFT:case RIGHT:return h*.70f;
-            case AFTERBURNER:return h*.82f;
-            case ESC:case SPEED:case MAP:case INFO:case SYSTEM:case BOARD:return h*.085f;
-            // Keep Cycle Targets immediately beside Primary Fire.
-            case FIRE:case NEXT_TARGET:return h*.82f;
-            case SECONDARY:case TARGET:return h*.68f;
-            case LAND:case HYPER:return h*.54f;
+            case AFTERBURNER:return h*.90f;
+            case ESC:case SPEED:case MAP:case INFO:case SYSTEM:case BOARD:return h*.06f;
+            case LAND:return h*.69f;
+            case SECONDARY:return h*.655f;
+            case NEXT_TARGET:return h*.777f;
+            case TARGET:return h*.827f;
+            case HYPER:case FIRE:return h*.92f;
             default:return h*.085f;
         }
     }
@@ -290,12 +305,12 @@ public final class EVNovaTouchControls extends View {
         if(editMode&&selectedControl==control){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(3));paint.setColor(0xFFFFC857);paint.setAlpha(255);if(rect)c.drawRoundRect(left-dp(5),top-dp(5),right+dp(5),bottom+dp(5),dp(9),dp(9),paint);else c.drawCircle(x,y,r+dp(5),paint);}
     }
     @Override protected void onDraw(Canvas canvas){
-        super.onDraw(canvas);float bw=dp(106),left=dp(12),top=dp(78);
-        // Keep overlay visibility and settings together at the upper-left, clear of the right HUD/minimap.
-        paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA182535);canvas.drawRoundRect(left,top,left+dp(40),top+dp(38),dp(11),dp(11),paint);
-        paint.setColor(0xFFEAF2FA);paint.setTextSize(dp(20));paint.setTextAlign(Paint.Align.CENTER);canvas.drawText("⚙",left+dp(20),top+dp(26),paint);
-        paint.setColor(0xAA182535);canvas.drawRoundRect(left+dp(48),top,left+dp(48)+bw,top+dp(38),dp(11),dp(11),paint);
-        paint.setColor(0xFFEAF2FA);paint.setTextSize(dp(13));paint.setTextAlign(Paint.Align.CENTER);canvas.drawText(controlsVisible?"Hide overlay":"Show overlay",left+dp(48)+bw/2,top+dp(24),paint);
+        super.onDraw(canvas);float bw=dp(106),left=getWidth()-dp(12)-bw,top=dp(12);
+        // Match the reference: settings gear immediately left of Hide overlay at upper-right.
+        paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA182535);canvas.drawRoundRect(left-dp(48),top,left-dp(8),top+dp(38),dp(11),dp(11),paint);
+        paint.setColor(0xFFEAF2FA);paint.setTextSize(dp(20));paint.setTextAlign(Paint.Align.CENTER);canvas.drawText("⚙",left-dp(28),top+dp(26),paint);
+        paint.setColor(0xAA182535);canvas.drawRoundRect(left,top,left+bw,top+dp(38),dp(11),dp(11),paint);
+        paint.setColor(0xFFEAF2FA);paint.setTextSize(dp(13));paint.setTextAlign(Paint.Align.CENTER);canvas.drawText(controlsVisible?"Hide overlay":"Show overlay",left+bw/2,top+dp(24),paint);
         if(!controlsVisible||opacity==0)return;
         if(mode==MODE_STICK&&!editMode){
             float x=stickCenterX(),y=stickCenterY(),r=dp(83),a=opacity/100f;
@@ -309,9 +324,9 @@ public final class EVNovaTouchControls extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e){
         int action=e.getActionMasked(),index=e.getActionIndex(),id=e.getPointerId(index);float x=e.getX(index),y=e.getY(index),w=getWidth();
-        float top=dp(78),bottom=top+dp(38),left=dp(12),bw=dp(106);
-        boolean settings=x>=left&&x<=left+dp(40)&&y>=top&&y<=bottom;
-        boolean toggle=x>=left+dp(48)&&x<=left+dp(48)+bw&&y>=top&&y<=bottom;
+        float top=dp(12),bottom=top+dp(38),bw=dp(106),left=getWidth()-dp(12)-bw;
+        boolean settings=x>=left-dp(48)&&x<=left-dp(8)&&y>=top&&y<=bottom;
+        boolean toggle=x>=left&&x<=left+bw&&y>=top&&y<=bottom;
         if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
             if(toggle){togglePointer=id;controlsVisible=!controlsVisible;prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}
             if(settings){settingsPointer=id;showSettings();return true;}

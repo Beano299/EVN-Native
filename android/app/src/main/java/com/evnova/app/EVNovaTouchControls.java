@@ -51,6 +51,7 @@ public final class EVNovaTouchControls extends View {
         boolean migrateSecondaryLandSpacing=prefs.getInt("secondary_land_spacing_version",0)<1;
         boolean migrateLandBetweenSecondaryJump=prefs.getInt("land_between_secondary_jump_version",0)<1;
         boolean migrateLandscapeZones=prefs.getInt("landscape_zones_version",0)<1;
+        boolean migrateShortcutRow=prefs.getInt("shortcut_row_version",0)<1;
         for(int c=1;c<=17;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
             scales[c]=prefs.getFloat("scale_"+c,1f);
@@ -102,6 +103,16 @@ public final class EVNovaTouchControls extends View {
             }
             e.putInt("landscape_zones_version",1).apply();
         }
+        if(migrateShortcutRow){
+            // Always start the six navigation shortcuts in one evenly spaced top row.
+            int[] row={ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
+            SharedPreferences.Editor e=prefs.edit();
+            for(int c:row){
+                px[c]=-1f;py[c]=-1f;scales[c]=.65f;
+                e.remove("x_"+c).remove("y_"+c).putFloat("scale_"+c,.65f);
+            }
+            e.putInt("shortcut_row_version",1).apply();
+        }
         setFocusable(false);setClickable(true);setLayerType(View.LAYER_TYPE_HARDWARE,null);
     }
 
@@ -116,14 +127,13 @@ public final class EVNovaTouchControls extends View {
             case LEFT:return w*.075f;
             case RIGHT:return w*.225f;
             case AFTERBURNER:return w*.32f;
-            // Top-left utility zone.
-            case ESC:return w*.075f;
-            case SPEED:return w*.18f;
-            // Top-right navigation zone.
-            case MAP:return w*.70f;
-            case INFO:return w*.80f;
-            case SYSTEM:return w*.90f;
-            case BOARD:return w*.90f;
+            // Six evenly spaced navigation shortcuts across one straight row.
+            case ESC:return w*.07f;
+            case SPEED:return w*.24f;
+            case MAP:return w*.41f;
+            case INFO:return w*.58f;
+            case SYSTEM:return w*.75f;
+            case BOARD:return w*.92f;
             // Bottom-right combat zone, pulled inward to keep the HUD clear.
             case FIRE:return w*.68f;
             case NEXT_TARGET:return w*.78f;
@@ -280,10 +290,12 @@ public final class EVNovaTouchControls extends View {
         if(editMode&&selectedControl==control){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(3));paint.setColor(0xFFFFC857);paint.setAlpha(255);if(rect)c.drawRoundRect(left-dp(5),top-dp(5),right+dp(5),bottom+dp(5),dp(9),dp(9),paint);else c.drawCircle(x,y,r+dp(5),paint);}
     }
     @Override protected void onDraw(Canvas canvas){
-        super.onDraw(canvas);float w=getWidth();float bw=dp(106),right=w-dp(12),top=dp(12);
-        paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw,top,right,top+dp(38),dp(11),dp(11),paint);
-        paint.setColor(0xFFEAF2FA);paint.setTextSize(dp(13));paint.setTextAlign(Paint.Align.CENTER);canvas.drawText(controlsVisible?"Hide overlay":"Show overlay",right-bw/2,top+dp(24),paint);
-        paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw-dp(48),top,right-bw-dp(8),top+dp(38),dp(11),dp(11),paint);canvas.drawText("⚙",right-bw-dp(28),top+dp(25),paint);
+        super.onDraw(canvas);float bw=dp(106),left=dp(12),top=dp(78);
+        // Keep overlay visibility and settings together at the upper-left, clear of the right HUD/minimap.
+        paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA182535);canvas.drawRoundRect(left,top,left+dp(40),top+dp(38),dp(11),dp(11),paint);
+        paint.setColor(0xFFEAF2FA);paint.setTextSize(dp(20));paint.setTextAlign(Paint.Align.CENTER);canvas.drawText("⚙",left+dp(20),top+dp(26),paint);
+        paint.setColor(0xAA182535);canvas.drawRoundRect(left+dp(48),top,left+dp(48)+bw,top+dp(38),dp(11),dp(11),paint);
+        paint.setColor(0xFFEAF2FA);paint.setTextSize(dp(13));paint.setTextAlign(Paint.Align.CENTER);canvas.drawText(controlsVisible?"Hide overlay":"Show overlay",left+dp(48)+bw/2,top+dp(24),paint);
         if(!controlsVisible||opacity==0)return;
         if(mode==MODE_STICK&&!editMode){
             float x=stickCenterX(),y=stickCenterY(),r=dp(83),a=opacity/100f;
@@ -297,9 +309,9 @@ public final class EVNovaTouchControls extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e){
         int action=e.getActionMasked(),index=e.getActionIndex(),id=e.getPointerId(index);float x=e.getX(index),y=e.getY(index),w=getWidth();
-        float top=dp(12),bottom=top+dp(38),right=w-dp(12),bw=dp(106);
-        boolean toggle=x>=right-bw&&x<=right&&y>=top&&y<=bottom;
-        boolean settings=x>=right-bw-dp(48)&&x<right-bw-dp(8)&&y>=top&&y<=bottom;
+        float top=dp(78),bottom=top+dp(38),left=dp(12),bw=dp(106);
+        boolean settings=x>=left&&x<=left+dp(40)&&y>=top&&y<=bottom;
+        boolean toggle=x>=left+dp(48)&&x<=left+dp(48)+bw&&y>=top&&y<=bottom;
         if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
             if(toggle){togglePointer=id;controlsVisible=!controlsVisible;prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}
             if(settings){settingsPointer=id;showSettings();return true;}

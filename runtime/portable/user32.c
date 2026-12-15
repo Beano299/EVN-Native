@@ -727,6 +727,15 @@ static void pres_draw(void)
         pres_drop();
     if (!g_pres.r)
     {
+#if defined(__ANDROID__)
+        /* The title menu can create its own 4:3 game window without requesting
+         * fullscreen. On Android make that window cover the landscape display;
+         * the presenter below stretches the menu to the full screen. */
+        SDL_SetWindowFullscreenMode(w->sdl, NULL);
+        if (SDL_SetWindowFullscreen(w->sdl, true))
+            SDL_SyncWindow(w->sdl);
+        w->fullscreen = 1;
+#endif
         g_pres.r = SDL_CreateRenderer(w->sdl, NULL);
         if (!g_pres.r)
         {

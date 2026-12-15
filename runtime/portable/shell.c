@@ -2055,7 +2055,15 @@ void shell_init(const char* game_guest, int argc, char** argv)
     sh.set_mute = json_bool(set, "mute", 0);
     /* the launcher's Display choices: a window or full screen, and the zoom */
     float z = json_num(set, "zoom", 0.0f);
+#if defined(__ANDROID__)
+    /* The Android title screen is designed around a 1024 x 768 menu. Showing it in a
+     * centered desktop-style window leaves it tiny with large black margins on a
+     * landscape handheld. Keep Android in immersive full-screen mode; desktop builds
+     * continue to honour the player's saved window preference. */
+    user32_set_windowed(0);
+#else
     user32_set_windowed(json_bool(set, "window", 0));
+#endif
     free(set);
     sh.side_at_start = sh.set_side;
     /* The zoom: the screen's pixels to one of the game's. Auto (0, the default) is the screen's own

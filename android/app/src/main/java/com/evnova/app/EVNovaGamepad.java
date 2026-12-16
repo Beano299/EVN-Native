@@ -265,6 +265,8 @@ public final class EVNovaGamepad {
 
     private void press(int action) {
         if (action == A_NONE) return;
+        if (action == A_MAP) EVNovaTouchControls.toggleMapScreen();
+        else if (action == A_ESCAPE) EVNovaTouchControls.closeMapScreen();
         if (action == A_CLICK) { mouseDown(); return; }
         int key = ACTION_KEYS[action];
         if (key == 0) return;

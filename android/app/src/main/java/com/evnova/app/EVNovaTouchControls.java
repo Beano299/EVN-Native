@@ -335,7 +335,7 @@ public final class EVNovaTouchControls extends View {
         boolean toggle=x>=right-bw&&x<=right&&y>=top&&y<=bottom;
         boolean settings=x>=right-bw-dp(48)&&x<right-bw-dp(8)&&y>=top&&y<=bottom;
         if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
-            if(toggle){togglePointer=id;controlsVisible=!controlsVisible;if(controlsVisible)autoHiddenForGamepad=false;prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}
+            if(toggle){togglePointer=id;if(autoHiddenForGamepad){autoHiddenForGamepad=false;}else{controlsVisible=!controlsVisible;}prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}
             if(settings){settingsPointer=id;showSettings();return true;}
             if(!controlsVisible)return false;
             // While a physical pad is active, only top-row shortcuts intercept

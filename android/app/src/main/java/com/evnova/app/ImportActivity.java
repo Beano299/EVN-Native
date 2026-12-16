@@ -14,6 +14,7 @@ import android.provider.DocumentsContract;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.MotionEvent;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -186,6 +187,23 @@ public final class ImportActivity extends Activity {
             c.drawText("THE FRONTIER AWAITS",w*.5f,h*.88f,p);
             p.setColor(0xFF69C9F2);p.setTextSize(dp(11));p.setTypeface(Typeface.DEFAULT);
             c.drawText("A NEW JOURNEY BEGINS",w*.5f,h*.92f,p);
+
+            // Developer credit and repository address beneath the launcher tagline.
+            p.setColor(0xFFE8F4FF);p.setTextSize(dp(9));p.setTypeface(Typeface.DEFAULT_BOLD);
+            c.drawText("Developed by Beano299",w*.5f,h*.955f,p);
+            p.setColor(0xFF65C8F2);p.setTextSize(dp(8));p.setTypeface(Typeface.DEFAULT);
+            c.drawText("github.com/Beano299/EVN-Native",w*.5f,h*.985f,p);
+        }
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            if (event.getAction() == MotionEvent.ACTION_UP
+                    && event.getY() >= getHeight() * .965f) {
+                try {
+                    getContext().startActivity(new Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://github.com/Beano299/EVN-Native")));
+                    return true;
+                } catch (Exception ignored) { }
+            }
+            return true;
         }
     }
 

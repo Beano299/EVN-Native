@@ -48,8 +48,11 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
     // Is on-screen keyboard visible
     protected boolean mKeyboardVisible;
 
-    // Pinch events
+    // Pinch events and finger-to-mouse state. A multi-touch gesture must not
+    // leave the primary finger's synthetic mouse button held down.
     private final ScaleGestureDetector scaleGestureDetector;
+    private boolean suppressTouchMouse;
+    private boolean touchMouseDown;
 
     // Startup
     protected SDLSurface(Context context) {
@@ -264,6 +267,19 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         int i = 0;
         float x,y,p;
 
+        // The game uses mouse clicks for its menus and map. Release a synthetic
+        // one-finger click as soon as a second finger joins, then keep mouse input
+        // suppressed until the entire gesture has ended. This prevents a pinch
+        // from becoming a long mouse drag/click in the map.
+        if (pointerCount > 1 && !suppressTouchMouse) {
+            suppressTouchMouse = true;
+            if (touchMouseDown) {
+                SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP,
+                    event.getX(0), event.getY(0), false);
+                touchMouseDown = false;
+            }
+        }
+
         if (action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_POINTER_DOWN)
             i = event.getActionIndex();
 
@@ -305,7 +321,7 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                 // touch events alone do not activate its mouse controls.
                 // Use only the primary finger to avoid duplicate clicks from
                 // multi-touch gestures.
-                if (i == 0) {
+                if (i == 0 && !suppressTouchMouse) {
                     float mouseX = event.getX(i);
                     float mouseY = event.getY(i);
                     // SDL's Android mouse backend expects a button-state mask:
@@ -315,6 +331,11 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                                         action == MotionEvent.ACTION_CANCEL) ? 0 : MotionEvent.BUTTON_PRIMARY;
                     int mouseAction = (action == MotionEvent.ACTION_CANCEL) ? MotionEvent.ACTION_UP : action;
                     SDLActivity.onNativeMouse(mouseButtons, mouseAction, mouseX, mouseY, false);
+                    if (action == MotionEvent.ACTION_DOWN) {
+                        touchMouseDown = true;
+                    } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        touchMouseDown = false;
+                    }
                 }
             }
 
@@ -324,6 +345,13 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         } while (++i < pointerCount);
 
         scaleGestureDetector.onTouchEvent(event);
+
+        // ACTION_UP is delivered after the final pointer is removed. Only then
+        // may the next fresh one-finger tap/drag be passed through as mouse input.
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            suppressTouchMouse = false;
+            touchMouseDown = false;
+        }
 
         return true;
     }

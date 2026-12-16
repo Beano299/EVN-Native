@@ -9,6 +9,7 @@ on:
     paths:
       - '.github/workflows/android-odin2-apk.yml'
       - 'android/app/src/main/java/com/evnova/app/**'
+      - 'android/app/src/main/java/org/libsdl/app/**'
       - 'runtime/portable/shell.c'
       - 'runtime/portable/user32.c'
       - 'runtime/portable/input.c'

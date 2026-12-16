@@ -23,8 +23,6 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 
-import android.view.ScaleGestureDetector;
-
 /**
     SDLSurface. This is what we draw on, so we need to know when it's created
     in order to do anything useful.
@@ -33,7 +31,7 @@ import android.view.ScaleGestureDetector;
 */
 public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
     View.OnApplyWindowInsetsListener, View.OnKeyListener, View.OnTouchListener,
-    SensorEventListener, ScaleGestureDetector.OnScaleGestureListener {
+    SensorEventListener {
 
     // Sensors
     protected SensorManager mSensorManager;
@@ -50,7 +48,6 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
 
     // Pinch events and finger-to-mouse state. A multi-touch gesture must not
     // leave the primary finger's synthetic mouse button held down.
-    private final ScaleGestureDetector scaleGestureDetector;
     private boolean suppressTouchMouse;
     private boolean touchMouseDown;
 
@@ -58,8 +55,6 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
     protected SDLSurface(Context context) {
         super(context);
         getHolder().addCallback(this);
-
-        scaleGestureDetector = new ScaleGestureDetector(context, this);
 
         setFocusable(true);
         setFocusableInTouchMode(true);
@@ -316,11 +311,20 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                 }
 
                 SDLActivity.onNativePen(pointerId, SDLActivity.getMotionListener().getPenDeviceType(event.getDevice()), buttonState, action, x, y, p);
-            } else { // Finger input: present taps and drags as mouse input for this mouse-driven game.
-                // EV Nova's original interface is mouse-oriented. SDL's Android
-                // touch events alone do not activate its mouse controls.
-                // Use only the primary finger to avoid duplicate clicks from
-                // multi-touch gestures.
+            } else { // Finger input: send native SDL touch plus primary-finger mouse compatibility.
+                // Native touch events are required for SDL's gesture recognizer (including
+                // SDL_EVENT_PINCH_*). The synthetic mouse remains for EV Nova's mouse UI.
+                pointerId = event.getPointerId(i);
+                x = getNormalizedX(event.getX(i));
+                y = getNormalizedY(event.getY(i));
+                p = event.getPressure(i);
+                if (p > 1.0f) p = 1.0f;
+                int touchAction = action;
+                if (action == MotionEvent.ACTION_POINTER_DOWN) touchAction = MotionEvent.ACTION_DOWN;
+                else if (action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_CANCEL)
+                    touchAction = MotionEvent.ACTION_UP;
+                SDLActivity.onNativeTouch(touchDevId, pointerId, touchAction, x, y, p);
+
                 if (i == 0 && !suppressTouchMouse) {
                     float mouseX = event.getX(i);
                     float mouseY = event.getY(i);
@@ -343,8 +347,6 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
             if (action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_POINTER_DOWN)
                 break;
         } while (++i < pointerCount);
-
-        scaleGestureDetector.onTouchEvent(event);
 
         // This source is included in the Odin APK workflow; keep the gesture fix in its build path.
         // ACTION_UP is delivered after the final pointer is removed. Only then
@@ -436,24 +438,6 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
     public boolean onCapturedPointerEvent(MotionEvent event)
     {
         return SDLActivity.getMotionListener().onGenericMotion(this, event);
-    }
-
-    @Override
-    public boolean onScale(ScaleGestureDetector detector) {
-        float scale = detector.getScaleFactor();
-        SDLActivity.onNativePinchUpdate(scale);
-        return true;
-    }
-
-    @Override
-    public boolean onScaleBegin(ScaleGestureDetector detector) {
-        SDLActivity.onNativePinchStart();
-        return true;
-    }
-
-    @Override
-    public void onScaleEnd(ScaleGestureDetector detector) {
-        SDLActivity.onNativePinchEnd();
     }
 
 }

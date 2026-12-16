@@ -359,8 +359,12 @@ public final class EVNovaTouchControls extends View {
         if(!mapScreenVisible)return false;
         float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
         if(y>=top&&y<=top+button&&x>=right-button*2-gap&&x<=right){
-            float direction=x<right-button-gap/2?1.0f:-1.0f;
-            SDLActivity.onNativeMouse(0,MotionEvent.ACTION_SCROLL,0.0f,direction,false);
+            boolean zoomIn=x<right-button-gap/2;
+            // The ACTION_SCROLL mouse bridge is ignored by SDL's Android touch path.
+            // Use SDL's native pinch event bridge, which user32.c converts to WM_MOUSEWHEEL.
+            SDLActivity.onNativePinchStart();
+            SDLActivity.onNativePinchUpdate(zoomIn?1.08f:(1.0f/1.08f));
+            SDLActivity.onNativePinchEnd();
             return true;
         }
         float rowTop=top+button+dp(8),left=right-dp(168);

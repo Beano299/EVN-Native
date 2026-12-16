@@ -34,6 +34,7 @@ public final class EVNovaTouchControls extends View {
     private static volatile boolean routeModifierHeld=false;
     private static volatile boolean mapScreenVisible=false;
     private static boolean extendRouteEnabled=false;
+    private static EVNovaTouchControls instance;
     private int mapControlPointer=-1;
     public static void releaseRouteModifier(){
         if(routeModifierHeld){SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT);routeModifierHeld=false;}
@@ -48,6 +49,7 @@ public final class EVNovaTouchControls extends View {
     public static void setMapScreenVisible(boolean visible){
         mapScreenVisible=visible;
         applyRouteModifier();
+        if(instance!=null)instance.postInvalidate();
     }
     private void setExtendRouteEnabled(boolean enabled){
         extendRouteEnabled=enabled;
@@ -67,6 +69,7 @@ public final class EVNovaTouchControls extends View {
 
     public EVNovaTouchControls(Context context) {
         super(context);
+        instance=this;
         prefs=context.getSharedPreferences("evnova_touch_controls",Context.MODE_PRIVATE);
         controlsVisible=prefs.getBoolean("visible",true);
         extendRouteEnabled=prefs.getBoolean("extend_route_enabled",false);
@@ -350,7 +353,7 @@ public final class EVNovaTouchControls extends View {
         float rowTop=top+button+dp(8),left=right-dp(168);
         paint.setColor(0xDD182535);canvas.drawRoundRect(left,rowTop,right,rowTop+dp(42),dp(9),dp(9),paint);
         paint.setColor(0xFFEAF2FA);paint.setTextAlign(Paint.Align.LEFT);paint.setTextSize(dp(14));
-        canvas.drawText(extendRouteEnabled?"☑ Extend route":"□ Extend route",left+dp(12),rowTop+dp(26),paint);
+        canvas.drawText(extendRouteEnabled?"Extend route: ON":"Extend route: OFF",left+dp(12),rowTop+dp(26),paint);
     }
     private boolean handleMapToolTouch(float x,float y){
         if(!mapScreenVisible)return false;

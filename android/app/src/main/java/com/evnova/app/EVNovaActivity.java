@@ -23,6 +23,8 @@ public final class EVNovaActivity extends SDLActivity {
     private static final String DEFAULT_EDITION = "EV Nova";
     private static final StringBuilder controllerEvents = new StringBuilder();
     private static final int MAX_EVENT_CHARS = 10000;
+    private EVNovaGamepad gamepad;
+    private EVNovaTouchControls touchControls;
 
     @Override
     protected String[] getArguments() {
@@ -35,12 +37,13 @@ public final class EVNovaActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        gamepad = new EVNovaGamepad(this);
         if (!mBrokenLibraries && mLayout != null) {
-            EVNovaTouchControls controls = new EVNovaTouchControls(this);
-            mLayout.addView(controls, new RelativeLayout.LayoutParams(
+            touchControls = new EVNovaTouchControls(this);
+            mLayout.addView(touchControls, new RelativeLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
-            controls.bringToFront();
+            touchControls.bringToFront();
         }
     }
 
@@ -68,6 +71,11 @@ public final class EVNovaActivity extends SDLActivity {
                     + " meta=0x" + Integer.toHexString(event.getMetaState())
                     + " repeat=" + event.getRepeatCount());
         }
+        // Translate pad buttons/D-pad into the game's keys and mouse (EVNovaGamepad).
+        if (gamepad != null && gamepad.handleKey(event)) {
+            if (touchControls != null) touchControls.onPhysicalGamepadActivity();
+            return true;
+        }
         return super.dispatchKeyEvent(event);
     }
 
@@ -94,7 +102,31 @@ public final class EVNovaActivity extends SDLActivity {
             }
             addControllerEvent(line.toString());
         }
+        // Sticks, triggers and hat D-pads (EVNovaGamepad).
+        if (gamepad != null && gamepad.handleMotion(event)) {
+            if (touchControls != null) touchControls.onPhysicalGamepadActivity();
+            return true;
+        }
         return super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override
+    protected void onPause() {
+        // Never leave a key held when the app is backgrounded.
+        if (gamepad != null) gamepad.releaseAll();
+        super.onPause();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        if (!hasFocus && gamepad != null) gamepad.releaseAll();
+        super.onWindowFocusChanged(hasFocus);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (gamepad != null) gamepad.detach();
+        super.onDestroy();
     }
 
     private static boolean isControllerSource(int source) {

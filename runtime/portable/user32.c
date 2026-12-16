@@ -236,6 +236,7 @@ static float ui_squeeze(const Wnd* w)
  * match (user32_mouse_raw). */
 int (*user32_ui_hit)(float fx, float fy);
 static int g_mouse_raw = 1, g_mouse_held;
+static float g_pinch_wheel_remainder; /* fractional wheel motion from Android pinch gestures */
 
 static float g_mouse_fx, g_mouse_fy; /* where the game was last told the cursor is: 0..1 of the client */
 
@@ -1267,6 +1268,38 @@ static void pump(void)
                 post(w->tid, w->hwnd, WM_MOUSEWHEEL, ((uint32_t)(uint16_t)(int16_t)(e.wheel.y * 120) << 16),
                     ((uint32_t)(uint16_t)y << 16) | (uint16_t)x);
             }
+            break;
+        case SDL_EVENT_PINCH_BEGIN:
+            /* A new two-finger gesture starts with a clean fractional wheel delta. */
+            g_pinch_wheel_remainder = 0.0f;
+            break;
+        case SDL_EVENT_PINCH_UPDATE:
+            w = wnd_of_sdl(e.pinch.windowID);
+            if (w && e.pinch.scale > 0.0f && e.pinch.scale != 1.0f)
+            {
+                /* Translate SDL's incremental pinch scale into the mouse-wheel
+                 * messages the original Windows map UI understands. A 8% scale
+                 * change is approximately one wheel notch; smaller updates are
+                 * accumulated so slow pinches remain smooth. */
+                g_pinch_wheel_remainder += logf(e.pinch.scale) * (120.0f / logf(1.08f));
+                int delta = (int)g_pinch_wheel_remainder;
+                if (delta)
+                {
+                    g_pinch_wheel_remainder -= (float)delta;
+                    int x = g_mouse_x, y = g_mouse_y;
+                    SDL_Event wheel = { 0 };
+                    wheel.type = SDL_EVENT_MOUSE_WHEEL;
+                    wheel.wheel.windowID = e.pinch.windowID;
+                    wheel.wheel.y = (float)delta / 120.0f;
+                    input_sdl_event(&wheel);
+                    post(w->tid, w->hwnd, WM_MOUSEWHEEL,
+                        ((uint32_t)(uint16_t)(int16_t)delta << 16),
+                        ((uint32_t)(uint16_t)y << 16) | (uint16_t)x);
+                }
+            }
+            break;
+        case SDL_EVENT_PINCH_END:
+            g_pinch_wheel_remainder = 0.0f;
             break;
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:

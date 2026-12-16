@@ -346,6 +346,7 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
 
         scaleGestureDetector.onTouchEvent(event);
 
+        // This source is included in the Odin APK workflow; keep the gesture fix in its build path.
         // ACTION_UP is delivered after the final pointer is removed. Only then
         // may the next fresh one-finger tap/drag be passed through as mouse input.
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {

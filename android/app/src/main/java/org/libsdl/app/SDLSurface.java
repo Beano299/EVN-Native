@@ -50,6 +50,7 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
     // leave the primary finger's synthetic mouse button held down.
     private boolean suppressTouchMouse;
     private boolean touchMouseDown;
+    private float previousPinchDistance;
 
     // Startup
     protected SDLSurface(Context context) {
@@ -259,6 +260,27 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         final int pointerCount = event.getPointerCount();
         int action = event.getActionMasked();
         int pointerId;
+
+        // SDL's Android backend already converts ACTION_SCROLL mouse events into
+        // SDL mouse-wheel events. Feed it a wheel delta derived from pinch distance
+        // so EV Nova's existing WM_MOUSEWHEEL map zoom handler receives the gesture.
+        if (pointerCount >= 2) {
+            float dx = event.getX(0) - event.getX(1);
+            float dy = event.getY(0) - event.getY(1);
+            float pinchDistance = (float)Math.sqrt(dx * dx + dy * dy);
+            if (action == MotionEvent.ACTION_POINTER_DOWN || previousPinchDistance <= 0.0f) {
+                previousPinchDistance = pinchDistance;
+            } else if (action == MotionEvent.ACTION_MOVE) {
+                float distanceDelta = pinchDistance - previousPinchDistance;
+                if (Math.abs(distanceDelta) >= 2.0f) {
+                    float wheelDelta = distanceDelta / 100.0f;
+                    SDLActivity.onNativeMouse(0, MotionEvent.ACTION_SCROLL, 0.0f, wheelDelta, false);
+                    previousPinchDistance = pinchDistance;
+                }
+            }
+        } else if (action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            previousPinchDistance = 0.0f;
+        }
         int i = 0;
         float x,y,p;
 

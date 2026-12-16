@@ -32,12 +32,28 @@ public final class EVNovaTouchControls extends View {
     private static final int MODE_DPAD=0, MODE_STICK=1;
     private static final int[] CONTROLS={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
     private static volatile boolean routeModifierHeld=false;
+    private static volatile boolean mapScreenVisible=false;
+    private static boolean extendRouteEnabled=false;
+    private int mapControlPointer=-1;
     public static void releaseRouteModifier(){
         if(routeModifierHeld){SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT);routeModifierHeld=false;}
     }
-    private static void setRouteModifier(boolean enabled){
-        if(enabled&&!routeModifierHeld){SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_SHIFT_LEFT);routeModifierHeld=true;}
-        else if(!enabled)releaseRouteModifier();
+    private static void applyRouteModifier(){
+        boolean shouldHold=mapScreenVisible&&extendRouteEnabled;
+        if(shouldHold&&!routeModifierHeld){SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_SHIFT_LEFT);routeModifierHeld=true;}
+        else if(!shouldHold)releaseRouteModifier();
+    }
+    public static void toggleMapScreen(){setMapScreenVisible(!mapScreenVisible);}
+    public static void closeMapScreen(){setMapScreenVisible(false);}
+    public static void setMapScreenVisible(boolean visible){
+        mapScreenVisible=visible;
+        applyRouteModifier();
+    }
+    private void setExtendRouteEnabled(boolean enabled){
+        extendRouteEnabled=enabled;
+        prefs.edit().putBoolean("extend_route_enabled",enabled).apply();
+        applyRouteModifier();
+        invalidate();
     }
 
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -53,6 +69,7 @@ public final class EVNovaTouchControls extends View {
         super(context);
         prefs=context.getSharedPreferences("evnova_touch_controls",Context.MODE_PRIVATE);
         controlsVisible=prefs.getBoolean("visible",true);
+        extendRouteEnabled=prefs.getBoolean("extend_route_enabled",false);
         autoHideForGamepad=prefs.getBoolean("auto_hide_gamepad",true);
         opacity=prefs.getInt("opacity",55);
         mode=prefs.getInt("mode",MODE_STICK);
@@ -239,6 +256,8 @@ public final class EVNovaTouchControls extends View {
             case INFO:return "INFO";case SYSTEM:return "SYS";case BOARD:return "BOARD";default:return "";}
     }
     private void down(int pointer,int control){
+        if(control==MAP)toggleMapScreen();
+        else if(control==ESC)closeMapScreen();
         int key=keyFor(control);
         if(control==SPEED&&key!=0){
             // EV Nova's 2x-speed toggle is bound to Tab; send a normal key tap.
@@ -271,8 +290,6 @@ public final class EVNovaTouchControls extends View {
         RadioButton stick=new RadioButton(getContext());stick.setText("Analogue joystick");stick.setId(1002);
         group.addView(dpad);group.addView(stick);group.check(mode==MODE_STICK?1002:1001);panel.addView(group);
         CheckBox autoHideBox=new CheckBox(getContext());autoHideBox.setText("Automatically hide touch controls when using a physical gamepad");autoHideBox.setChecked(autoHideForGamepad);panel.addView(autoHideBox);
-        CheckBox extendRouteBox=new CheckBox(getContext());extendRouteBox.setText("Extend galaxy route (hold Shift while tapping systems)");extendRouteBox.setChecked(routeModifierHeld);panel.addView(extendRouteBox);
-        TextView routeHint=new TextView(getContext());routeHint.setText("Open the galaxy map, enable this option, then tap each system in order. Use the map's Clear Route control to discard the route.");routeHint.setTextSize(12);panel.addView(routeHint);
         TextView opacityLabel=new TextView(getContext());opacityLabel.setPadding(0,dpInt(12),0,0);opacityLabel.setText("Button visibility: "+opacity+"%");panel.addView(opacityLabel);
         SeekBar opacitySlider=new SeekBar(getContext());opacitySlider.setMax(100);opacitySlider.setProgress(opacity);
         opacitySlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int v,boolean u){opacityLabel.setText("Button visibility: "+v+"%");}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
@@ -316,10 +333,39 @@ public final class EVNovaTouchControls extends View {
         ScrollView settingsScroll=new ScrollView(getContext());settingsScroll.setFillViewport(true);
         settingsScroll.setVerticalScrollBarEnabled(true);settingsScroll.addView(panel);
         new AlertDialog.Builder(getContext()).setTitle("Touch control settings").setView(settingsScroll).setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
-            setRouteModifier(extendRouteBox.isChecked());
             mode=group.getCheckedRadioButtonId()==1002?MODE_STICK:MODE_DPAD;opacity=opacitySlider.getProgress();autoHideForGamepad=autoHideBox.isChecked();
             prefs.edit().putInt("mode",mode).putInt("opacity",opacity).putBoolean("auto_hide_gamepad",autoHideForGamepad).apply();for(int c=1;c<=17;c++)saveControl(c);invalidate();
         }).show();
+    }
+    private float mapToolsRight(){return getWidth()-dp(16);}
+    private float mapToolsTop(){return dp(58);}
+    private void drawMapTools(Canvas canvas){
+        if(!mapScreenVisible)return;
+        float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
+        paint.setStyle(Paint.Style.FILL);paint.setColor(0xDD182535);
+        canvas.drawRoundRect(right-button*2-gap,top,right,top+button,dp(10),dp(10),paint);
+        paint.setColor(0xFFEAF2FA);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(dp(28));
+        canvas.drawText("+",right-button*1.5f-gap/2,top+dp(30),paint);
+        canvas.drawText("−",right-button/2,top+dp(29),paint);
+        float rowTop=top+button+dp(8),left=right-dp(168);
+        paint.setColor(0xDD182535);canvas.drawRoundRect(left,rowTop,right,rowTop+dp(42),dp(9),dp(9),paint);
+        paint.setColor(0xFFEAF2FA);paint.setTextAlign(Paint.Align.LEFT);paint.setTextSize(dp(14));
+        canvas.drawText(extendRouteEnabled?"☑ Extend route":"□ Extend route",left+dp(12),rowTop+dp(26),paint);
+    }
+    private boolean handleMapToolTouch(float x,float y){
+        if(!mapScreenVisible)return false;
+        float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
+        if(y>=top&&y<=top+button&&x>=right-button*2-gap&&x<=right){
+            float direction=x<right-button-gap/2?1.0f:-1.0f;
+            SDLActivity.onNativeMouse(0,MotionEvent.ACTION_SCROLL,0.0f,direction,false);
+            return true;
+        }
+        float rowTop=top+button+dp(8),left=right-dp(168);
+        if(x>=left&&x<=right&&y>=rowTop&&y<=rowTop+dp(42)){
+            setExtendRouteEnabled(!extendRouteEnabled);
+            return true;
+        }
+        return false;
     }
     private void circle(Canvas c,int control){
         float x=cx(control),y=cy(control),r=radius(control);int alpha=(int)(opacity*2.55f);
@@ -338,6 +384,7 @@ public final class EVNovaTouchControls extends View {
         String toggleLabel=autoHiddenForGamepad?"Show flight":(controlsVisible?"Hide overlay":"Show overlay");
         canvas.drawText(toggleLabel,right-bw/2,top+dp(24),paint);
         paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw-dp(48),top,right-bw-dp(8),top+dp(38),dp(11),dp(11),paint);canvas.drawText("⚙",right-bw-dp(28),top+dp(25),paint);
+        drawMapTools(canvas);
         if(!controlsVisible||opacity==0)return;
         // Top-row shortcuts are a separate layer: keep them visible while flight
         // controls are auto-hidden for a physical gamepad.
@@ -359,6 +406,7 @@ public final class EVNovaTouchControls extends View {
         boolean toggle=x>=right-bw&&x<=right&&y>=top&&y<=bottom;
         boolean settings=x>=right-bw-dp(48)&&x<right-bw-dp(8)&&y>=top&&y<=bottom;
         if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
+            if(handleMapToolTouch(x,y)){mapControlPointer=id;return true;}
             if(toggle){togglePointer=id;if(autoHiddenForGamepad){autoHiddenForGamepad=false;}else{controlsVisible=!controlsVisible;}prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}
             if(settings){settingsPointer=id;showSettings();return true;}
             if(!controlsVisible)return false;
@@ -381,9 +429,9 @@ public final class EVNovaTouchControls extends View {
             return heldKeys.size()>0||stickPointer!=-1||dragPointer!=-1;
         }
         if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP||action==MotionEvent.ACTION_CANCEL){
-            boolean handled=heldKeys.get(id,0)!=0||id==dragPointer||id==stickPointer||id==togglePointer||id==settingsPointer;
+            boolean handled=heldKeys.get(id,0)!=0||id==dragPointer||id==stickPointer||id==togglePointer||id==settingsPointer||id==mapControlPointer;
             if(id==dragPointer){saveControl(dragControl);dragPointer=-1;dragControl=NONE;}
-            if(id==stickPointer)releaseStick();if(id==togglePointer)togglePointer=-1;if(id==settingsPointer)settingsPointer=-1;up(id);return handled;
+            if(id==stickPointer)releaseStick();if(id==togglePointer)togglePointer=-1;if(id==settingsPointer)settingsPointer=-1;if(id==mapControlPointer)mapControlPointer=-1;up(id);return handled;
         }
         return true;
     }

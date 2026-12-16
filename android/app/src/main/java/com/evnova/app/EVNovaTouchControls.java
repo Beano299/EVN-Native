@@ -31,6 +31,15 @@ public final class EVNovaTouchControls extends View {
         SECONDARY=6, AFTERBURNER=7, MAP=8, LAND=9, TARGET=10, NEXT_TARGET=11, HYPER=12, ESC=13, SPEED=14, INFO=15, SYSTEM=16, BOARD=17;
     private static final int MODE_DPAD=0, MODE_STICK=1;
     private static final int[] CONTROLS={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
+    private static volatile boolean routeModifierHeld=false;
+    public static void releaseRouteModifier(){
+        if(routeModifierHeld){SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT);routeModifierHeld=false;}
+    }
+    private static void setRouteModifier(boolean enabled){
+        if(enabled&&!routeModifierHeld){SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_SHIFT_LEFT);routeModifierHeld=true;}
+        else if(!enabled)releaseRouteModifier();
+    }
+
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseIntArray heldKeys=new SparseIntArray();
     private final SharedPreferences prefs;
@@ -262,6 +271,8 @@ public final class EVNovaTouchControls extends View {
         RadioButton stick=new RadioButton(getContext());stick.setText("Analogue joystick");stick.setId(1002);
         group.addView(dpad);group.addView(stick);group.check(mode==MODE_STICK?1002:1001);panel.addView(group);
         CheckBox autoHideBox=new CheckBox(getContext());autoHideBox.setText("Automatically hide touch controls when using a physical gamepad");autoHideBox.setChecked(autoHideForGamepad);panel.addView(autoHideBox);
+        CheckBox extendRouteBox=new CheckBox(getContext());extendRouteBox.setText("Extend galaxy route (hold Shift while tapping systems)");extendRouteBox.setChecked(false);panel.addView(extendRouteBox);
+        TextView routeHint=new TextView(getContext());routeHint.setText("Open the galaxy map, enable this option, then tap each system in order. Use the map's Clear Route control to discard the route.");routeHint.setTextSize(12);panel.addView(routeHint);
         TextView opacityLabel=new TextView(getContext());opacityLabel.setPadding(0,dpInt(12),0,0);opacityLabel.setText("Button visibility: "+opacity+"%");panel.addView(opacityLabel);
         SeekBar opacitySlider=new SeekBar(getContext());opacitySlider.setMax(100);opacitySlider.setProgress(opacity);
         opacitySlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int v,boolean u){opacityLabel.setText("Button visibility: "+v+"%");}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
@@ -305,6 +316,7 @@ public final class EVNovaTouchControls extends View {
         ScrollView settingsScroll=new ScrollView(getContext());settingsScroll.setFillViewport(true);
         settingsScroll.setVerticalScrollBarEnabled(true);settingsScroll.addView(panel);
         new AlertDialog.Builder(getContext()).setTitle("Touch control settings").setView(settingsScroll).setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
+            setRouteModifier(extendRouteBox.isChecked());
             mode=group.getCheckedRadioButtonId()==1002?MODE_STICK:MODE_DPAD;opacity=opacitySlider.getProgress();autoHideForGamepad=autoHideBox.isChecked();
             prefs.edit().putInt("mode",mode).putInt("opacity",opacity).putBoolean("auto_hide_gamepad",autoHideForGamepad).apply();for(int c=1;c<=17;c++)saveControl(c);invalidate();
         }).show();

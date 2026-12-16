@@ -271,7 +271,7 @@ public final class EVNovaTouchControls extends View {
         RadioButton stick=new RadioButton(getContext());stick.setText("Analogue joystick");stick.setId(1002);
         group.addView(dpad);group.addView(stick);group.check(mode==MODE_STICK?1002:1001);panel.addView(group);
         CheckBox autoHideBox=new CheckBox(getContext());autoHideBox.setText("Automatically hide touch controls when using a physical gamepad");autoHideBox.setChecked(autoHideForGamepad);panel.addView(autoHideBox);
-        CheckBox extendRouteBox=new CheckBox(getContext());extendRouteBox.setText("Extend galaxy route (hold Shift while tapping systems)");extendRouteBox.setChecked(false);panel.addView(extendRouteBox);
+        CheckBox extendRouteBox=new CheckBox(getContext());extendRouteBox.setText("Extend galaxy route (hold Shift while tapping systems)");extendRouteBox.setChecked(routeModifierHeld);panel.addView(extendRouteBox);
         TextView routeHint=new TextView(getContext());routeHint.setText("Open the galaxy map, enable this option, then tap each system in order. Use the map's Clear Route control to discard the route.");routeHint.setTextSize(12);panel.addView(routeHint);
         TextView opacityLabel=new TextView(getContext());opacityLabel.setPadding(0,dpInt(12),0,0);opacityLabel.setText("Button visibility: "+opacity+"%");panel.addView(opacityLabel);
         SeekBar opacitySlider=new SeekBar(getContext());opacitySlider.setMax(100);opacitySlider.setProgress(opacity);

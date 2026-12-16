@@ -56,6 +56,10 @@ public final class EVNovaActivity extends SDLActivity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_M) EVNovaTouchControls.toggleMapScreen();
+            else if (event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE) EVNovaTouchControls.closeMapScreen();
+        }
         InputDevice device = event.getDevice();
         // Odin 2 built-in controls can be exposed by Android as keyboard-class
         // gpio keys rather than SOURCE_GAMEPAD. Record every physical device so
@@ -114,6 +118,7 @@ public final class EVNovaActivity extends SDLActivity {
     protected void onPause() {
         // Never leave a key held when the app is backgrounded.
         if (gamepad != null) gamepad.releaseAll();
+        EVNovaTouchControls.closeMapScreen();
         EVNovaTouchControls.releaseRouteModifier();
         super.onPause();
     }
@@ -122,6 +127,7 @@ public final class EVNovaActivity extends SDLActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         if (!hasFocus) {
             if (gamepad != null) gamepad.releaseAll();
+            EVNovaTouchControls.closeMapScreen();
             EVNovaTouchControls.releaseRouteModifier();
         }
         super.onWindowFocusChanged(hasFocus);
@@ -130,6 +136,7 @@ public final class EVNovaActivity extends SDLActivity {
     @Override
     protected void onDestroy() {
         if (gamepad != null) gamepad.detach();
+        EVNovaTouchControls.closeMapScreen();
         EVNovaTouchControls.releaseRouteModifier();
         super.onDestroy();
     }

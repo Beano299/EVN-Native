@@ -53,6 +53,7 @@ public final class EVNovaTouchControls extends View {
         boolean migrateSecondaryLandSpacing=prefs.getInt("secondary_land_spacing_version",0)<1;
         boolean migrateLandBetweenSecondaryJump=prefs.getInt("land_between_secondary_jump_version",0)<1;
         boolean migrateLandscapeZones=prefs.getInt("landscape_zones_version",0)<1;
+        boolean migrateReferenceLayout=prefs.getInt("reference_layout_version",0)<1;
         for(int c=1;c<=17;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
             scales[c]=prefs.getFloat("scale_"+c,1f);
@@ -104,6 +105,15 @@ public final class EVNovaTouchControls extends View {
             }
             e.putInt("landscape_zones_version",1).apply();
         }
+        if(migrateReferenceLayout){
+            // Restore the user's supplied landscape reference layout on existing installs.
+            SharedPreferences.Editor e=prefs.edit();
+            for(int c=1;c<=17;c++){
+                px[c]=-1f;py[c]=-1f;
+                e.remove("x_"+c).remove("y_"+c);
+            }
+            e.putInt("reference_layout_version",1).apply();
+        }
         setFocusable(false);setClickable(true);setLayerType(View.LAYER_TYPE_HARDWARE,null);
     }
 
@@ -141,21 +151,20 @@ public final class EVNovaTouchControls extends View {
             case LEFT:return w*.075f;
             case RIGHT:return w*.225f;
             case AFTERBURNER:return w*.32f;
-            // Top-left utility zone.
-            case ESC:return w*.075f;
-            case SPEED:return w*.18f;
-            // Top-right navigation zone.
-            case MAP:return w*.70f;
-            case INFO:return w*.80f;
-            case SYSTEM:return w*.90f;
-            case BOARD:return w*.90f;
-            // Bottom-right combat zone, pulled inward to keep the HUD clear.
-            case FIRE:return w*.68f;
-            case NEXT_TARGET:return w*.78f;
-            case SECONDARY:return w*.68f;
-            case TARGET:return w*.78f;
-            case LAND:return w*.68f;
-            case HYPER:return w*.78f;
+            // Top shortcut row follows the supplied reference screenshot.
+            case ESC:return w*.33f;
+            case SPEED:return w*.41f;
+            case MAP:return w*.49f;
+            case INFO:return w*.57f;
+            case SYSTEM:return w*.65f;
+            case BOARD:return w*.73f;
+            // Lower-right actions grouped inside the playable area, clear of the HUD.
+            case LAND:return w*.78f;
+            case SECONDARY:return w*.85f;
+            case NEXT_TARGET:return w*.72f;
+            case TARGET:return w*.83f;
+            case HYPER:return w*.69f;
+            case FIRE:return w*.77f;
             default:return w*.76f;
         }
     }
@@ -167,12 +176,15 @@ public final class EVNovaTouchControls extends View {
             case UP:return h*.59f;
             case DOWN:return h*.81f;
             case LEFT:case RIGHT:return h*.70f;
-            case AFTERBURNER:return h*.82f;
-            case ESC:case SPEED:case MAP:case INFO:case SYSTEM:case BOARD:return h*.085f;
-            // Keep Cycle Targets immediately beside Primary Fire.
-            case FIRE:case NEXT_TARGET:return h*.82f;
-            case SECONDARY:case TARGET:return h*.68f;
-            case LAND:case HYPER:return h*.54f;
+            case AFTERBURNER:return h*.90f;
+            case ESC:case SPEED:case MAP:case INFO:case SYSTEM:case BOARD:return h*.06f;
+            // Match the supplied reference layout: LND/2ND upper, NEXT/TGT middle,
+            // JMP/PRI along the bottom. Keep the HUD at the far right unobstructed.
+            case LAND:return h*.69f;
+            case SECONDARY:return h*.66f;
+            case NEXT_TARGET:return h*.78f;
+            case TARGET:return h*.82f;
+            case HYPER:case FIRE:return h*.92f;
             default:return h*.085f;
         }
     }

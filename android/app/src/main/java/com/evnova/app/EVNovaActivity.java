@@ -114,18 +114,23 @@ public final class EVNovaActivity extends SDLActivity {
     protected void onPause() {
         // Never leave a key held when the app is backgrounded.
         if (gamepad != null) gamepad.releaseAll();
+        EVNovaTouchControls.releaseRouteModifier();
         super.onPause();
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
-        if (!hasFocus && gamepad != null) gamepad.releaseAll();
+        if (!hasFocus) {
+            if (gamepad != null) gamepad.releaseAll();
+            EVNovaTouchControls.releaseRouteModifier();
+        }
         super.onWindowFocusChanged(hasFocus);
     }
 
     @Override
     protected void onDestroy() {
         if (gamepad != null) gamepad.detach();
+        EVNovaTouchControls.releaseRouteModifier();
         super.onDestroy();
     }
 

@@ -216,7 +216,7 @@ static void patch_ev_nova_ce_r4_nearest_map_hit(uint32_t load_base, uint32_t ima
     unsigned char main_stub[12] = { 0 };
     unsigned char twin_stub[12] = { 0 };
     unsigned char compare_stub[80] = { 0 };
-    unsigned char finish_stub[24] = { 0 };
+    unsigned char finish_stub[32] = { 0 };
     unsigned char site_patch[16];
     size_t n;
 
@@ -319,20 +319,21 @@ static void patch_ev_nova_ce_r4_nearest_map_hit(uint32_t load_base, uint32_t ima
     }
     finish_stub[n++] = 0x89; finish_stub[n++] = 0x44;
     finish_stub[n++] = 0x24; finish_stub[n++] = 0x5C; /* mov [esp+5c], eax */
-    emit_rel_jmp(finish_stub, &n, finish_stub_rva, 0x0A4777u);
+    {
+        static const unsigned char compare_local[6] =
+            { 0x66, 0x83, 0x7C, 0x24, 0x5C, 0xFF }; /* cmp word [esp+5c], -1 */
+        memcpy(finish_stub + n, compare_local, sizeof compare_local);
+        n += sizeof compare_local;
+    }
+    /* Preserve CMP flags for the original JNE at 0x4A477D. */
+    emit_rel_jmp(finish_stub, &n, finish_stub_rva, 0x0A477Du);
 
     memcpy(GUEST_PTR(load_base + cave_rva), init_stub, 33);
-    memcpy(GUEST_PTR(load_base + main_stub_rva), main_stub, n = 7);
+    memcpy(GUEST_PTR(load_base + main_stub_rva), main_stub, 7);
     memcpy(GUEST_PTR(load_base + twin_stub_rva), twin_stub, 8);
     /* compare_stub and finish_stub have independent lengths. */
-    {
-        size_t compare_len = 0;
-        static const size_t compare_code_len = 0; /* length is reconstructed below */
-        (void)compare_code_len;
-        compare_len = 5+5+2+3+5+5+2+3+2+6+2+5+6+5;
-        memcpy(GUEST_PTR(load_base + compare_stub_rva), compare_stub, compare_len);
-    }
-    memcpy(GUEST_PTR(load_base + finish_stub_rva), finish_stub, 14);
+    memcpy(GUEST_PTR(load_base + compare_stub_rva), compare_stub, 56);
+    memcpy(GUEST_PTR(load_base + finish_stub_rva), finish_stub, 20);
 
     memset(site_patch, 0x90, sizeof site_patch);
     put_rel_jmp(site_patch, init_rva, cave_rva);
@@ -419,6 +420,7 @@ static int map_build(const char* path, const Build* b, uint32_t load_base)
 
     patch_ev_nova_ce_r4_map_zoom(load_base, image_base, stamp, image_size);
     patch_ev_nova_ce_r4_map_hit_target(load_base, image_base, stamp, image_size);
+    patch_ev_nova_ce_r4_nearest_map_hit(load_base, image_base, stamp, image_size);
 
     uint32_t imp = rd32(opt + 96 + 8 * 1);
     unsigned count = 0;

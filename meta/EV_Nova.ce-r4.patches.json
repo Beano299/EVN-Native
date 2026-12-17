@@ -6,6 +6,36 @@
       "expect": "83c205",
       "bytes": "83c20a",
       "why": "title flames: a new frame every 10 ticks (6 a second) instead of every 5 (12), the owner's choice (2026-12-01)"
+    },
+    {
+      "va": "0x4A4545",
+      "expect": "6af66af6",
+      "bytes": "6ae26ae2",
+      "why": "expand galaxy map system hit rectangle from 10px to 30px before translation"
+    },
+    {
+      "va": "0x4A4424",
+      "expect": "e94e030000",
+      "bytes": "e954030000",
+      "why": "after scanning all systems, branch to the original candidate decision using the nearest-hit hook result"
+    },
+    {
+      "va": "0x4A4773",
+      "expect": "896c245c66837c245cff",
+      "bytes": "e99cfcffff9090909090",
+      "why": "record each eligible hit, then continue scanning instead of accepting the first system in ID order"
+    },
+    {
+      "va": "0x4A4A24",
+      "expect": "8944245c",
+      "bytes": "90909090",
+      "why": "allow positional-twin route candidates to be compared by the nearest-hit hook"
+    },
+    {
+      "va": "0x4A4A30",
+      "expect": "8944245c",
+      "bytes": "90909090",
+      "why": "allow resolved positional-twin route candidates to be compared by the nearest-hit hook"
     }
   ]
 }

@@ -188,7 +188,9 @@ static int map_build(const char* path, const Build* b, uint32_t load_base)
             relocs += apply_relocs(load_base, load_base + b->reloc_rva, 0x100000u, b->text_rva + b->text_size, delta);
     }
 
-    patch_ev_nova_ce_r4_map_zoom(load_base, image_base, stamp, image_size);\n\n    uint32_t imp = rd32(opt + 96 + 8 * 1);
+    patch_ev_nova_ce_r4_map_zoom(load_base, image_base, stamp, image_size);
+
+    uint32_t imp = rd32(opt + 96 + 8 * 1);
     unsigned count = 0;
     for (uint32_t d = load_base + imp; imp && rd32(d + 12); d += 20)
     {

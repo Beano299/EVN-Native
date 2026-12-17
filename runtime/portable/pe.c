@@ -128,7 +128,7 @@ static void patch_ev_nova_ce_r4_map_zoom(uint32_t load_base, uint32_t image_base
 
 
 /* CE r4 galaxy-map system hit target: the original expands each marker rect by
- * 10 authored pixels before testing the click. Increase that padding to 20px
+ * 10 authored pixels before testing the click. Increase that padding to 30px
  * on each axis so systems are easier to tap on touch screens. This changes
  * only the hit rectangle; marker drawing, system ordering, selection rules,
  * and the two-stage route interaction remain native. Validate the exact code
@@ -142,16 +142,16 @@ static void patch_ev_nova_ce_r4_map_hit_target(uint32_t load_base, uint32_t imag
         0x6A, 0xF6, 0x6A, 0xF6, 0x8D, 0x4C, 0x24,
         0x10, 0x51, 0xE8, 0x6D, 0x48, 0x01, 0x00
     };
-    static const unsigned char expanded[4] = { 0x6A, 0xEC, 0x6A, 0xEC };
+    static const unsigned char expanded[4] = { 0x6A, 0xE2, 0x6A, 0xE2 };
 
     if (image_base != 0x00400000u || timestamp != 0x67101812u || image_size != 0x0082D000u)
         return;
     if (memcmp(GUEST_PTR(load_base + rva), expected, sizeof expected) != 0) {
-        rt_log("[recomp] CE r4 map hit-target assist skipped: unexpected code bytes\\n");
+        rt_log("[recomp] CE r4 map hit-target assist skipped: unexpected code bytes\n");
         return;
     }
     memcpy(GUEST_PTR(load_base + rva), expanded, sizeof expanded);
-    rt_log("[recomp] CE r4 galaxy map system hit target expanded: 10px -> 20px padding\\n");
+    rt_log("[recomp] CE r4 galaxy map system hit target expanded: 10px -> 30px padding\n");
 }
 
 /* Maps a pinned build at load_base: sections, POL1 into .text, relocations (when load_base is not

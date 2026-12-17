@@ -15,6 +15,7 @@ on:
       - 'runtime/portable/user32.c'
       - 'runtime/portable/input.c'
       - 'runtime/portable/dinput.c'
+      - 'runtime/portable/pe.c'
 
 permissions:
   contents: read

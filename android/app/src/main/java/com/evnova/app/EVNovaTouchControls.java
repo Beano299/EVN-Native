@@ -61,7 +61,7 @@ public final class EVNovaTouchControls extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseIntArray heldKeys=new SparseIntArray();
     private final SharedPreferences prefs;
-    private boolean controlsVisible,editMode,autoHideForGamepad,autoHiddenForGamepad;
+    private boolean controlsVisible,editMode,autoHideForGamepad,autoHiddenForGamepad,speedModeEnabled;
     private int opacity,mode,selectedControl=FIRE;
     private int togglePointer=-1,settingsPointer=-1,stickPointer=-1,dragPointer=-1,dragControl=NONE;
     private int stickMask=0;
@@ -71,6 +71,7 @@ public final class EVNovaTouchControls extends View {
         super(context);
         instance=this;
         prefs=context.getSharedPreferences("evnova_touch_controls",Context.MODE_PRIVATE);
+        speedModeEnabled=prefs.getBoolean("speed_mode_enabled",false);
         controlsVisible=prefs.getBoolean("visible",true);
         extendRouteEnabled=prefs.getBoolean("extend_route_enabled",false);
         autoHideForGamepad=prefs.getBoolean("auto_hide_gamepad",true);
@@ -266,7 +267,10 @@ public final class EVNovaTouchControls extends View {
         int key=keyFor(control);
         if(control==SPEED&&key!=0){
             // EV Nova CE ddraw.ini defaults x2 mode to Caps Lock (0x14); send a key tap.
-            SDLActivity.onNativeKeyDown(key);SDLActivity.onNativeKeyUp(key);return;
+            SDLActivity.onNativeKeyDown(key);SDLActivity.onNativeKeyUp(key);
+            speedModeEnabled=!speedModeEnabled;
+            prefs.edit().putBoolean("speed_mode_enabled",speedModeEnabled).apply();
+            invalidate();return;
         }
         if(key!=0&&heldKeys.get(pointer,0)==0){heldKeys.put(pointer,key);SDLActivity.onNativeKeyDown(key);}
     }
@@ -391,11 +395,11 @@ public final class EVNovaTouchControls extends View {
     private void circle(Canvas c,int control){
         float x=cx(control),y=cy(control),r=radius(control);int alpha=(int)(opacity*2.55f);
         boolean rect=rectangular(control);float left=x-r*1.45f,right=x+r*1.45f,top=y-r*.78f,bottom=y+r*.78f;
-        paint.setStyle(Paint.Style.FILL);paint.setColor(0x005B7895);paint.setAlpha((int)(alpha*.38f));
+        paint.setStyle(Paint.Style.FILL);paint.setColor(control==SPEED&&speedModeEnabled?0xFF247A3B:0x005B7895);paint.setAlpha(control==SPEED&&speedModeEnabled?220:(int)(alpha*.38f));
         if(rect)c.drawRoundRect(left,top,right,bottom,dp(9),dp(9),paint);else c.drawCircle(x,y,r,paint);
-        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(0xFFEAF3FF);paint.setAlpha(alpha);
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(control==SPEED&&speedModeEnabled?dp(3):dp(2));paint.setColor(control==SPEED&&speedModeEnabled?0xFF8DFF9A:0xFFEAF3FF);paint.setAlpha(control==SPEED&&speedModeEnabled?255:alpha);
         if(rect)c.drawRoundRect(left,top,right,bottom,dp(9),dp(9),paint);else c.drawCircle(x,y,r,paint);
-        paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(dp(labelFor(control).length()>4?13:21));paint.setColor(0xFFEAF3FF);paint.setAlpha(alpha);c.drawText(labelFor(control),x,y+dp(7),paint);
+        paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(dp(labelFor(control).length()>4?13:21));paint.setColor(control==SPEED&&speedModeEnabled?0xFFFFFFFF:0xFFEAF3FF);paint.setAlpha(control==SPEED&&speedModeEnabled?255:alpha);c.drawText(labelFor(control),x,y+dp(7),paint);
         if(editMode&&selectedControl==control){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(3));paint.setColor(0xFFFFC857);paint.setAlpha(255);if(rect)c.drawRoundRect(left-dp(5),top-dp(5),right+dp(5),bottom+dp(5),dp(9),dp(9),paint);else c.drawCircle(x,y,r+dp(5),paint);}
     }
     @Override protected void onDraw(Canvas canvas){

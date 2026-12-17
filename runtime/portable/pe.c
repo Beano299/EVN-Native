@@ -96,8 +96,8 @@ static unsigned apply_relocs(uint32_t base, uint32_t at, uint32_t limit, uint32_
 }
 
 /* CE r4 galaxy-map zoom: the original starmap uses a double at VA 0x00575a00
- * as its zoom-in stopping divisor. Lowering it from 0.5 to 0.25 permits two
- * additional native zoom-in steps (about 4.21x total). Keep this narrowly
+ * as its zoom-in stopping divisor. Lowering it from 0.5 to 0.125 permits four
+ * additional native zoom-in steps (about 7.5x total). Keep this narrowly
  * pinned to the verified CE r4 image and its neighbouring zoom constants.
  * Nova stretches the nearest nebula artwork tier when an exact scale is unavailable.
  */
@@ -112,7 +112,7 @@ static void patch_ev_nova_ce_r4_map_zoom(uint32_t load_base, uint32_t image_base
         { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40 }  /* 2.0 zoom-out limit */
     };
     static const unsigned char extended_limit[8] =
-        { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xD0, 0x3F }; /* 0.25 */
+        { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xC0, 0x3F }; /* 0.125 */
 
     if (image_base != 0x00400000u || timestamp != 0x67101812u || image_size != 0x0082D000u)
         return;
@@ -123,7 +123,7 @@ static void patch_ev_nova_ce_r4_map_zoom(uint32_t load_base, uint32_t image_base
         }
     }
     memcpy(GUEST_PTR(load_base + rvas[2]), extended_limit, sizeof extended_limit);
-    rt_log("[recomp] CE r4 galaxy map zoom extended: 237%% -> about 421%%\n");
+    rt_log("[recomp] CE r4 galaxy map zoom extended: 237%% -> about 750%%\n");
 }
 
 /* Maps a pinned build at load_base: sections, POL1 into .text, relocations (when load_base is not

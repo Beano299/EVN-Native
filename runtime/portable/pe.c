@@ -353,7 +353,7 @@ static void patch_ev_nova_ce_r4_nearest_map_hit(uint32_t load_base, uint32_t ima
     put_rel_jmp(site_patch, twin_b_rva, twin_stub_rva);
     memcpy(GUEST_PTR(load_base + twin_b_rva), site_patch, 9);
 
-    rt_log("[recomp] CE r4 galaxy map now selects the nearest eligible system\\n");
+    rt_log("[recomp] CE r4 galaxy map now selects the nearest eligible system\n");
 }
 
 /* Maps a pinned build at load_base: sections, POL1 into .text, relocations (when load_base is not

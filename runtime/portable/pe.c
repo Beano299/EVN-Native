@@ -95,6 +95,37 @@ static unsigned apply_relocs(uint32_t base, uint32_t at, uint32_t limit, uint32_
     return n;
 }
 
+/* CE r4 galaxy-map zoom: the original starmap uses a double at VA 0x00575a00
+ * as its zoom-in stopping divisor. Lowering it from 0.5 to 0.25 permits two
+ * additional native zoom-in steps (about 4.21x total). Keep this narrowly
+ * pinned to the verified CE r4 image and its neighbouring zoom constants.
+ * Nova stretches the nearest nebula artwork tier when an exact scale is unavailable.
+ */
+static void patch_ev_nova_ce_r4_map_zoom(uint32_t load_base, uint32_t image_base,
+                                         uint32_t timestamp, uint32_t image_size)
+{
+    static const uint32_t rvas[4] = { 0x1759F0u, 0x1759F8u, 0x175A00u, 0x175A08u };
+    static const unsigned char expected[4][8] = {
+        { 0x52, 0xD7, 0xDA, 0xFB, 0x54, 0x55, 0xF5, 0x3F }, /* 4/3 zoom-out factor */
+        { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE8, 0x3F }, /* 0.75 zoom-in factor */
+        { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE0, 0x3F }, /* 0.5 zoom-in limit */
+        { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40 }  /* 2.0 zoom-out limit */
+    };
+    static const unsigned char extended_limit[8] =
+        { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xD0, 0x3F }; /* 0.25 */
+
+    if (image_base != 0x00400000u || timestamp != 0x67101812u || image_size != 0x0082D000u)
+        return;
+    for (unsigned i = 0; i < 4; ++i) {
+        if (memcmp(GUEST_PTR(load_base + rvas[i]), expected[i], sizeof expected[i]) != 0) {
+            rt_log("[recomp] CE r4 map zoom extension skipped: unexpected zoom constants\\n");
+            return;
+        }
+    }
+    memcpy(GUEST_PTR(load_base + rvas[2]), extended_limit, sizeof extended_limit);
+    rt_log("[recomp] CE r4 galaxy map zoom extended: 237%% -> about 421%%\\n");
+}
+
 /* Maps a pinned build at load_base: sections, POL1 into .text, relocations (when load_base is not
  * the preferred base: the PE directory, which covers .rdata/.data, and the POL1 stub's private
  * .text table at the start of .reloc - unless the directory is that table), imports to thunks. */
@@ -157,7 +188,7 @@ static int map_build(const char* path, const Build* b, uint32_t load_base)
             relocs += apply_relocs(load_base, load_base + b->reloc_rva, 0x100000u, b->text_rva + b->text_size, delta);
     }
 
-    uint32_t imp = rd32(opt + 96 + 8 * 1);
+    patch_ev_nova_ce_r4_map_zoom(load_base, image_base, stamp, image_size);\n\n    uint32_t imp = rd32(opt + 96 + 8 * 1);
     unsigned count = 0;
     for (uint32_t d = load_base + imp; imp && rd32(d + 12); d += 20)
     {

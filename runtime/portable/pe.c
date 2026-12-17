@@ -118,12 +118,12 @@ static void patch_ev_nova_ce_r4_map_zoom(uint32_t load_base, uint32_t image_base
         return;
     for (unsigned i = 0; i < 4; ++i) {
         if (memcmp(GUEST_PTR(load_base + rvas[i]), expected[i], sizeof expected[i]) != 0) {
-            rt_log("[recomp] CE r4 map zoom extension skipped: unexpected zoom constants\\n");
+            rt_log("[recomp] CE r4 map zoom extension skipped: unexpected zoom constants\n");
             return;
         }
     }
     memcpy(GUEST_PTR(load_base + rvas[2]), extended_limit, sizeof extended_limit);
-    rt_log("[recomp] CE r4 galaxy map zoom extended: 237%% -> about 421%%\\n");
+    rt_log("[recomp] CE r4 galaxy map zoom extended: 237%% -> about 421%%\n");
 }
 
 /* Maps a pinned build at load_base: sections, POL1 into .text, relocations (when load_base is not

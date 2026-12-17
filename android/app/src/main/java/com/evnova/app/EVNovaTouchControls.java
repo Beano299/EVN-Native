@@ -28,9 +28,9 @@ import org.libsdl.app.SDLActivity;
 /** Configurable touch overlay with persistent per-button placement and sizing. */
 public final class EVNovaTouchControls extends View {
     private static final int NONE=0, UP=1, DOWN=2, LEFT=3, RIGHT=4, FIRE=5,
-        SECONDARY=6, AFTERBURNER=7, MAP=8, LAND=9, TARGET=10, NEXT_TARGET=11, HYPER=12, ESC=13, SPEED=14, INFO=15, SYSTEM=16, BOARD=17;
+        SECONDARY=6, AFTERBURNER=7, MAP=8, LAND=9, TARGET=10, NEXT_TARGET=11, HYPER=12, ESC=13, SPEED=14, INFO=15, SYSTEM=16, BOARD=17, HAIL=18;
     private static final int MODE_DPAD=0, MODE_STICK=1;
-    private static final int[] CONTROLS={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
+    private static final int[] CONTROLS={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
     private static volatile boolean routeModifierHeld=false;
     private static volatile boolean mapScreenVisible=false;
     private static boolean extendRouteEnabled=false;
@@ -65,7 +65,7 @@ public final class EVNovaTouchControls extends View {
     private int opacity,mode,selectedControl=FIRE;
     private int togglePointer=-1,settingsPointer=-1,stickPointer=-1,dragPointer=-1,dragControl=NONE;
     private int stickMask=0;
-    private final float[] px=new float[18],py=new float[18],scales=new float[18];
+    private final float[] px=new float[19],py=new float[19],scales=new float[19];
 
     public EVNovaTouchControls(Context context) {
         super(context);
@@ -83,7 +83,7 @@ public final class EVNovaTouchControls extends View {
         boolean migrateLandBetweenSecondaryJump=prefs.getInt("land_between_secondary_jump_version",0)<1;
         boolean migrateLandscapeZones=prefs.getInt("landscape_zones_version",0)<1;
         boolean migrateReferenceLayout=prefs.getInt("reference_layout_version",0)<1;
-        for(int c=1;c<=17;c++){
+        for(int c=1;c<=18;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
             scales[c]=prefs.getFloat("scale_"+c,1f);
         }
@@ -92,7 +92,7 @@ public final class EVNovaTouchControls extends View {
             prefs.edit().putInt("mode",MODE_STICK).putInt("analogue_default_version",1).apply();
         }
         if(migrateShortcutSizes){
-            int[] smallShortcuts={ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
+            int[] smallShortcuts={ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
             for(int c:smallShortcuts){scales[c]=.65f;prefs.edit().putFloat("scale_"+c,.65f).apply();}
             // BOARD was previously placed on the right side; move it into the new top row.
             px[BOARD]=-1f;py[BOARD]=-1f;
@@ -128,7 +128,7 @@ public final class EVNovaTouchControls extends View {
             // Restore the four-zone landscape layout and discard positions from older
             // layouts that pushed controls over the right-side radar/status HUD.
             SharedPreferences.Editor e=prefs.edit();
-            for(int c=1;c<=17;c++){
+            for(int c=1;c<=18;c++){
                 px[c]=-1f;py[c]=-1f;
                 e.remove("x_"+c).remove("y_"+c);
             }
@@ -160,11 +160,11 @@ public final class EVNovaTouchControls extends View {
     }
 
     private boolean isShortcut(int control){
-        return control==ESC||control==SPEED||control==MAP||control==INFO||control==SYSTEM||control==BOARD;
+        return control==ESC||control==SPEED||control==MAP||control==INFO||control==SYSTEM||control==BOARD||control==HAIL;
     }
 
     private int hitShortcuts(float x,float y){
-        int[] shortcuts={ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
+        int[] shortcuts={ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
         for(int i=shortcuts.length-1;i>=0;i--)if(hitControl(x,y,shortcuts[i]))return shortcuts[i];
         return NONE;
     }
@@ -181,12 +181,13 @@ public final class EVNovaTouchControls extends View {
             case RIGHT:return w*.225f;
             case AFTERBURNER:return w*.32f;
             // Top shortcut row follows the supplied reference screenshot.
-            case ESC:return w*.33f;
-            case SPEED:return w*.41f;
-            case MAP:return w*.49f;
-            case INFO:return w*.57f;
-            case SYSTEM:return w*.65f;
-            case BOARD:return w*.73f;
+            case ESC:return w*.22f;
+            case SPEED:return w*.31f;
+            case MAP:return w*.40f;
+            case INFO:return w*.49f;
+            case SYSTEM:return w*.58f;
+            case BOARD:return w*.67f;
+            case HAIL:return w*.76f;
             // Lower-right actions grouped inside the playable area, clear of the HUD.
             case LAND:return w*.78f;
             case SECONDARY:return w*.85f;
@@ -206,7 +207,7 @@ public final class EVNovaTouchControls extends View {
             case DOWN:return h*.81f;
             case LEFT:case RIGHT:return h*.70f;
             case AFTERBURNER:return h*.90f;
-            case ESC:case SPEED:case MAP:case INFO:case SYSTEM:case BOARD:return h*.06f;
+            case ESC:case SPEED:case MAP:case INFO:case SYSTEM:case BOARD:case HAIL:return h*.06f;
             // Match the supplied reference layout: LND/2ND upper, NEXT/TGT middle,
             // JMP/PRI along the bottom. Keep the HUD at the far right unobstructed.
             case LAND:return h*.69f;
@@ -224,7 +225,7 @@ public final class EVNovaTouchControls extends View {
             default:return dp(29);
         }
     }
-    private boolean rectangular(int c){return c==ESC||c==SPEED||c==MAP||c==INFO||c==SYSTEM||c==BOARD;}
+    private boolean rectangular(int c){return c==ESC||c==SPEED||c==MAP||c==INFO||c==SYSTEM||c==BOARD||c==HAIL;}
     private boolean hitControl(float x,float y,int c){
         float cx=cx(c),cy=cy(c),r=radius(c);
         if(rectangular(c))return Math.abs(x-cx)<=r*1.45f&&Math.abs(y-cy)<=r*.78f;
@@ -234,7 +235,7 @@ public final class EVNovaTouchControls extends View {
     private void saveControl(int c){prefs.edit().putFloat("x_"+c,px[c]).putFloat("y_"+c,py[c]).putFloat("scale_"+c,scales[c]).apply();}
     private void resetLayout(){
         SharedPreferences.Editor e=prefs.edit();
-        for(int c=1;c<=17;c++){px[c]=-1;py[c]=-1;scales[c]=1f;e.remove("x_"+c).remove("y_"+c).remove("scale_"+c);}
+        for(int c=1;c<=18;c++){px[c]=-1;py[c]=-1;scales[c]=1f;e.remove("x_"+c).remove("y_"+c).remove("scale_"+c);}
         e.apply();invalidate();
     }
     private int keyFor(int c){
@@ -245,9 +246,10 @@ public final class EVNovaTouchControls extends View {
             case AFTERBURNER:return KeyEvent.KEYCODE_Z;case MAP:return KeyEvent.KEYCODE_M;
             case LAND:return KeyEvent.KEYCODE_L;case TARGET:return KeyEvent.KEYCODE_GRAVE;
             case NEXT_TARGET:return KeyEvent.KEYCODE_R;case HYPER:return KeyEvent.KEYCODE_J;
-            case ESC:return KeyEvent.KEYCODE_ESCAPE;case SPEED:return KeyEvent.KEYCODE_TAB;
+            case ESC:return KeyEvent.KEYCODE_ESCAPE;case SPEED:return KeyEvent.KEYCODE_CAPS_LOCK;
             case INFO:return KeyEvent.KEYCODE_I;case SYSTEM:return KeyEvent.KEYCODE_P;
             case BOARD:return KeyEvent.KEYCODE_B;
+            case HAIL:return KeyEvent.KEYCODE_Y;
             default:return 0;
         }
     }
@@ -256,14 +258,14 @@ public final class EVNovaTouchControls extends View {
             case FIRE:return "PRI";case SECONDARY:return "2ND";case AFTERBURNER:return "AFTER";
             case MAP:return "MAP";case LAND:return "LND";case TARGET:return "TGT";case NEXT_TARGET:return "NEXT";
             case HYPER:return "JMP";case ESC:return "ESC";case SPEED:return "2X";
-            case INFO:return "INFO";case SYSTEM:return "SYS";case BOARD:return "BOARD";default:return "";}
+            case INFO:return "INFO";case SYSTEM:return "SYS";case BOARD:return "BOARD";case HAIL:return "HAIL";default:return "";}
     }
     private void down(int pointer,int control){
         if(control==MAP)toggleMapScreen();
         else if(control==ESC)closeMapScreen();
         int key=keyFor(control);
         if(control==SPEED&&key!=0){
-            // EV Nova's 2x-speed toggle is bound to Tab; send a normal key tap.
+            // EV Nova CE ddraw.ini defaults x2 mode to Caps Lock (0x14); send a key tap.
             SDLActivity.onNativeKeyDown(key);SDLActivity.onNativeKeyUp(key);return;
         }
         if(key!=0&&heldKeys.get(pointer,0)==0){heldKeys.put(pointer,key);SDLActivity.onNativeKeyDown(key);}
@@ -301,8 +303,8 @@ public final class EVNovaTouchControls extends View {
         Button editButton=new Button(getContext());editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");editButton.setAllCaps(false);panel.addView(editButton);
         editButton.setOnClickListener(v->{editMode=!editMode;editNote.setText("Layout editor: "+(editMode?"ON":"OFF")+" — when on, drag any button to move it.");editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");});
         TextView chooseLabel=new TextView(getContext());chooseLabel.setPadding(0,dpInt(10),0,dpInt(3));chooseLabel.setText("Choose a button to position or resize");panel.addView(chooseLabel);
-        final int[] editableControls={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD};
-        String[] editableNames={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Afterburner","Primary fire","Secondary fire","Target","Land","Next target","Hyper jump","Escape","2X speed","Map","Info","System","Board ship"};
+        final int[] editableControls={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
+        String[] editableNames={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Afterburner","Primary fire","Secondary fire","Target","Land","Next target","Hyper jump","Escape","2X speed","Map","Info","System","Board ship","Hail ship"};
         Spinner controlPicker=new Spinner(getContext());
         ArrayAdapter<String> controlAdapter=new ArrayAdapter<>(getContext(),android.R.layout.simple_spinner_item,editableNames);
         controlAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);controlPicker.setAdapter(controlAdapter);
@@ -337,7 +339,7 @@ public final class EVNovaTouchControls extends View {
         settingsScroll.setVerticalScrollBarEnabled(true);settingsScroll.addView(panel);
         new AlertDialog.Builder(getContext()).setTitle("Touch control settings").setView(settingsScroll).setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
             mode=group.getCheckedRadioButtonId()==1002?MODE_STICK:MODE_DPAD;opacity=opacitySlider.getProgress();autoHideForGamepad=autoHideBox.isChecked();
-            prefs.edit().putInt("mode",mode).putInt("opacity",opacity).putBoolean("auto_hide_gamepad",autoHideForGamepad).apply();for(int c=1;c<=17;c++)saveControl(c);invalidate();
+            prefs.edit().putInt("mode",mode).putInt("opacity",opacity).putBoolean("auto_hide_gamepad",autoHideForGamepad).apply();for(int c=1;c<=18;c++)saveControl(c);invalidate();
         }).show();
     }
     private float mapToolsRight(){return getWidth()-dp(16);}
@@ -405,7 +407,7 @@ public final class EVNovaTouchControls extends View {
         paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw-dp(48),top,right-bw-dp(8),top+dp(38),dp(11),dp(11),paint);canvas.drawText("⚙",right-bw-dp(28),top+dp(25),paint);
         drawMapTools(canvas);
         // Navigation shortcuts are permanent: hiding the flight overlay must
-        // never hide ESC, 2X, MAP, INFO, SYS or BOARD.
+        // never hide ESC, 2X, MAP, INFO, SYS, BOARD or HAIL.
         for(int c:CONTROLS)if(isShortcut(c))circle(canvas,c);
         // The visibility toggle and opacity setting apply only to flight controls.
         if(!controlsVisible||opacity==0||autoHiddenForGamepad)return;

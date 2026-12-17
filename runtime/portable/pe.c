@@ -202,7 +202,7 @@ static void install_nearest_map_hooks(void)
     rt_hook_nearest_hit = nearest_map_hit;
     rt_hook_nearest_twin = nearest_map_twin;
     rt_hook_nearest_finish = nearest_map_finish;
-    rt_log("[recomp] CE r4 nearest eligible galaxy-map selection hooks installed\\n");
+    rt_log("[recomp] CE r4 nearest eligible galaxy-map selection hooks installed\n");
 }
 #endif
 

@@ -126,6 +126,34 @@ static void patch_ev_nova_ce_r4_map_zoom(uint32_t load_base, uint32_t image_base
     rt_log("[recomp] CE r4 galaxy map zoom extended: 237%% -> about 750%%\n");
 }
 
+
+/* CE r4 galaxy-map system hit target: the original expands each marker rect by
+ * 10 authored pixels before testing the click. Increase that padding to 20px
+ * on each axis so systems are easier to tap on touch screens. This changes
+ * only the hit rectangle; marker drawing, system ordering, selection rules,
+ * and the two-stage route interaction remain native. Validate the exact code
+ * bytes and executable identity before patching.
+ */
+static void patch_ev_nova_ce_r4_map_hit_target(uint32_t load_base, uint32_t image_base,
+                                               uint32_t timestamp, uint32_t image_size)
+{
+    static const uint32_t rva = 0x0A4545u;
+    static const unsigned char expected[13] = {
+        0x6A, 0xF6, 0x6A, 0xF6, 0x8D, 0x4C, 0x24,
+        0x10, 0x51, 0xE8, 0x6D, 0x48, 0x01
+    };
+    static const unsigned char expanded[4] = { 0x6A, 0xEC, 0x6A, 0xEC };
+
+    if (image_base != 0x00400000u || timestamp != 0x67101812u || image_size != 0x0082D000u)
+        return;
+    if (memcmp(GUEST_PTR(load_base + rva), expected, sizeof expected) != 0) {
+        rt_log("[recomp] CE r4 map hit-target assist skipped: unexpected code bytes\\n");
+        return;
+    }
+    memcpy(GUEST_PTR(load_base + rva), expanded, sizeof expanded);
+    rt_log("[recomp] CE r4 galaxy map system hit target expanded: 10px -> 20px padding\\n");
+}
+
 /* Maps a pinned build at load_base: sections, POL1 into .text, relocations (when load_base is not
  * the preferred base: the PE directory, which covers .rdata/.data, and the POL1 stub's private
  * .text table at the start of .reloc - unless the directory is that table), imports to thunks. */
@@ -189,6 +217,7 @@ static int map_build(const char* path, const Build* b, uint32_t load_base)
     }
 
     patch_ev_nova_ce_r4_map_zoom(load_base, image_base, stamp, image_size);
+    patch_ev_nova_ce_r4_map_hit_target(load_base, image_base, stamp, image_size);
 
     uint32_t imp = rd32(opt + 96 + 8 * 1);
     unsigned count = 0;

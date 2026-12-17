@@ -138,9 +138,9 @@ static void patch_ev_nova_ce_r4_map_hit_target(uint32_t load_base, uint32_t imag
                                                uint32_t timestamp, uint32_t image_size)
 {
     static const uint32_t rva = 0x0A4545u;
-    static const unsigned char expected[13] = {
+    static const unsigned char expected[14] = {
         0x6A, 0xF6, 0x6A, 0xF6, 0x8D, 0x4C, 0x24,
-        0x10, 0x51, 0xE8, 0x6D, 0x48, 0x01
+        0x10, 0x51, 0xE8, 0x6D, 0x48, 0x01, 0x00
     };
     static const unsigned char expanded[4] = { 0x6A, 0xEC, 0x6A, 0xEC };
 

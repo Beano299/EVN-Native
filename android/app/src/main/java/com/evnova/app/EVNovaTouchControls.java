@@ -360,11 +360,15 @@ public final class EVNovaTouchControls extends View {
         float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
         if(y>=top&&y<=top+button&&x>=right-button*2-gap&&x<=right){
             boolean zoomIn=x<right-button-gap/2;
-            // The ACTION_SCROLL mouse bridge is ignored by SDL's Android touch path.
-            // Use SDL's native pinch event bridge, which user32.c converts to WM_MOUSEWHEEL.
-            SDLActivity.onNativePinchStart();
-            SDLActivity.onNativePinchUpdate(zoomIn?1.08f:(1.0f/1.08f));
-            SDLActivity.onNativePinchEnd();
+            // Tap the game's own small map zoom buttons using SDL's normal mouse path.
+            // Coordinates are normalized from the supplied 1536x689 map screenshot:
+            // map minus is at x=976, plus at x=1005, both around y=574.
+            float targetX=getWidth()*(zoomIn?0.654f:0.635f);
+            float targetY=getHeight()*0.834f;
+            SDLActivity.onNativeMouse(android.view.MotionEvent.BUTTON_PRIMARY,
+                android.view.MotionEvent.ACTION_DOWN,targetX,targetY,false);
+            SDLActivity.onNativeMouse(0,
+                android.view.MotionEvent.ACTION_UP,targetX,targetY,false);
             return true;
         }
         float rowTop=top+button+dp(8),left=right-dp(168);

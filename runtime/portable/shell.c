@@ -1760,38 +1760,78 @@ static void show(void)
 {
     compose();
 #if defined(__ANDROID__)
-    /* Nova's title menu is authored at 4:3. On a landscape Android handheld,
-     * scale the complete composed menu (artwork and plug-in/settings row) to
-     * the full display. The destination frame keeps touch input mapped back
-     * into the game's original coordinates. */
-    if (sh.screen == SCR_MENU)
+    /* Keep the original 4:3 title screen intact, but replace the empty
+     * landscape letterbox area with a subtle procedural starfield. The
+     * composed game menu (artwork, plug-ins, Settings and Controls) is drawn
+     * over it as one layer. The destination rectangle also preserves accurate
+     * touch mapping to the original game coordinates. */
+    if (sh.screen == SCR_MENU && sh.cw > 0 && sh.ch > 0)
     {
         uint32_t sw = 0, shh = 0;
         user32_screen_size(&sw, &shh);
-        if (sw >= 640 && shh >= 480 && (sw != (uint32_t)sh.cw || shh != (uint32_t)sh.ch))
+        if (sw >= 640 && shh >= 480)
         {
-            static uint32_t* menu_scaled;
-            static size_t menu_scaled_cap;
+            static uint32_t* menu_backdrop;
+            static size_t menu_backdrop_cap;
             size_t count = (size_t)sw * (size_t)shh;
-            if (count <= SIZE_MAX / sizeof(uint32_t) && count > menu_scaled_cap)
+            if (count <= SIZE_MAX / sizeof(uint32_t) && count > menu_backdrop_cap)
             {
-                uint32_t* p = (uint32_t*)realloc(menu_scaled, count * sizeof(uint32_t));
+                uint32_t* p = (uint32_t*)realloc(menu_backdrop, count * sizeof(uint32_t));
                 if (p)
-                    menu_scaled = p, menu_scaled_cap = count;
+                    menu_backdrop = p, menu_backdrop_cap = count;
             }
-            if (menu_scaled && menu_scaled_cap >= count)
+            if (menu_backdrop && menu_backdrop_cap >= count)
             {
+                /* Deep blue-black vertical gradient, then deterministic stars. */
                 for (uint32_t y = 0; y < shh; ++y)
                 {
-                    uint32_t sy = (uint32_t)((uint64_t)y * (uint32_t)sh.ch / shh);
+                    unsigned shade = 3u + (unsigned)((uint64_t)y * 7u / shh);
+                    uint32_t pixel = (shade << 16) | (shade << 8) | (shade + 8u);
                     for (uint32_t x = 0; x < sw; ++x)
+                        menu_backdrop[(size_t)y * sw + x] = pixel;
+                }
+                uint32_t rng = 0x6D2B79F5u;
+                uint32_t stars = (sw * shh) / 1100u;
+                if (stars > 2600u) stars = 2600u;
+                if (stars < 500u) stars = 500u;
+                for (uint32_t i = 0; i < stars; ++i)
+                {
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    uint32_t x = rng % sw;
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    uint32_t y = rng % shh;
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    unsigned glow = 90u + (rng & 127u);
+                    menu_backdrop[(size_t)y * sw + x] =
+                        (glow << 16) | (glow << 8) | (glow + 12u > 255u ? 255u : glow + 12u);
+                    if ((rng & 7u) == 0 && x + 1u < sw)
+                        menu_backdrop[(size_t)y * sw + x + 1u] =
+                            ((glow / 2u) << 16) | ((glow / 2u) << 8) | (glow / 2u + 4u);
+                }
+
+                /* Fit the complete title screen to the display without
+                 * distorting its artwork; the unused sides show the stars. */
+                float scale_x = (float)sw / (float)sh.cw;
+                float scale_y = (float)shh / (float)sh.ch;
+                float scale = scale_x < scale_y ? scale_x : scale_y;
+                int dw = (int)((float)sh.cw * scale + 0.5f);
+                int dh = (int)((float)sh.ch * scale + 0.5f);
+                if (dw < 1) dw = 1;
+                if (dh < 1) dh = 1;
+                int dx = ((int)sw - dw) / 2;
+                int dy = ((int)shh - dh) / 2;
+                for (int y = 0; y < dh; ++y)
+                {
+                    uint32_t sy = (uint32_t)((uint64_t)y * (uint32_t)sh.ch / (uint32_t)dh);
+                    for (int x = 0; x < dw; ++x)
                     {
-                        uint32_t sx = (uint32_t)((uint64_t)x * (uint32_t)sh.cw / sw);
-                        menu_scaled[(size_t)y * sw + x] = sh.cv[(size_t)sy * sh.cw + sx];
+                        uint32_t sx = (uint32_t)((uint64_t)x * (uint32_t)sh.cw / (uint32_t)dw);
+                        menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] =
+                            sh.cv[(size_t)sy * (size_t)sh.cw + sx];
                     }
                 }
-                user32_set_frame_rect(0, 0, (int)sw, (int)shh);
-                user32_present(menu_scaled, (int)sw, (int)shh);
+                user32_set_frame_rect(dx, dy, dw, dh);
+                user32_present(menu_backdrop, (int)sw, (int)shh);
                 return;
             }
         }

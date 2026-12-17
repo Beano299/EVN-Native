@@ -396,11 +396,11 @@ public final class EVNovaTouchControls extends View {
         canvas.drawText(toggleLabel,right-bw/2,top+dp(24),paint);
         paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw-dp(48),top,right-bw-dp(8),top+dp(38),dp(11),dp(11),paint);canvas.drawText("⚙",right-bw-dp(28),top+dp(25),paint);
         drawMapTools(canvas);
-        if(!controlsVisible||opacity==0)return;
-        // Top-row shortcuts are a separate layer: keep them visible while flight
-        // controls are auto-hidden for a physical gamepad.
+        // Navigation shortcuts are permanent: hiding the flight overlay must
+        // never hide ESC, 2X, MAP, INFO, SYS or BOARD.
         for(int c:CONTROLS)if(isShortcut(c))circle(canvas,c);
-        if(autoHiddenForGamepad)return;
+        // The visibility toggle and opacity setting apply only to flight controls.
+        if(!controlsVisible||opacity==0||autoHiddenForGamepad)return;
         if(mode==MODE_STICK&&!editMode){
             float x=stickCenterX(),y=stickCenterY(),r=dp(83),a=opacity/100f;
             paint.setStyle(Paint.Style.FILL);paint.setColor(0x665B7895);paint.setAlpha((int)(a*95));canvas.drawCircle(x,y,r,paint);
@@ -420,14 +420,11 @@ public final class EVNovaTouchControls extends View {
             if(handleMapToolTouch(x,y)){mapControlPointer=id;return true;}
             if(toggle){togglePointer=id;if(autoHiddenForGamepad){autoHiddenForGamepad=false;}else{controlsVisible=!controlsVisible;}prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}
             if(settings){settingsPointer=id;showSettings();return true;}
-            if(!controlsVisible)return false;
-            // While a physical pad is active, only top-row shortcuts intercept
-            // touches. All other screen touches pass through to SDL/game menus.
-            if(autoHiddenForGamepad){
-                int shortcut=hitShortcuts(x,y);
-                if(shortcut!=NONE){down(id,shortcut);return true;}
-                return false;
-            }
+            // Keep the permanent navigation row active even when the flight
+            // overlay is hidden manually or automatically for a physical pad.
+            int shortcut=hitShortcuts(x,y);
+            if(shortcut!=NONE){down(id,shortcut);return true;}
+            if(!controlsVisible||autoHiddenForGamepad)return false;
             if(mode==MODE_STICK&&!editMode&&inside(x,y,stickCenterX(),stickCenterY(),dp(95))&&stickPointer==-1){stickPointer=id;setStickDirection(x,y);return true;}
             int c=hitButtons(x,y);
             if(editMode&&c!=NONE){selectedControl=c;dragControl=c;dragPointer=id;invalidate();return true;}

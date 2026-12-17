@@ -137,7 +137,7 @@ public final class EVNovaTouchControls extends View {
         if(migrateReferenceLayout){
             // Restore the user's supplied landscape reference layout on existing installs.
             SharedPreferences.Editor e=prefs.edit();
-            for(int c=1;c<=17;c++){
+            for(int c=1;c<=18;c++){
                 px[c]=-1f;py[c]=-1f;
                 e.remove("x_"+c).remove("y_"+c);
             }

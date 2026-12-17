@@ -127,33 +127,84 @@ static void patch_ev_nova_ce_r4_map_zoom(uint32_t load_base, uint32_t image_base
 }
 
 
-/* CE r4 galaxy-map system hit target: the original expands each marker rect by
- * 10 authored pixels before testing the click. Increase that padding to 30px
- * on each axis so systems are easier to tap on touch screens. This changes
- * only the hit rectangle; marker drawing, system ordering, selection rules,
- * and the two-stage route interaction remain native. Validate the exact code
- * bytes and executable identity before patching.
+#if !defined(XI_SPLIT) && defined(EV_HOOK_NEAREST_MAP)
+/* The recompiler calls these hooks immediately before the patched native
+ * instructions. The original visibility, mission, adjacency and route-tail
+ * gates have already accepted each candidate; we only choose the closest
+ * accepted marker before the original route-selection code resumes.
  */
-static void patch_ev_nova_ce_r4_map_hit_target(uint32_t load_base, uint32_t image_base,
-                                               uint32_t timestamp, uint32_t image_size)
-{
-    static const uint32_t rva = 0x0A4545u;
-    static const unsigned char expected[14] = {
-        0x6A, 0xF6, 0x6A, 0xF6, 0x8D, 0x4C, 0x24,
-        0x10, 0x51, 0xE8, 0x6D, 0x48, 0x01, 0x00
-    };
-    static const unsigned char expanded[4] = { 0x6A, 0xE2, 0x6A, 0xE2 };
+extern GuestFn rt_hook_nearest_begin;
+extern GuestFn rt_hook_nearest_hit;
+extern GuestFn rt_hook_nearest_twin;
+extern GuestFn rt_hook_nearest_finish;
 
-    if (image_base != 0x00400000u || timestamp != 0x67101812u || image_size != 0x0082D000u)
+typedef struct NearestMapPick
+{
+    int32_t system_id;
+    int64_t distance_squared;
+} NearestMapPick;
+
+static _Thread_local NearestMapPick g_nearest_map_pick = { -1, INT64_MAX };
+
+static void nearest_map_consider(Guest* g, int32_t system_id)
+{
+    if (system_id < 0 || system_id >= 0x800)
         return;
-    if (memcmp(GUEST_PTR(load_base + rva), expected, sizeof expected) != 0) {
-        rt_log("[recomp] CE r4 map hit-target assist skipped: unexpected code bytes\n");
-        return;
+
+    /* These are the same mapped marker centre and click coordinates used by
+     * the original RectContainsPoint test in the translated map routine.
+     */
+    int32_t sx = (int16_t)rd16(g->esp + 0x08);
+    int32_t sy = (int16_t)rd16(g->esp + 0x0A);
+    int32_t mx = (int16_t)rd16(g->esp + 0x40);
+    int32_t my = (int16_t)rd16(g->esp + 0x42);
+    int64_t dx = (int64_t)sx - mx;
+    int64_t dy = (int64_t)sy - my;
+    int64_t distance_squared = dx * dx + dy * dy;
+
+    /* Strictly less preserves the original system-ID order for exact ties. */
+    if (distance_squared < g_nearest_map_pick.distance_squared)
+    {
+        g_nearest_map_pick.system_id = system_id;
+        g_nearest_map_pick.distance_squared = distance_squared;
     }
-    memcpy(GUEST_PTR(load_base + rva), expanded, sizeof expanded);
-    rt_log("[recomp] CE r4 galaxy map system hit target expanded: 10px -> 30px padding\n");
 }
 
+static void nearest_map_begin(Guest* g)
+{
+    (void)g;
+    g_nearest_map_pick.system_id = -1;
+    g_nearest_map_pick.distance_squared = INT64_MAX;
+}
+
+static void nearest_map_hit(Guest* g)
+{
+    nearest_map_consider(g, (int32_t)g->ebp);
+}
+
+static void nearest_map_twin(Guest* g)
+{
+    nearest_map_consider(g, (int16_t)(g->eax & 0xFFFFu));
+}
+
+static void nearest_map_finish(Guest* g)
+{
+    wr32(g->esp + 0x5C, (uint32_t)g_nearest_map_pick.system_id);
+    /* The patched loop-end jump lands on the original JNE at 0x4A477D.
+     * Preserve the condition it formerly received from CMP [esp+5c], -1.
+     */
+    g->zf = g_nearest_map_pick.system_id < 0 ? 1 : 0;
+}
+
+static void install_nearest_map_hooks(void)
+{
+    rt_hook_nearest_begin = nearest_map_begin;
+    rt_hook_nearest_hit = nearest_map_hit;
+    rt_hook_nearest_twin = nearest_map_twin;
+    rt_hook_nearest_finish = nearest_map_finish;
+    rt_log("[recomp] CE r4 nearest eligible galaxy-map selection hooks installed\\n");
+}
+#endif
 
 /* Maps a pinned build at load_base: sections, POL1 into .text, relocations (when load_base is not
  * the preferred base: the PE directory, which covers .rdata/.data, and the POL1 stub's private
@@ -218,7 +269,6 @@ static int map_build(const char* path, const Build* b, uint32_t load_base)
     }
 
     patch_ev_nova_ce_r4_map_zoom(load_base, image_base, stamp, image_size);
-    patch_ev_nova_ce_r4_map_hit_target(load_base, image_base, stamp, image_size);
 
     uint32_t imp = rd32(opt + 96 + 8 * 1);
     unsigned count = 0;
@@ -276,6 +326,9 @@ int pe_load(const char* retail_path)
     if (!map_build(retail_path, &b, rt_image_base))
         return 0;
     rt_set_image(rt_image_base); /* at the preferred base: RD = 0 */
+#if !defined(XI_SPLIT) && defined(EV_HOOK_NEAREST_MAP)
+    install_nearest_map_hooks();
+#endif
     return 1;
 }
 

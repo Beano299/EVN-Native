@@ -1759,6 +1759,44 @@ static void compose(void)
 static void show(void)
 {
     compose();
+#if defined(__ANDROID__)
+    /* Nova's title menu is authored at 4:3. On a landscape Android handheld,
+     * scale the complete composed menu (artwork and plug-in/settings row) to
+     * the full display. The destination frame keeps touch input mapped back
+     * into the game's original coordinates. */
+    if (sh.screen == SCR_MENU)
+    {
+        uint32_t sw = 0, shh = 0;
+        user32_screen_size(&sw, &shh);
+        if (sw >= 640 && shh >= 480 && (sw != (uint32_t)sh.cw || shh != (uint32_t)sh.ch))
+        {
+            static uint32_t* menu_scaled;
+            static size_t menu_scaled_cap;
+            size_t count = (size_t)sw * (size_t)shh;
+            if (count <= SIZE_MAX / sizeof(uint32_t) && count > menu_scaled_cap)
+            {
+                uint32_t* p = (uint32_t*)realloc(menu_scaled, count * sizeof(uint32_t));
+                if (p)
+                    menu_scaled = p, menu_scaled_cap = count;
+            }
+            if (menu_scaled && menu_scaled_cap >= count)
+            {
+                for (uint32_t y = 0; y < shh; ++y)
+                {
+                    uint32_t sy = (uint32_t)((uint64_t)y * (uint32_t)sh.ch / shh);
+                    for (uint32_t x = 0; x < sw; ++x)
+                    {
+                        uint32_t sx = (uint32_t)((uint64_t)x * (uint32_t)sh.cw / sw);
+                        menu_scaled[(size_t)y * sw + x] = sh.cv[(size_t)sy * sh.cw + sx];
+                    }
+                }
+                user32_set_frame_rect(0, 0, (int)sw, (int)shh);
+                user32_present(menu_scaled, (int)sw, (int)shh);
+                return;
+            }
+        }
+    }
+#endif
     user32_present(sh.cv, sh.cw, sh.ch);
 }
 

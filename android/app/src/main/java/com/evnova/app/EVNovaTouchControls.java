@@ -361,10 +361,18 @@ public final class EVNovaTouchControls extends View {
         if(y>=top&&y<=top+button&&x>=right-button*2-gap&&x<=right){
             boolean zoomIn=x<right-button-gap/2;
             // Tap the game's own small map zoom buttons using SDL's normal mouse path.
-            // Coordinates are normalized from the supplied 1536x689 map screenshot:
-            // map minus is at x=976, plus at x=1005, both around y=574.
-            float targetX=getWidth()*(zoomIn?0.654f:0.635f);
-            float targetY=getHeight()*0.834f;
+            // Classic and Override use the compact map window shown in the supplied
+            // screenshots (minus at ~39.2%, plus at ~41.2%, y at ~88.5%).
+            // Keep the verified Nova CE r4 coordinates unchanged.
+            boolean classicOrOverride=false;
+            if(getContext() instanceof EVNovaActivity){
+                String edition=((EVNovaActivity)getContext()).getIntent().getStringExtra("evnova.edition");
+                classicOrOverride="EV Classic for Nova".equals(edition)||"EV Override for Nova".equals(edition);
+            }
+            float targetX=classicOrOverride
+                ?getWidth()*(zoomIn?0.412f:0.392f)
+                :getWidth()*(zoomIn?0.654f:0.635f);
+            float targetY=getHeight()*(classicOrOverride?0.885f:0.834f);
             SDLActivity.onNativeMouse(android.view.MotionEvent.BUTTON_PRIMARY,
                 android.view.MotionEvent.ACTION_DOWN,targetX,targetY,false);
             SDLActivity.onNativeMouse(0,

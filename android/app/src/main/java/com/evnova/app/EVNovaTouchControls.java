@@ -310,6 +310,8 @@ public final class EVNovaTouchControls extends View {
         panel.setBackground(surface);
         panel.setPadding(pad, (int) (10 * density), pad, (int) (10 * density));
 
+        styleSettingsViews(panel, density);
+
         TextView header = new TextView(context);
         header.setText(heading);
         header.setTextColor(0xFF75DDFB);
@@ -321,7 +323,6 @@ public final class EVNovaTouchControls extends View {
         panel.addView(header, 0, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * density)));
 
-        styleSettingsViews(panel, density);
         dialog.getWindow();
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));

@@ -70,7 +70,7 @@ public final class ImportActivity extends Activity {
 
     private GradientDrawable panelBackground(int color) {
         GradientDrawable d=new GradientDrawable();
-        d.setColor(color);d.setCornerRadius(24);d.setStroke(1,0xFF34516C);return d;
+        d.setColor(color);d.setCornerRadius(dp(10));d.setStroke(dp(2),0xFF20C9F5);return d;
     }
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
 
@@ -98,6 +98,7 @@ public final class ImportActivity extends Activity {
         online.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(online);
         root.addView(header,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(28)));
+        root.addView(new NeonRule(this),new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(3)));
 
         LinearLayout titleBlock=new LinearLayout(this);
         titleBlock.setOrientation(LinearLayout.VERTICAL);
@@ -129,6 +130,8 @@ public final class ImportActivity extends Activity {
         contentParams.topMargin=dp(7);
         contentParams.bottomMargin=dp(7);
         root.addView(content,contentParams);
+        // Cyan command-deck rail beneath the three framed panels.
+        // It mirrors the upper rail above the Escape Velocity heading.
 
         SpaceArt art=new SpaceArt(this);
         art.setBackground(panelBackground(0xFF06182B));
@@ -226,6 +229,7 @@ public final class ImportActivity extends Activity {
         version.setTextSize(8);
         version.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
         footer.addView(version);
+        root.addView(new NeonRule(this),new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(3)));
         root.addView(footer,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(23)));
         setContentView(root);
     }
@@ -351,6 +355,26 @@ public final class ImportActivity extends Activity {
         add.setOnClickListener(v->chooseZip(requestCode));
     }
 
+
+    /** Thin glowing cyan rails framing the heading and the panel deck. */
+    private final class NeonRule extends View {
+        private final Paint rail=new Paint(Paint.ANTI_ALIAS_FLAG);
+        NeonRule(android.content.Context context){super(context);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            float y=getHeight()*.5f;
+            rail.setStyle(Paint.Style.STROKE);
+            rail.setStrokeWidth(dp(2));
+            rail.setStrokeCap(Paint.Cap.SQUARE);
+            rail.setShader(new android.graphics.LinearGradient(0,y,getWidth(),y,
+                new int[]{0x0020C9F5,0xFF20C9F5,0xFF70E8FF,0xFF20C9F5,0x0020C9F5},
+                null,android.graphics.Shader.TileMode.CLAMP));
+            rail.setShadowLayer(dp(5),0,0,0xFF20BFFF);
+            canvas.drawLine(0,y,getWidth(),y,rail);
+            rail.clearShadowLayer();
+            rail.setShader(null);
+        }
+    }
 
     /** Animated starfield painted behind the launcher panels. */
     private final class StarfieldLayout extends LinearLayout {

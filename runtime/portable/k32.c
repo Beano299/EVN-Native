@@ -676,11 +676,30 @@ static void sh_ExitProcess(Guest* g) { rt_log("[recomp] ExitProcess(%u)\n", ARG(
  * game, and it must not see the time pass and catch up). */
 static uint64_t g_stopped_ns, g_stop_t0;
 static int g_stopped;
+static uint64_t g_speed_extra_ns, g_speed_start_ns;
+static int g_speed_enabled;
 
-uint64_t k32_game_ns(void)
+/* Time excluding pauses, before the optional speed multiplier. */
+static uint64_t k32_clock_raw_ns(void)
 {
     uint64_t t = rt_monotonic_ns();
     return t - g_stopped_ns - (g_stopped ? t - g_stop_t0 : 0);
+}
+
+uint64_t k32_game_ns(void)
+{
+    uint64_t t = k32_clock_raw_ns();
+    /* Add one extra copy of elapsed game time while 2X is enabled. */
+    return t + g_speed_extra_ns + (g_speed_enabled ? t - g_speed_start_ns : 0);
+}
+
+void k32_clock_speed(int on)
+{
+    uint64_t now = k32_clock_raw_ns();
+    if (on && !g_speed_enabled)
+        g_speed_enabled = 1, g_speed_start_ns = now;
+    else if (!on && g_speed_enabled)
+        g_speed_extra_ns += now - g_speed_start_ns, g_speed_enabled = 0;
 }
 
 void k32_clock_stop(int on)

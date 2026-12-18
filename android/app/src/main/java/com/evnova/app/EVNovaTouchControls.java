@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.view.ViewGroup;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;

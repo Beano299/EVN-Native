@@ -374,6 +374,34 @@ public final class EVNovaTouchControls extends View {
         }
     }
 
+    /** Launcher-styled confirmation shown before leaving the current flight. */
+    private void showLauncherConfirmation(){
+        LinearLayout confirmPanel=new LinearLayout(getContext());
+        confirmPanel.setOrientation(LinearLayout.VERTICAL);
+        confirmPanel.setPadding(dpInt(18),dpInt(14),dpInt(18),dpInt(14));
+        TextView message=new TextView(getContext());
+        message.setText("Leave the current flight and return to the game launcher?");
+        message.setTextColor(0xFFDCECF7);
+        message.setTextSize(15);
+        message.setGravity(Gravity.CENTER);
+        message.setPadding(dpInt(8),dpInt(8),dpInt(8),dpInt(18));
+        confirmPanel.addView(message,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        AlertDialog confirm=new AlertDialog.Builder(getContext())
+            .setView(confirmPanel)
+            .setNegativeButton("CANCEL",null)
+            .setPositiveButton("RETURN", (d,w)->{
+                if(getContext() instanceof android.app.Activity){
+                    android.app.Activity a=(android.app.Activity)getContext();
+                    Intent i=new Intent(a,ImportActivity.class);
+                    i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    a.startActivity(i);a.finish();
+                }
+            }).create();
+        confirm.show();
+        styleSettingsDialog(confirm,confirmPanel,"RETURN TO LAUNCHER?");
+    }
+
     private void showSettings(){
         LinearLayout panel=new LinearLayout(getContext());panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(4));panel.setOrientation(LinearLayout.VERTICAL);
         TextView modeLabel=new TextView(getContext());modeLabel.setText("Movement control");modeLabel.setTextSize(16);panel.addView(modeLabel);
@@ -416,9 +444,7 @@ public final class EVNovaTouchControls extends View {
         Button diagnosticsButton=new Button(getContext());diagnosticsButton.setText("Controller diagnostics");diagnosticsButton.setAllCaps(false);panel.addView(diagnosticsButton);
         diagnosticsButton.setOnClickListener(v->EVNovaActivity.showControllerDiagnostics(getContext()));
         Button titleButton=new Button(getContext());titleButton.setText("Return to launcher");titleButton.setAllCaps(false);panel.addView(titleButton);
-        titleButton.setOnClickListener(v->new AlertDialog.Builder(getContext()).setTitle("Return to title?").setMessage("Leave the current flight and return to the game launcher?").setNegativeButton("Cancel",null).setPositiveButton("Return",(d,w)->{
-            if(getContext() instanceof android.app.Activity){android.app.Activity a=(android.app.Activity)getContext();Intent i=new Intent(a,ImportActivity.class);i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);a.startActivity(i);a.finish();}
-        }).show());
+        titleButton.setOnClickListener(v->showLauncherConfirmation());
         Button quitButton=new Button(getContext());quitButton.setText("Quit game");quitButton.setAllCaps(false);panel.addView(quitButton);
         quitButton.setOnClickListener(v->new AlertDialog.Builder(getContext()).setTitle("Quit EV Nova?").setMessage("Close the game and return to Android?").setNegativeButton("Cancel",null).setPositiveButton("Quit",(d,w)->{if(getContext() instanceof android.app.Activity)((android.app.Activity)getContext()).finishAffinity();}).show());
         TextView note=new TextView(getContext());note.setText("At 0%, controls are invisible but remain active for the Odin 2 button mapper.");note.setTextSize(12);note.setPadding(0,dpInt(8),0,0);panel.addView(note);
@@ -488,20 +514,39 @@ public final class EVNovaTouchControls extends View {
     private void circle(Canvas c,int control){
         float x=cx(control),y=cy(control),r=radius(control);int alpha=(int)(opacity*2.55f);
         boolean rect=rectangular(control);float left=x-r*1.45f,right=x+r*1.45f,top=y-r*.78f,bottom=y+r*.78f;
-        paint.setStyle(Paint.Style.FILL);paint.setColor(control==SPEED&&speedModeEnabled?0xFF247A3B:0x005B7895);paint.setAlpha(control==SPEED&&speedModeEnabled?220:(int)(alpha*.38f));
+        boolean active=control==SPEED&&speedModeEnabled;
+        paint.setStyle(Paint.Style.FILL);paint.setColor(active?0xFF0E684F:0xFF071A2D);paint.setAlpha(active?Math.max(190,alpha):(int)(alpha*.78f));
         if(rect)c.drawRoundRect(left,top,right,bottom,dp(9),dp(9),paint);else c.drawCircle(x,y,r,paint);
-        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(control==SPEED&&speedModeEnabled?dp(3):dp(2));paint.setColor(control==SPEED&&speedModeEnabled?0xFF8DFF9A:0xFFEAF3FF);paint.setAlpha(control==SPEED&&speedModeEnabled?255:alpha);
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(active?dp(2.5f):dp(2));paint.setColor(active?0xFF70F0A0:0xFF20C9F5);paint.setAlpha(active?255:alpha);
         if(rect)c.drawRoundRect(left,top,right,bottom,dp(9),dp(9),paint);else c.drawCircle(x,y,r,paint);
-        paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(dp(labelFor(control).length()>4?13:21));paint.setColor(control==SPEED&&speedModeEnabled?0xFFFFFFFF:0xFFEAF3FF);paint.setAlpha(control==SPEED&&speedModeEnabled?255:alpha);c.drawText(labelFor(control),x,y+dp(7),paint);
+        paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(dp(labelFor(control).length()>4?13:21));paint.setColor(active?0xFFE9FFF2:0xFFEAF8FF);paint.setAlpha(active?255:alpha);c.drawText(labelFor(control),x,y+dp(7),paint);
         if(editMode&&selectedControl==control){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(3));paint.setColor(0xFFFFC857);paint.setAlpha(255);if(rect)c.drawRoundRect(left-dp(5),top-dp(5),right+dp(5),bottom+dp(5),dp(9),dp(9),paint);else c.drawCircle(x,y,r+dp(5),paint);}
     }
+    private void drawSettingsCog(Canvas canvas,float cx,float cy,float radius){
+        Path gear=new Path();
+        for(int i=0;i<24;i++){
+            double angle=-Math.PI/2.0+i*Math.PI/12.0;
+            float r=(i%3==0)?radius*1.28f:((i%3==1)?radius*1.28f:radius*.92f);
+            float x=cx+(float)Math.cos(angle)*r,y=cy+(float)Math.sin(angle)*r;
+            if(i==0)gear.moveTo(x,y);else gear.lineTo(x,y);
+        }
+        gear.close();
+        paint.setStyle(Paint.Style.FILL);paint.setColor(0xFF20C9F5);paint.setAlpha(245);
+        canvas.drawPath(gear,paint);
+        paint.setColor(0xFF071A2D);canvas.drawCircle(cx,cy,radius*.36f,paint);
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));paint.setColor(0xFF75DDFB);
+        canvas.drawCircle(cx,cy,radius*.36f,paint);
+    }
+
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);float w=getWidth();float bw=dp(106),right=w-dp(12),top=dp(12);
         paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw,top,right,top+dp(38),dp(11),dp(11),paint);
         paint.setColor(0xFFEAF2FA);paint.setTextSize(dp(13));paint.setTextAlign(Paint.Align.CENTER);
         String toggleLabel=autoHiddenForGamepad?"Show flight":(controlsVisible?"Hide overlay":"Show overlay");
         canvas.drawText(toggleLabel,right-bw/2,top+dp(24),paint);
-        paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw-dp(48),top,right-bw-dp(8),top+dp(38),dp(11),dp(11),paint);canvas.drawText("⚙",right-bw-dp(28),top+dp(25),paint);
+        float cogCx=right-bw-dp(28),cogCy=top+dp(19),cogR=dp(8);
+        paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw-dp(48),top,right-bw-dp(8),top+dp(38),dp(11),dp(11),paint);
+        drawSettingsCog(canvas,cogCx,cogCy,cogR);
         drawMapTools(canvas);
         // Navigation shortcuts are permanent: hiding the flight overlay must
         // never hide ESC, 2X, MAP, INFO, SYS, BOARD or HAIL.
@@ -510,9 +555,10 @@ public final class EVNovaTouchControls extends View {
         if(!controlsVisible||opacity==0||autoHiddenForGamepad)return;
         if(mode==MODE_STICK&&!editMode){
             float x=stickCenterX(),y=stickCenterY(),r=dp(83),a=opacity/100f;
-            paint.setStyle(Paint.Style.FILL);paint.setColor(0x665B7895);paint.setAlpha((int)(a*95));canvas.drawCircle(x,y,r,paint);
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(0xFFEAF3FF);paint.setAlpha((int)(a*210));canvas.drawCircle(x,y,r,paint);
-            paint.setStyle(Paint.Style.FILL);paint.setColor(0xFFDDEEFF);paint.setAlpha((int)(a*230));canvas.drawCircle(x,y,dp(28),paint);
+            paint.setStyle(Paint.Style.FILL);paint.setColor(0xFF071A2D);paint.setAlpha((int)(a*190));canvas.drawCircle(x,y,r,paint);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(0xFF20C9F5);paint.setAlpha((int)(a*220));canvas.drawCircle(x,y,r,paint);
+            paint.setStyle(Paint.Style.FILL);paint.setColor(0xFF1679A6);paint.setAlpha((int)(a*230));canvas.drawCircle(x,y,dp(28),paint);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1.5f));paint.setColor(0xFF75DDFB);paint.setAlpha((int)(a*245));canvas.drawCircle(x,y,dp(28),paint);
         }else if(mode==MODE_DPAD||editMode){circle(canvas,UP);circle(canvas,DOWN);circle(canvas,LEFT);circle(canvas,RIGHT);}
         for(int c:CONTROLS){if(isShortcut(c)||c==UP||c==DOWN||c==LEFT||c==RIGHT)continue;circle(canvas,c);}
     }

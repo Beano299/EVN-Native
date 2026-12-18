@@ -124,3 +124,5 @@ jobs:
 # Rebuild trigger: installed-state indicators and left panel frame visibility.
 
 # Rebuild trigger: green installed indicators and foreground cyan left-panel frame.
+
+# Rebuild trigger: replace launcher drawings with embedded original artwork resources.

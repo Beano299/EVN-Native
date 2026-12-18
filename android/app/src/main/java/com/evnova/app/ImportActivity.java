@@ -306,7 +306,11 @@ public final class ImportActivity extends Activity {
             p.setColor(0xFF65C8F2);p.setTextSize(dp(8));p.setTypeface(Typeface.DEFAULT);
             c.drawText("github.com/Beano299/EVN-Native",w*.5f,h*.985f,p);
         }
-        @Override protected void onDetachedFromWindow(){\n            if(starAnimator.isRunning())starAnimator.cancel();\n            super.onDetachedFromWindow();\n        }\n        @Override public boolean onTouchEvent(MotionEvent event) {
+        @Override protected void onDetachedFromWindow(){
+            if(starAnimator.isRunning())starAnimator.cancel();
+            super.onDetachedFromWindow();
+        }
+        @Override public boolean onTouchEvent(MotionEvent event) {
             if (event.getAction() == MotionEvent.ACTION_UP
                     && event.getY() >= getHeight() * .965f) {
                 try {

@@ -99,13 +99,15 @@ public final class ImportActivity extends Activity {
         title.setTextSize(11);
         title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         title.setLetterSpacing(0.08f);
-        title.setTranslationY(dp(3));
+        title.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
+        title.setTranslationY(dp(7));
         header.addView(title,new LinearLayout.LayoutParams(0,dp(40),1));
         TextView online=new TextView(this);
         online.setText("●  SYSTEM ONLINE");
         online.setTextColor(0xFF61E88A);
         online.setTextSize(11);
         online.setTypeface(Typeface.DEFAULT_BOLD);
+        online.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
         online.setTranslationY(dp(3));
         header.addView(online);
         root.addView(header,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(28)));
@@ -147,8 +149,8 @@ public final class ImportActivity extends Activity {
         ImageView art=new ImageView(this);
         art.setImageBitmap(loadLauncherBitmap("left_space_scene.webp"));
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        art.setPadding(dp(7),dp(7),dp(7),dp(7));
-        art.setBackgroundColor(0xFF06182B);
+        art.setPadding(dp(3),dp(3),dp(3),dp(3));
+        art.setBackground(panelBackground(0xFF06182B));
         art.setForeground(panelBackground(Color.TRANSPARENT));
         art.setClipToOutline(true);
         LinearLayout.LayoutParams artParams=new LinearLayout.LayoutParams(0,
@@ -293,13 +295,20 @@ public final class ImportActivity extends Activity {
             panel.addView(item,lp);
             item.setOnClickListener(v->{dialog.dismiss();if(actions[index]!=null)actions[index].run();});
         }
-        dialog.setView(panel);
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        scroll.addView(panel,new ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
+        dialog.setView(scroll);
         dialog.setCanceledOnTouchOutside(true);
         dialog.show();
         if(dialog.getWindow()!=null){
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int maxHeight=(int)(getResources().getDisplayMetrics().heightPixels*0.78f);
             dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(48),dp(560)),
-                LinearLayout.LayoutParams.WRAP_CONTENT);
+                Math.min(maxHeight,dp(620)));
         }
     }
 
@@ -337,9 +346,25 @@ public final class ImportActivity extends Activity {
         ImageView cover=new ImageView(this);
         String coverFile=title.equals("NOVA")?"nova_cover.webp":title.equals("CLASSIC")?"classic_cover.webp":"override_cover.webp";
         Bitmap coverBitmap=loadLauncherBitmap(coverFile);
-        if(coverBitmap!=null)cover.setImageBitmap(coverBitmap);
-        cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        cover.setBackgroundColor(0xFF071321);
+        if(coverBitmap!=null){
+            cover.setImageBitmap(coverBitmap);
+            cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        }else if(title.equals("CLASSIC")){
+            cover.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            cover.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF183D2B,0xFF06150F}));
+            cover.setImageResource(android.R.drawable.ic_menu_compass);
+            cover.setColorFilter(0xFF72F28A);
+            cover.setContentDescription("Escape Velocity Classic cover artwork fallback");
+        }else{
+            cover.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            cover.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF173B5B,0xFF061321}));
+        }
+        GradientDrawable coverShape=new GradientDrawable();
+        coverShape.setColor(0xFF071321);
+        coverShape.setCornerRadius(dp(8));
+        cover.setBackground(coverBitmap!=null?coverShape:cover.getBackground());
         cover.setForeground(panelBackground(Color.TRANSPARENT));
         cover.setClipToOutline(true);
         LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(82));

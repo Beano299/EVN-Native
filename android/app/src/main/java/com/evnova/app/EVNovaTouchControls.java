@@ -71,7 +71,7 @@ public final class EVNovaTouchControls extends View {
         super(context);
         instance=this;
         prefs=context.getSharedPreferences("evnova_touch_controls",Context.MODE_PRIVATE);
-        speedModeEnabled=prefs.getBoolean("speed_mode_enabled",false);
+        speedModeEnabled=false;
         controlsVisible=prefs.getBoolean("visible",true);
         extendRouteEnabled=prefs.getBoolean("extend_route_enabled",false);
         autoHideForGamepad=prefs.getBoolean("auto_hide_gamepad",true);
@@ -265,13 +265,11 @@ public final class EVNovaTouchControls extends View {
         if(control==MAP)toggleMapScreen();
         else if(control==ESC)closeMapScreen();
         int key=keyFor(control);
-        if(control==SPEED&&key!=0){
-            // EV Nova's ddraw.ini X2 hotkey is Windows VK_CAPITAL (0x14).
-            // The JNI bridge injects it into Win32 and DirectInput directly.
-            final int capsLockScancode=0x14;
-            SDLActivity.onNativeTapScancode(capsLockScancode);
+        if(control==SPEED){
+            // Use the runtime's native game-clock multiplier; no guest keyboard
+            // mapping or ddraw.ini hotkey is required on Android.
             speedModeEnabled=!speedModeEnabled;
-            prefs.edit().putBoolean("speed_mode_enabled",speedModeEnabled).apply();
+            SDLActivity.onNativeSetSpeedMode(speedModeEnabled);
             invalidate();return;
         }
         if(key!=0&&heldKeys.get(pointer,0)==0){heldKeys.put(pointer,key);SDLActivity.onNativeKeyDown(key);}

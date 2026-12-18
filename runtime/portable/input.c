@@ -131,6 +131,23 @@ static void push(int kind, uint32_t ofs, uint32_t data)
     g_ring[kind].seq++;
 }
 
+/* Inject a DirectInput key by DIK scan code, independent of SDL's Android keyboard. */
+void input_dik_key(uint8_t dik, int down)
+{
+    if (!dik) return;
+    uint8_t value = down ? 0x80 : 0;
+    lock();
+    if (g_keys[dik] != value) {
+        g_keys[dik] = value;
+        push(INPUT_KEYBOARD, dik, value);
+        void (*notify)(int) = g_ring[INPUT_KEYBOARD].notify;
+        unlock();
+        if (notify) notify(INPUT_KEYBOARD);
+        return;
+    }
+    unlock();
+}
+
 void input_sdl_event(const void* ev)
 {
     const SDL_Event* e = (const SDL_Event*)ev;

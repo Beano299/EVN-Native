@@ -1,5 +1,5 @@
 name: Android Odin 2 APK
-# Rebuild trigger updated after approved landscape launcher refresh
+# Rebuild trigger updated after selectable horizontal universe tiles and starfield
 
 on:
   workflow_dispatch:

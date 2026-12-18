@@ -203,7 +203,7 @@ public final class ImportActivity extends Activity {
         });
         addCommand(commandPanel,"⚙   Android Settings",0xFF174D72,()->{
             showStyledMenu("ANDROID SETTINGS",
-                new String[]{"Import NOVA Game Files","Import CLASSIC Game Files","Import OVERRIDE Game Files",
+                new String[]{gameMenuLabel("NOVA",hasGameFiles()),gameMenuLabel("CLASSIC",hasEdition(CLASSIC)),gameMenuLabel("OVERRIDE",hasEdition(OVERRIDE)),
                     "Import Pilots","Export Pilots","Open Android Settings","Back"},
                 new Runnable[]{
                     ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
@@ -234,6 +234,8 @@ public final class ImportActivity extends Activity {
         setContentView(root);
     }
 
+    private String gameMenuLabel(String title,boolean installed){return (installed?"✓  ":"＋  ")+title+" Game Files"+(installed?"   INSTALLED":"   NOT INSTALLED");}
+
     /** Dark cyan command-deck dialog shared by launcher submenus. */
     private void showStyledMenu(String heading,String[] labels,Runnable[] actions){
         LinearLayout panel=new LinearLayout(this);
@@ -255,7 +257,7 @@ public final class ImportActivity extends Activity {
             Button item=new Button(this);
             item.setText(labels[i]);
             item.setAllCaps(false);
-            item.setTextColor(Color.WHITE);
+            item.setTextColor(labels[i].contains("✓ INSTALLED")?0xFF70F0A0:Color.WHITE);
             item.setTextSize(14);
             item.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             item.setPadding(dp(14),0,dp(8),0);
@@ -476,7 +478,12 @@ public final class ImportActivity extends Activity {
             if(!starAnimator.isStarted())starAnimator.start();
         }
         @Override protected void onDraw(Canvas c) {
-            super.onDraw(c);float w=getWidth(),h=getHeight();
+            super.onDraw(c);
+            // Keep the view background and cyan stroke visible: paint the space scene inside its frame.
+            c.save();
+            float inset=dp(4);c.translate(inset,inset);
+            float w=getWidth()-inset*2,h=getHeight()-inset*2;
+            c.clipRect(0,0,w,h);
             p.setShader(new android.graphics.LinearGradient(0,0,w,h,0xFF102C4A,0xFF020711,android.graphics.Shader.TileMode.CLAMP));
             c.drawRoundRect(0,0,w,h,dp(24),dp(24),p);p.setShader(null);
             p.setShader(new android.graphics.RadialGradient(w*.55f,h*.40f,Math.max(w,h)*.72f,
@@ -522,6 +529,7 @@ public final class ImportActivity extends Activity {
             c.drawText("A NEW JOURNEY BEGINS",w*.5f,h*.935f,p);
             p.setColor(0xFFE8F4FF);p.setTextSize(dp(8));p.setTypeface(Typeface.DEFAULT_BOLD);
             c.drawText("Developed by Beano299",w*.5f,h*.965f,p);
+            c.restore();
         }
         @Override protected void onDetachedFromWindow(){
             if(starAnimator.isRunning())starAnimator.cancel();

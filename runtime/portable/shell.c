@@ -1932,7 +1932,7 @@ static void activate(int id)
         int dik = (int)(int16_t)rd16(SHORTCUTS[id - W_SHORT].at), sc = input_scancode_of_dik(dik);
         rt_log("[shell] shortcut %s: key %s\n", SHORTCUTS[id - W_SHORT].name, sc ? SDL_GetScancodeName((SDL_Scancode)sc) : "(none)");
         if (sc)
-            user32_tap_key(sc);
+            user32_tap_key(sc); /* SDL scancode; the compatibility helper queues a press and release. */
     }
 }
 

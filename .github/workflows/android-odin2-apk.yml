@@ -1,5 +1,5 @@
 name: Android Odin 2 APK
-# Rebuild trigger updated after controls settings import fix
+# Rebuild trigger updated after approved landscape launcher refresh
 
 on:
   workflow_dispatch:

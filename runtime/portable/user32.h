@@ -50,7 +50,7 @@ void user32_pump_once(void);
 /* whether the game's window is full screen now */
 int user32_is_fullscreen(void);
 /* a key (an SDL scancode) pressed for the game, let go 100 ms later */
-void user32_tap_key(int scancode);
+void user32_tap_virtual_key(int virtual_key);
 /* the system's cursor shown while the pointer is over what the shell draws (its buttons, the side
  * panel, the margins, a panel), where the game's own cursor is covered or not drawn; 0: as the game
  * has it (ShowCursor) */

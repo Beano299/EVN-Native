@@ -66,11 +66,11 @@ Java_org_libsdl_app_SDLActivity_onNativeTapScancode(JNIEnv *env, jclass clazz, j
 {
     (void)env;
     (void)clazz;
-    if (scancode != SDL_SCANCODE_CAPSLOCK) {
-        SDL_Log("EV Nova Android tap: unsupported scancode %d", scancode);
+    if (scancode != 0x14) {
+        SDL_Log("EV Nova Android tap: unsupported Windows virtual key 0x%x", scancode);
         return;
     }
-    /* Use the runtime's own game-input tap path. It tags the event as synthetic game input
-       and releases it from the normal message pump after 100 ms. */
-    user32_tap_key(scancode);
+    /* EV Nova ddraw.ini configures X2 as VK_CAPITAL (0x14). Inject into
+       Win32 and DirectInput state directly instead of relying on Android SDL. */
+    user32_tap_virtual_key(scancode);
 }

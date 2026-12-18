@@ -7,6 +7,7 @@
  */
 #include <jni.h>
 #include <SDL3/SDL.h>
+#include "user32.h"
 
 static SDL_Window *evn_pinch_window(void)
 {
@@ -57,4 +58,39 @@ Java_org_libsdl_app_SDLActivity_onNativePinchEnd(JNIEnv *env, jclass clazz)
     (void)env;
     (void)clazz;
     evn_push_pinch_event(SDL_EVENT_PINCH_END, 1.0f);
+}
+
+static void evn_push_scancode(int scancode, int down)
+{
+    SDL_Window *window = evn_pinch_window();
+    if (!window || scancode <= SDL_SCANCODE_UNKNOWN || scancode >= SDL_SCANCODE_COUNT) {
+        SDL_Log("EV Nova Android key: no focused window or invalid scancode %d", scancode);
+        return;
+    }
+
+    SDL_Event event;
+    SDL_zero(event);
+    event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+    event.key.windowID = SDL_GetWindowID(window);
+    event.key.scancode = (SDL_Scancode)scancode;
+    event.key.key = SDL_GetKeyFromScancode((SDL_Scancode)scancode, SDL_KMOD_NONE, false);
+    event.key.down = down;
+    if (!SDL_PushEvent(&event))
+        SDL_Log("EV Nova Android key: SDL_PushEvent failed: %s", SDL_GetError());
+}
+
+JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_onNativeScancodeDown(JNIEnv *env, jclass clazz, jint scancode)
+{
+    (void)env;
+    (void)clazz;
+    evn_push_scancode(scancode, 1);
+}
+
+JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_onNativeScancodeUp(JNIEnv *env, jclass clazz, jint scancode)
+{
+    (void)env;
+    (void)clazz;
+    evn_push_scancode(scancode, 0);
 }

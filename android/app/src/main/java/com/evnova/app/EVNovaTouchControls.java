@@ -266,8 +266,11 @@ public final class EVNovaTouchControls extends View {
         else if(control==ESC)closeMapScreen();
         int key=keyFor(control);
         if(control==SPEED&&key!=0){
-            // EV Nova CE ddraw.ini defaults x2 mode to Caps Lock (0x14); send a key tap.
-            SDLActivity.onNativeKeyDown(key);SDLActivity.onNativeKeyUp(key);
+            // SDL_SCANCODE_CAPSLOCK (57): send a real SDL scancode event and hold it
+            // briefly so EV's input polling sees the configured x2-mode hotkey.
+            final int capsLockScancode=57;
+            SDLActivity.onNativeScancodeDown(capsLockScancode);
+            postDelayed(() -> SDLActivity.onNativeScancodeUp(capsLockScancode),120);
             speedModeEnabled=!speedModeEnabled;
             prefs.edit().putBoolean("speed_mode_enabled",speedModeEnabled).apply();
             invalidate();return;

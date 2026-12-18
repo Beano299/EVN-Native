@@ -266,11 +266,10 @@ public final class EVNovaTouchControls extends View {
         else if(control==ESC)closeMapScreen();
         int key=keyFor(control);
         if(control==SPEED&&key!=0){
-            // SDL_SCANCODE_CAPSLOCK (57): send a real SDL scancode event and hold it
-            // briefly so EV's input polling sees the configured x2-mode hotkey.
-            final int capsLockScancode=57;
-            SDLActivity.onNativeScancodeDown(capsLockScancode);
-            postDelayed(() -> SDLActivity.onNativeScancodeUp(capsLockScancode),120);
+            // Use the runtime's native game-input tap helper so the synthetic key is
+            // routed through the same input path as the other Android game shortcuts.
+            final int capsLockScancode=57; // SDL_SCANCODE_CAPSLOCK / Windows VK_CAPITAL
+            SDLActivity.onNativeTapScancode(capsLockScancode);
             speedModeEnabled=!speedModeEnabled;
             prefs.edit().putBoolean("speed_mode_enabled",speedModeEnabled).apply();
             invalidate();return;

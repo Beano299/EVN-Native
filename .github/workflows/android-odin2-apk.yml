@@ -126,3 +126,5 @@ jobs:
 # Rebuild trigger: green installed indicators and foreground cyan left-panel frame.
 
 # Rebuild trigger: replace launcher drawings with embedded original artwork resources.
+
+# Rebuild trigger: launcher cover fit, panel foreground frame, Classic Revisited and maps settings.

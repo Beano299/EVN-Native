@@ -105,19 +105,22 @@ public final class ImportActivity extends Activity {
         TextView mainTitle=new TextView(this);
         mainTitle.setText("ESCAPE VELOCITY");
         mainTitle.setTextColor(0xFFEAF8FF);
-        mainTitle.setTextSize(25);
-        mainTitle.setLetterSpacing(0.14f);
+        mainTitle.setTextSize(40);
+        mainTitle.setLetterSpacing(0.055f);
+        mainTitle.setTypeface(Typeface.create("sans-serif",Typeface.BOLD_ITALIC));
+        mainTitle.setShadowLayer(dp(9),0,0,0xFF42CFFF);
         mainTitle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         mainTitle.setGravity(Gravity.CENTER);
         titleBlock.addView(mainTitle);
         TextView subTitle=new TextView(this);
         subTitle.setText("GALACTIC COMMAND SYSTEM");
         subTitle.setTextColor(0xFF75DDFB);
-        subTitle.setTextSize(9);
-        subTitle.setLetterSpacing(0.22f);
+        subTitle.setTextSize(14);
+        subTitle.setLetterSpacing(0.18f);
+        subTitle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         subTitle.setGravity(Gravity.CENTER);
         titleBlock.addView(subTitle);
-        root.addView(titleBlock,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(48)));
+        root.addView(titleBlock,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(82)));
 
         LinearLayout content=new LinearLayout(this);
         content.setOrientation(LinearLayout.HORIZONTAL);
@@ -147,7 +150,7 @@ public final class ImportActivity extends Activity {
         TextView universeTitle=new TextView(this);
         universeTitle.setText("SELECT YOUR UNIVERSE");
         universeTitle.setTextColor(0xFF75DDFB);
-        universeTitle.setTextSize(15);
+        universeTitle.setTextSize(17);
         universeTitle.setTypeface(Typeface.DEFAULT_BOLD);
         universeTitle.setGravity(Gravity.CENTER);
         universePanel.addView(universeTitle,new LinearLayout.LayoutParams(
@@ -178,6 +181,7 @@ public final class ImportActivity extends Activity {
 
         TextView commandTitle=new TextView(this);
         commandTitle.setText("COMMAND OPTIONS   ⚙");
+        commandTitle.setTextColor(0xFFEAF8FF);
         commandTitle.setTextColor(Color.WHITE);
         commandTitle.setTextSize(17);
         commandTitle.setTypeface(Typeface.DEFAULT_BOLD);
@@ -190,19 +194,21 @@ public final class ImportActivity extends Activity {
             else if(hasEdition(OVERRIDE)) launchGame(OVERRIDE);
             else chooseZip(PICK_NOVA);
         });
-        addCommand(commandPanel,"▣   Import Game Files",0xFF174D72,()->{
-            new AlertDialog.Builder(this).setTitle("Import which universe?")
-                .setItems(new String[]{"EV Nova","EV Classic","EV Override"},(d,which)->{
-                    chooseZip(which==0?PICK_NOVA:which==1?PICK_CLASSIC:PICK_OVERRIDE);
-                }).show();
+        addCommand(commandPanel,"🎮   Controller Configuration",0xFF174D72,()->{
+            showStyledMenu("CONTROLLER CONFIGURATION",
+                new String[]{"Controller Diagnostics","Close"},
+                new Runnable[]{()->EVNovaActivity.showControllerDiagnostics(this),()->{}});
         });
-        addCommand(commandPanel,"♙   Import Pilots",0xFF174D72,()->choosePilotEdition(false));
-        addCommand(commandPanel,"⇧   Export Pilots",0xFF174D72,()->choosePilotEdition(true));
-        addCommand(commandPanel,"⚙   Controller Diagnostics",0xFF174D72,
-            ()->EVNovaActivity.showControllerDiagnostics(this));
         addCommand(commandPanel,"⚙   Android Settings",0xFF174D72,()->{
-            try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
-            catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}
+            showStyledMenu("ANDROID SETTINGS",
+                new String[]{"Import NOVA Game Files","Import CLASSIC Game Files","Import OVERRIDE Game Files",
+                    "Import Pilots","Export Pilots","Open Android Settings","Back"},
+                new Runnable[]{
+                    ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
+                    ()->choosePilotEdition(false),()->choosePilotEdition(true),
+                    ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
+                        catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
+                    ()->{}});
         });
         addCommand(commandPanel,"⏻   Quit Application",0xFF6B2935,()->finishAffinity());
 
@@ -223,6 +229,48 @@ public final class ImportActivity extends Activity {
         footer.addView(version);
         root.addView(footer,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(23)));
         setContentView(root);
+    }
+
+    /** Dark cyan command-deck dialog shared by launcher submenus. */
+    private void showStyledMenu(String heading,String[] labels,Runnable[] actions){
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18),dp(14),dp(18),dp(14));
+        panel.setBackground(panelBackground(0xFF071A2D));
+        TextView title=new TextView(this);
+        title.setText(heading);
+        title.setTextColor(0xFF75DDFB);
+        title.setTextSize(17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0,0,0,dp(12));
+        panel.addView(title,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(42)));
+        AlertDialog dialog=new AlertDialog.Builder(this).create();
+        for(int i=0;i<labels.length;i++){
+            final int index=i;
+            Button item=new Button(this);
+            item.setText(labels[i]);
+            item.setAllCaps(false);
+            item.setTextColor(Color.WHITE);
+            item.setTextSize(14);
+            item.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+            item.setPadding(dp(14),0,dp(8),0);
+            item.setBackground(panelBackground(i==labels.length-1?0xFF263F57:0xFF103653));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,dp(48));
+            lp.topMargin=dp(5);
+            panel.addView(item,lp);
+            item.setOnClickListener(v->{dialog.dismiss();if(actions[index]!=null)actions[index].run();});
+        }
+        dialog.setView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(48),dp(560)),
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
     }
 
     private void addCommand(LinearLayout panel,String label,int color,Runnable action){

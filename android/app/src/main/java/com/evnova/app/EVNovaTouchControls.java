@@ -359,6 +359,16 @@ public final class EVNovaTouchControls extends View {
             background.setStroke((int) (1.5f * density), 0xFF20C9F5);
             button.setBackground(background);
             button.setPadding((int) (12 * density), 0, (int) (8 * density), 0);
+            // Keep a narrow strip of the dark dialog surface visible between
+            // adjacent blue command buttons instead of letting their borders touch.
+            ViewGroup.LayoutParams params = button.getLayoutParams();
+            if (params instanceof ViewGroup.MarginLayoutParams) {
+                int horizontalGap = (int) (2 * density + 0.5f);
+                int verticalGap = (int) (3 * density + 0.5f);
+                ((ViewGroup.MarginLayoutParams) params).setMargins(
+                        horizontalGap, verticalGap, horizontalGap, verticalGap);
+                button.setLayoutParams(params);
+            }
         } else if (view instanceof TextView) {
             ((TextView) view).setTextColor(0xFFDCECF7);
         }

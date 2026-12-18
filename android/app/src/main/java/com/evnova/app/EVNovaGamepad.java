@@ -452,11 +452,10 @@ public final class EVNovaGamepad {
 
         ScrollView scroll = new ScrollView(ctx);
         scroll.addView(panel);
-        new AlertDialog.Builder(ctx)
-                .setTitle("Gamepad settings")
+        AlertDialog dialog = new AlertDialog.Builder(ctx)
                 .setView(scroll)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", (dialog, which) -> {
+                .setNegativeButton("CLOSE", null)
+                .setPositiveButton("SAVE", (whichDialog, which) -> {
                     releaseAll();
                     SharedPreferences.Editor ed = prefs.edit();
                     ed.putBoolean("enabled", enable.isChecked());
@@ -468,7 +467,9 @@ public final class EVNovaGamepad {
                     ed.apply();
                     load();
                 })
-                .show();
+                .create();
+        dialog.show();
+        EVNovaTouchControls.styleSettingsDialog(dialog, panel, "GAMEPAD CONFIGURATION");
     }
 
     /** SeekBar listener with the two unused callbacks stubbed out. */

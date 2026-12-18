@@ -130,3 +130,5 @@ jobs:
 # Rebuild trigger: launcher cover fit, panel foreground frame, Classic Revisited and maps settings.
 
 # Rebuild trigger: fix rounded launcher image clipping, Classic cover fallback, and scrollable settings submenu.
+
+# Rebuild trigger: include corrected supplied Classic cover artwork.

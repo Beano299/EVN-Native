@@ -1020,6 +1020,27 @@ static void script_key(Wnd* w, const char* name, int down)
     }
 }
 
+/* Compatibility tap for shell shortcuts that are stored as SDL scancodes. */
+void user32_tap_key(int scancode)
+{
+    Wnd* w = main_wnd();
+    if (!w || !w->sdl || scancode <= SDL_SCANCODE_UNKNOWN || scancode >= SDL_SCANCODE_COUNT)
+        return;
+    SDL_Scancode sc = (SDL_Scancode)scancode;
+    SDL_Event e;
+    memset(&e, 0, sizeof e);
+    e.type = SDL_EVENT_KEY_DOWN;
+    e.key.windowID = SDL_GetWindowID(w->sdl);
+    e.key.which = SCRIPT_ID;
+    e.key.scancode = sc;
+    e.key.key = SDL_GetKeyFromScancode(sc, SDL_KMOD_NONE, false);
+    e.key.down = true;
+    SDL_PushEvent(&e);
+    e.type = SDL_EVENT_KEY_UP;
+    e.key.down = false;
+    SDL_PushEvent(&e);
+}
+
 static int g_tap_vk = -1;
 static uint64_t g_tap_up_ns;
 

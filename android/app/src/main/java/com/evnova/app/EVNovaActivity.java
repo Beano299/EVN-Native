@@ -200,3 +200,5 @@ public final class EVNovaActivity extends SDLActivity {
                 .show();
     }
 }
+
+// Rebuild trigger: corrected Classic launcher cover asset.

@@ -266,9 +266,9 @@ public final class EVNovaTouchControls extends View {
         else if(control==ESC)closeMapScreen();
         int key=keyFor(control);
         if(control==SPEED&&key!=0){
-            // Use the runtime's native game-input tap helper so the synthetic key is
-            // routed through the same input path as the other Android game shortcuts.
-            final int capsLockScancode=57; // SDL_SCANCODE_CAPSLOCK / Windows VK_CAPITAL
+            // EV Nova's ddraw.ini X2 hotkey is Windows VK_CAPITAL (0x14).
+            // The JNI bridge injects it into Win32 and DirectInput directly.
+            final int capsLockScancode=0x14;
             SDLActivity.onNativeTapScancode(capsLockScancode);
             speedModeEnabled=!speedModeEnabled;
             prefs.edit().putBoolean("speed_mode_enabled",speedModeEnabled).apply();

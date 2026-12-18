@@ -55,7 +55,7 @@ public final class EVNovaGamepad {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_Z,
             KeyEvent.KEYCODE_GRAVE, KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_J,
-            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_M,
+            KeyEvent.KEYCODE_ESCAPE, 0, KeyEvent.KEYCODE_M,
             KeyEvent.KEYCODE_I, KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_B,
             KeyEvent.KEYCODE_ENTER, 0
     };
@@ -270,9 +270,8 @@ public final class EVNovaGamepad {
         if (action == A_CLICK) { mouseDown(); return; }
         int key = ACTION_KEYS[action];
         if (key == 0) return;
-        if (action == A_SPEED) { // a tap, like the touch overlay's 2X button
-            SDLActivity.onNativeKeyDown(key);
-            SDLActivity.onNativeKeyUp(key);
+        if (action == A_SPEED) {
+            EVNovaTouchControls.toggleSpeedMode();
             return;
         }
         int n = keyRefs.get(key, 0);

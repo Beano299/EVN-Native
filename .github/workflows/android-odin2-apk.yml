@@ -118,3 +118,5 @@ jobs:
           retention-days: 14
 
 # Launcher theme refresh build trigger
+
+# Rebuild trigger: cyan neon launcher panel borders and heading/footer rails.

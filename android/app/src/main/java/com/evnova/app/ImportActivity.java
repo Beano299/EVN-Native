@@ -34,6 +34,7 @@ public final class ImportActivity extends Activity {
     private static final String OVERRIDE="EV Override for Nova";
     private String statusMessage="Import your legally obtained game ZIPs to get started.";
     private String pilotEdition=NOVA;
+    private String selectedEdition=NOVA;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -75,7 +76,7 @@ public final class ImportActivity extends Activity {
 
     private void showScreen() {
         // Widescreen command deck: cinematic artwork, universe selector, and command panel.
-        LinearLayout root=new LinearLayout(this);
+        StarfieldLayout root=new StarfieldLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(22),dp(10),dp(22),dp(10));
         root.setBackgroundColor(0xFF030B18);
@@ -151,9 +152,14 @@ public final class ImportActivity extends Activity {
         universeTitle.setGravity(Gravity.CENTER);
         universePanel.addView(universeTitle,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,dp(35)));
-        addMode(universePanel,"NOVA","EV Nova Community Edition",NOVA,hasGameFiles(),PICK_NOVA);
-        addMode(universePanel,"CLASSIC","Original Escape Velocity",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
-        addMode(universePanel,"OVERRIDE","The second EV universe",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
+        LinearLayout modesRow=new LinearLayout(this);
+        modesRow.setOrientation(LinearLayout.HORIZONTAL);
+        modesRow.setGravity(Gravity.CENTER);
+        universePanel.addView(modesRow,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
+        addMode(modesRow,"NOVA","EV Nova Community Edition",NOVA,hasGameFiles(),PICK_NOVA);
+        addMode(modesRow,"CLASSIC","Original Escape Velocity",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
+        addMode(modesRow,"OVERRIDE","The second EV universe",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
         TextView universeHint=new TextView(this);
         universeHint.setText("Choose a universe, then PLAY. Use IMPORT ZIP to add its game files.");
         universeHint.setTextColor(0xFF9EB6C9);
@@ -239,16 +245,22 @@ public final class ImportActivity extends Activity {
         LinearLayout tile=new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setPadding(dp(9),dp(5),dp(9),dp(5));
-        tile.setBackground(panelBackground(0xFF112B43));
+        tile.setBackground(panelBackground(edition.equals(selectedEdition)?0xFF174766:0xFF112B43));
+        tile.setFocusable(true);
+        tile.setClickable(true);
+        View.OnClickListener selectTile=v->{selectedEdition=edition;showScreen();};
+        tile.setOnClickListener(selectTile);
         LinearLayout.LayoutParams tileParams=new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
-        tileParams.topMargin=dp(5);
+            0,LinearLayout.LayoutParams.MATCH_PARENT,1f);
+        tileParams.leftMargin=dp(4);
+        tileParams.rightMargin=dp(4);
         card.addView(tile,tileParams);
 
         UniverseArt cover=new UniverseArt(this,title);
         LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(42));
         coverParams.bottomMargin=dp(3);
         tile.addView(cover,coverParams);
+        cover.setOnClickListener(selectTile);
 
         TextView label=new TextView(this);
         label.setText(title+(ready?"   •  READY":""));
@@ -256,11 +268,13 @@ public final class ImportActivity extends Activity {
         label.setTextSize(15);
         label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         tile.addView(label);
+        label.setOnClickListener(selectTile);
         TextView desc=new TextView(this);
         desc.setText(subtitle);
         desc.setTextColor(0xFF9EB6C9);
         desc.setTextSize(10);
         tile.addView(desc);
+        desc.setOnClickListener(selectTile);
 
         LinearLayout row=new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -269,14 +283,14 @@ public final class ImportActivity extends Activity {
         rowParams.topMargin=dp(3);
         tile.addView(row,rowParams);
         Button launch=new Button(this);
-        launch.setText("PLAY");
+        launch.setText(edition.equals(selectedEdition)?"PLAY  ✓":"SELECT");
         launch.setAllCaps(false);
         launch.setTextSize(11);
         launch.setTextColor(Color.WHITE);
         launch.setEnabled(ready);
         launch.setBackground(panelBackground(ready?0xFF176A9A:0xFF34485A));
         row.addView(launch,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,0.8f));
-        launch.setOnClickListener(v->launchGame(edition));
+        launch.setOnClickListener(v->{if(!edition.equals(selectedEdition)){selectedEdition=edition;showScreen();}else launchGame(edition);});
         Button add=new Button(this);
         add.setText(ready?"REPLACE ZIP":"IMPORT ZIP");
         add.setAllCaps(false);
@@ -290,6 +304,38 @@ public final class ImportActivity extends Activity {
         add.setOnClickListener(v->chooseZip(requestCode));
     }
 
+
+    /** Animated starfield painted behind the launcher panels. */
+    private final class StarfieldLayout extends LinearLayout {
+        private final Paint starPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float[] starPoints=new float[360];
+        private final ValueAnimator animator;
+        private float offset;
+        StarfieldLayout(android.content.Context c){
+            super(c);
+            setWillNotDraw(false);
+            Random random=new Random(299);
+            for(int i=0;i<starPoints.length;i++)starPoints[i]=random.nextFloat();
+            animator=ValueAnimator.ofFloat(0f,1f);
+            animator.setDuration(18000L);
+            animator.setRepeatCount(ValueAnimator.INFINITE);
+            animator.addUpdateListener(a->{offset=(Float)a.getAnimatedValue();invalidate();});
+            animator.start();
+        }
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            float w=getWidth(),h=getHeight();
+            for(int i=0;i<starPoints.length;i+=2){
+                float x=starPoints[i]*w;
+                float y=((starPoints[i+1]+offset*.18f)%1f)*h;
+                starPaint.setColor(i%10==0?0xFFBDEBFF:0xFF527A9B);
+                starPaint.setAlpha(i%10==0?210:125);
+                canvas.drawCircle(x,y,dp(i%10==0?1.5f:.8f),starPaint);
+            }
+        }
+        @Override protected void onAttachedToWindow(){super.onAttachedToWindow();if(!animator.isStarted())animator.start();}
+        @Override protected void onDetachedFromWindow(){if(animator.isRunning())animator.cancel();super.onDetachedFromWindow();}
+    }
 
     /** Illustrated universe cover tiles matching the launcher's sci-fi artwork style. */
     private final class UniverseArt extends View {

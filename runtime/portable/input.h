@@ -19,6 +19,8 @@ enum
 
 /* Called by the pump for every SDL event (an SDL_Event*). */
 void input_sdl_event(const void* sdl_event);
+/* Inject a DirectInput key by DIK scan code (0x80 = pressed). */
+void input_dik_key(uint8_t dik, int down);
 /* The window lost focus: every key and button comes up. */
 void input_release_all(void);
 /* the SDL scancode for a DIK code (0 if none): the shell presses the keys the game has bound */

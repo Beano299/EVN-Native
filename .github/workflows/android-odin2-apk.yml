@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - android/odin2-native
+      - experimental/landscape-launcher
     paths:
       - '.github/workflows/android-odin2-apk.yml'
       - 'android/app/src/main/java/com/evnova/app/**'

@@ -257,7 +257,7 @@ public final class ImportActivity extends Activity {
             Button item=new Button(this);
             item.setText(labels[i]);
             item.setAllCaps(false);
-            item.setTextColor(labels[i].contains("✓ INSTALLED")?0xFF70F0A0:Color.WHITE);
+            item.setTextColor(labels[i].startsWith("✓")?0xFF70F0A0:Color.WHITE);
             item.setTextSize(14);
             item.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             item.setPadding(dp(14),0,dp(8),0);
@@ -530,6 +530,11 @@ public final class ImportActivity extends Activity {
             p.setColor(0xFFE8F4FF);p.setTextSize(dp(8));p.setTypeface(Typeface.DEFAULT_BOLD);
             c.drawText("Developed by Beano299",w*.5f,h*.965f,p);
             c.restore();
+            // Keep the cyan frame visible above the space artwork.
+            p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));
+            p.setColor(0xFF20C9F5);p.setShadowLayer(dp(6),0,0,0xFF20BFFF);
+            c.drawRoundRect(dp(1),dp(1),getWidth()-dp(1),getHeight()-dp(1),dp(10),dp(10),p);
+            p.clearShadowLayer();p.setStyle(Paint.Style.FILL);
         }
         @Override protected void onDetachedFromWindow(){
             if(starAnimator.isRunning())starAnimator.cancel();

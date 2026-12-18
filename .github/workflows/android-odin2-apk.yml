@@ -120,3 +120,5 @@ jobs:
 # Launcher theme refresh build trigger
 
 # Rebuild trigger: cyan neon launcher panel borders and heading/footer rails.
+
+# Rebuild trigger: installed-state indicators and left panel frame visibility.

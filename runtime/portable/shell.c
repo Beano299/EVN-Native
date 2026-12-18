@@ -1765,7 +1765,7 @@ static void show(void)
      * composed game menu (artwork, plug-ins, Settings and Controls) is drawn
      * over it as one layer. The destination rectangle also preserves accurate
      * touch mapping to the original game coordinates. */
-    if (sh.screen == SCR_MENU && sh.cw > 0 && sh.ch > 0)
+    if ((sh.screen == SCR_MENU || sh.screen == SCR_OTHER) && sh.cw > 0 && sh.ch > 0)
     {
         uint32_t sw = 0, shh = 0;
         user32_screen_size(&sw, &shh);

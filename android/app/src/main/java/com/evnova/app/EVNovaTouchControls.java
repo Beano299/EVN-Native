@@ -6,6 +6,12 @@ import android.content.SharedPreferences;
 import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.view.ViewGroup;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.Typeface;
+import android.graphics.Color;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -292,6 +298,81 @@ public final class EVNovaTouchControls extends View {
         for(int i=0;i<bits.length;i++)if((stickMask&bits[i])!=0)SDLActivity.onNativeKeyUp(keyFor(controls[i]));
         stickMask=0;stickPointer=-1;
     }
+    /** Shared command-deck styling for every in-game Android settings panel. */
+    static void styleSettingsDialog(AlertDialog dialog, LinearLayout panel, String heading) {
+        Context context = panel.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        int pad = (int) (18 * density + 0.5f);
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(0xFF071A2D);
+        surface.setCornerRadius(12 * density);
+        surface.setStroke((int) (2 * density + 0.5f), 0xFF20C9F5);
+        panel.setBackground(surface);
+        panel.setPadding(pad, (int) (10 * density), pad, (int) (10 * density));
+
+        TextView header = new TextView(context);
+        header.setText(heading);
+        header.setTextColor(0xFF75DDFB);
+        header.setTextSize(17);
+        header.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        header.setLetterSpacing(0.08f);
+        header.setGravity(Gravity.CENTER);
+        header.setPadding(0, (int) (4 * density), 0, (int) (12 * density));
+        panel.addView(header, 0, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * density)));
+
+        styleSettingsViews(panel, density);
+        dialog.getWindow();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            int width = context.getResources().getDisplayMetrics().widthPixels;
+            int height = context.getResources().getDisplayMetrics().heightPixels;
+            dialog.getWindow().setLayout(Math.min(width - (int) (28 * density),
+                    (int) (680 * density)), Math.min((int) (height * 0.84f),
+                    (int) (760 * density)));
+        }
+        Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        Button cancel = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        if (save != null) {
+            save.setTextColor(0xFF75DDFB);
+            save.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        }
+        if (cancel != null) {
+            cancel.setTextColor(0xFFB9D5E8);
+        }
+    }
+
+    private static void styleSettingsViews(View view, float density) {
+        if (view instanceof android.widget.CompoundButton) {
+            android.widget.CompoundButton choice = (android.widget.CompoundButton) view;
+            choice.setTextColor(0xFFDCECF7);
+            choice.setButtonTintList(ColorStateList.valueOf(0xFF42CFFF));
+        } else if (view instanceof Button) {
+            Button button = (Button) view;
+            button.setAllCaps(false);
+            button.setTextColor(0xFFEAF8FF);
+            GradientDrawable background = new GradientDrawable();
+            background.setColor(0xFF103653);
+            background.setCornerRadius(8 * density);
+            background.setStroke((int) (1.5f * density), 0xFF20C9F5);
+            button.setBackground(background);
+            button.setPadding((int) (12 * density), 0, (int) (8 * density), 0);
+        } else if (view instanceof TextView) {
+            ((TextView) view).setTextColor(0xFFDCECF7);
+        }
+        if (view instanceof SeekBar) {
+            SeekBar seek = (SeekBar) view;
+            seek.setProgressTintList(ColorStateList.valueOf(0xFF20C9F5));
+            seek.setThumbTintList(ColorStateList.valueOf(0xFF75DDFB));
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                styleSettingsViews(group.getChildAt(i), density);
+            }
+        }
+    }
+
     private void showSettings(){
         LinearLayout panel=new LinearLayout(getContext());panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(4));panel.setOrientation(LinearLayout.VERTICAL);
         TextView modeLabel=new TextView(getContext());modeLabel.setText("Movement control");modeLabel.setTextSize(16);panel.addView(modeLabel);
@@ -342,10 +423,20 @@ public final class EVNovaTouchControls extends View {
         TextView note=new TextView(getContext());note.setText("At 0%, controls are invisible but remain active for the Odin 2 button mapper.");note.setTextSize(12);note.setPadding(0,dpInt(8),0,0);panel.addView(note);
         ScrollView settingsScroll=new ScrollView(getContext());settingsScroll.setFillViewport(true);
         settingsScroll.setVerticalScrollBarEnabled(true);settingsScroll.addView(panel);
-        new AlertDialog.Builder(getContext()).setTitle("Touch control settings").setView(settingsScroll).setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
-            mode=group.getCheckedRadioButtonId()==1002?MODE_STICK:MODE_DPAD;opacity=opacitySlider.getProgress();autoHideForGamepad=autoHideBox.isChecked();
-            prefs.edit().putInt("mode",mode).putInt("opacity",opacity).putBoolean("auto_hide_gamepad",autoHideForGamepad).apply();for(int c=1;c<=18;c++)saveControl(c);invalidate();
-        }).show();
+        AlertDialog dialog = new AlertDialog.Builder(getContext())
+                .setView(settingsScroll)
+                .setNegativeButton("CLOSE", null)
+                .setPositiveButton("SAVE", (d, which) -> {
+                    mode=group.getCheckedRadioButtonId()==1002?MODE_STICK:MODE_DPAD;
+                    opacity=opacitySlider.getProgress();
+                    autoHideForGamepad=autoHideBox.isChecked();
+                    prefs.edit().putInt("mode",mode).putInt("opacity",opacity)
+                            .putBoolean("auto_hide_gamepad",autoHideForGamepad).apply();
+                    for(int c=1;c<=18;c++)saveControl(c);
+                    invalidate();
+                }).create();
+        dialog.show();
+        styleSettingsDialog(dialog, panel, "ANDROID CONTROL SETTINGS");
     }
     private float mapToolsRight(){return getWidth()-dp(16);}
     private float mapToolsTop(){return dp(58);}

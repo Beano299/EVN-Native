@@ -273,6 +273,24 @@ public final class ImportActivity extends Activity {
         footer.addView(version);
         root.addView(new NeonRule(this),new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(3)));
         root.addView(footer,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(23)));
+
+        // Small white developer credit at the bottom of the space-themed launcher.
+        // Keep the link visually quiet so it does not compete with the game choices.
+        TextView developerLink=new TextView(this);
+        developerLink.setText("Developed by Beano299  ·  GitHub");
+        developerLink.setTextColor(Color.WHITE);
+        developerLink.setTextSize(10);
+        developerLink.setGravity(Gravity.CENTER);
+        developerLink.setClickable(true);
+        developerLink.setFocusable(true);
+        developerLink.setOnClickListener(v->{
+            try{
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://github.com/Beano299/EVN-Native")));
+            }catch(Exception ignored){}
+        });
+        root.addView(developerLink,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(22)));
         setContentView(root);
     }
 

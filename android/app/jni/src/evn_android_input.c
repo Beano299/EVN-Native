@@ -8,6 +8,7 @@
 #include <jni.h>
 #include <SDL3/SDL.h>
 #include "user32.h"
+#include "k32.h"
 
 static SDL_Window *evn_pinch_window(void)
 {
@@ -73,4 +74,14 @@ Java_org_libsdl_app_SDLActivity_onNativeTapScancode(JNIEnv *env, jclass clazz, j
     /* EV Nova ddraw.ini configures X2 as VK_CAPITAL (0x14). Inject into
        Win32 and DirectInput state directly instead of relying on Android SDL. */
     user32_tap_virtual_key(scancode);
+}
+
+
+JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_onNativeSetSpeedMode(JNIEnv *env, jclass clazz, jboolean enabled)
+{
+    (void)env;
+    (void)clazz;
+    k32_clock_speed(enabled ? 1 : 0);
+    SDL_Log("EV Nova Android speed mode: %s", enabled ? "2X" : "normal");
 }

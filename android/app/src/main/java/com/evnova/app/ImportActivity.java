@@ -257,7 +257,7 @@ public final class ImportActivity extends Activity {
         card.addView(tile,tileParams);
 
         UniverseArt cover=new UniverseArt(this,title);
-        LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(42));
+        LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(96));
         coverParams.bottomMargin=dp(3);
         tile.addView(cover,coverParams);
         cover.setOnClickListener(selectTile);
@@ -337,7 +337,7 @@ public final class ImportActivity extends Activity {
         @Override protected void onDetachedFromWindow(){if(animator.isRunning())animator.cancel();super.onDetachedFromWindow();}
     }
 
-    /** Illustrated universe cover tiles matching the launcher's sci-fi artwork style. */
+    /** Illustrated vertical universe covers with distinct cinematic scenes. */
     private final class UniverseArt extends View {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final String universe;
@@ -345,25 +345,42 @@ public final class ImportActivity extends Activity {
         @Override protected void onDraw(Canvas c){
             super.onDraw(c);
             float w=getWidth(),h=getHeight();
-            int top=universe.equals("NOVA")?0xFF123C68:universe.equals("CLASSIC")?0xFF3B294F:0xFF174B4C;
-            int bottom=universe.equals("NOVA")?0xFF071629:universe.equals("CLASSIC")?0xFF160F27:0xFF071D27;
+            int top=universe.equals("NOVA")?0xFF164E83:universe.equals("CLASSIC")?0xFF56366F:0xFF176B65;
+            int bottom=universe.equals("NOVA")?0xFF061426:universe.equals("CLASSIC")?0xFF160D25:0xFF061C25;
             p.setShader(new android.graphics.LinearGradient(0,0,w,h,top,bottom,android.graphics.Shader.TileMode.CLAMP));
             c.drawRoundRect(0,0,w,h,dp(7),dp(7),p);p.setShader(null);
-            p.setColor(0xFFBCEBFF);
-            for(int i=0;i<24;i++){
-                float x=((i*37)%101)/101f*w, y=((i*19)%97)/97f*h;
-                c.drawCircle(x,y,dp(i%6==0?1.1f:.55f),p);
+            p.setShader(new android.graphics.RadialGradient(w*.48f,h*.43f,w*.72f,
+                new int[]{universe.equals("CLASSIC")?0x887D4EA9:universe.equals("OVERRIDE")?0x8854CDB8:0x8850BCEB,0x00305080},
+                null,android.graphics.Shader.TileMode.CLAMP));
+            c.drawRect(0,0,w,h,p);p.setShader(null);
+            for(int i=0;i<34;i++){
+                float x=((i*37+13)%101)/101f*w, y=((i*53+7)%97)/97f*h;
+                p.setColor(i%7==0?0xFFFFFFFF:0xFF9BCBEA);
+                c.drawCircle(x,y,dp(i%7==0?1.25f:.65f),p);
             }
-            p.setColor(universe.equals("CLASSIC")?0xFFB28BD4:universe.equals("OVERRIDE")?0xFF67D6B5:0xFF4FC8F5);
-            float cx=w*.72f,cy=h*.45f,r=h*.31f;
-            c.drawCircle(cx,cy,r,p);
-            p.setColor(0xFF091827);c.drawCircle(cx-r*.28f,cy-r*.12f,r*.82f,p);
-            p.setColor(0xFFDDEEFF);
-            Path ship=new Path();ship.moveTo(w*.24f,h*.16f);ship.lineTo(w*.47f,h*.51f);ship.lineTo(w*.22f,h*.67f);ship.lineTo(w*.28f,h*.48f);ship.close();
-            c.drawPath(ship,p);
-            p.setColor(0xFFFFB46D);c.drawCircle(w*.19f,h*.49f,dp(2),p);
-            p.setColor(0xFFEAF8FF);p.setTextSize(dp(7));p.setTypeface(Typeface.DEFAULT_BOLD);
-            c.drawText(universe,w*.08f,h*.91f,p);
+            int planet=universe.equals("CLASSIC")?0xFFB88AD7:universe.equals("OVERRIDE")?0xFF61D0A6:0xFF49BFEA;
+            float cx=w*.70f,cy=h*.34f,r=Math.min(w,h)*.30f;
+            p.setColor(0x553EC7F5);c.drawCircle(cx,cy,r*1.22f,p);
+            p.setColor(planet);c.drawCircle(cx,cy,r,p);
+            p.setShader(new android.graphics.LinearGradient(cx-r,cy-r,cx+r,cy+r,
+                0x00FFFFFF,0xAA061020,android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(cx,cy,r,p);p.setShader(null);
+            p.setColor(0x5579D7EF);p.setStrokeWidth(dp(2));
+            c.drawArc(cx-r*.86f,cy-r*.65f,cx+r*.86f,cy+r*.65f,195,145,false,p);
+            c.save();c.translate(w*.34f,h*.63f);c.rotate(-18);
+            Path ship=new Path();
+            ship.moveTo(0,-h*.23f);ship.lineTo(w*.105f,h*.11f);ship.lineTo(w*.025f,h*.065f);
+            ship.lineTo(0,h*.14f);ship.lineTo(-w*.025f,h*.065f);ship.lineTo(-w*.105f,h*.11f);ship.close();
+            p.setColor(0xFFE1EDF7);c.drawPath(ship,p);
+            p.setColor(0xFF607F9B);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.2f));c.drawPath(ship,p);p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFF3DCBF5);c.drawOval(-w*.023f,-h*.045f,w*.023f,h*.025f,p);
+            p.setColor(0xFFFFB45F);c.drawOval(-w*.018f,h*.12f,w*.018f,h*.22f,p);
+            c.restore();
+            p.setColor(0x99030B17);c.drawRect(0,h*.78f,w,h,p);
+            p.setColor(Color.WHITE);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(11));
+            c.drawText(universe,dp(6),h*.91f,p);
+            p.setColor(0xFF9CCDEB);p.setTextSize(dp(6.5f));p.setTypeface(Typeface.DEFAULT);
+            c.drawText(universe.equals("NOVA")?"COMMUNITY EDITION":universe.equals("CLASSIC")?"THE ORIGINAL FRONTIER":"NEW FRONTIERS",dp(6),h*.97f,p);
         }
     }
 
@@ -389,36 +406,51 @@ public final class ImportActivity extends Activity {
         }
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);float w=getWidth(),h=getHeight();
-            p.setShader(new android.graphics.LinearGradient(0,0,w,h,0xFF102C4A,0xFF030A14,android.graphics.Shader.TileMode.CLAMP));
+            p.setShader(new android.graphics.LinearGradient(0,0,w,h,0xFF102C4A,0xFF020711,android.graphics.Shader.TileMode.CLAMP));
             c.drawRoundRect(0,0,w,h,dp(24),dp(24),p);p.setShader(null);
+            p.setShader(new android.graphics.RadialGradient(w*.55f,h*.40f,Math.max(w,h)*.72f,
+                new int[]{0x884B2C78,0x44306D91,0x00030A16},null,android.graphics.Shader.TileMode.CLAMP));
+            c.drawRect(0,0,w,h,p);p.setShader(null);
             for(int i=0;i<stars.length;i+=2){
-                p.setColor(i%8==0?0xFFB9E9FF:0xFF587D9B);
+                p.setColor(i%8==0?0xFFE4F5FF:0xFF7296B5);
                 float x=stars[i]*w;
                 float y=((stars[i+1]+drift*.42f)%1f)*h;
-                float twinkle=(float)(0.48+0.52*Math.sin((drift*6.28318)+(i*1.7))*0.5+0.26);
-                p.setAlpha((int)(255*twinkle));
-                c.drawCircle(x,y,dp(i%8==0?1.7f:1f),p);
+                float twinkle=(float)(0.55+0.45*Math.sin((drift*6.28318)+(i*1.7))*0.5+0.22);
+                p.setAlpha((int)(255*Math.min(1f,twinkle)));
+                c.drawCircle(x,y,dp(i%8==0?1.8f:1f),p);
             }
             p.setAlpha(255);
-            p.setColor(0xFF173B5B);c.drawCircle(w*.72f,h*.27f,Math.min(w,h)*.19f,p);
-            p.setColor(0xFF245477);c.drawCircle(w*.72f,h*.27f,Math.min(w,h)*.16f,p);
-            p.setColor(0xFF3B7897);c.drawArc(w*.56f,h*.11f,w*.88f,h*.43f,205,115,false,p);
-            c.save();c.translate(w*.43f,h*.52f);c.rotate(-18);
-            Path ship=new Path();ship.moveTo(0,-h*.19f);ship.lineTo(w*.065f,h*.10f);ship.lineTo(0,h*.065f);ship.lineTo(-w*.065f,h*.10f);ship.close();
-            p.setColor(0xFFD7E8F4);c.drawPath(ship,p);
-            p.setColor(0xFF4CC6F0);c.drawCircle(0,-h*.015f,dp(7),p);
-            p.setColor(0xFFFFB45C);Path flame=new Path();flame.moveTo(-dp(7),h*.075f);flame.lineTo(0,h*.16f);flame.lineTo(dp(7),h*.075f);flame.close();c.drawPath(flame,p);
+            float pr=Math.min(w,h)*.235f,px=w*.72f,py=h*.30f;
+            p.setColor(0x6649BCEB);c.drawCircle(px,py,pr*1.16f,p);
+            p.setShader(new android.graphics.RadialGradient(px-pr*.25f,py-pr*.25f,pr*1.7f,
+                new int[]{0xFF3F8CB5,0xFF17466F,0xFF071629},null,android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(px,py,pr,p);p.setShader(null);
+            p.setColor(0x557ED4E8);p.setStrokeWidth(dp(2));
+            c.drawArc(px-pr*.92f,py-pr*.55f,px+pr*.92f,py+pr*.55f,195,145,false,p);
+            p.setColor(0x8875C9E7);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));
+            c.drawOval(px-pr*1.6f,py-pr*.48f,px+pr*1.6f,py+pr*.48f,p);p.setStyle(Paint.Style.FILL);
+            c.save();c.translate(w*.40f,h*.55f);c.rotate(-20);
+            Path hull=new Path();hull.moveTo(0,-h*.22f);hull.lineTo(w*.075f,h*.07f);
+            hull.lineTo(w*.16f,h*.16f);hull.lineTo(w*.055f,h*.12f);
+            hull.lineTo(0,h*.19f);hull.lineTo(-w*.055f,h*.12f);
+            hull.lineTo(-w*.16f,h*.16f);hull.lineTo(-w*.075f,h*.07f);hull.close();
+            p.setColor(0xFFCFDCE8);c.drawPath(hull,p);
+            p.setColor(0xFF526C86);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));c.drawPath(hull,p);p.setStyle(Paint.Style.FILL);
+            Path wing=new Path();wing.moveTo(-w*.055f,h*.02f);wing.lineTo(-w*.18f,h*.18f);wing.lineTo(-w*.06f,h*.12f);wing.close();
+            c.drawPath(wing,p);wing.reset();wing.moveTo(w*.055f,h*.02f);wing.lineTo(w*.18f,h*.18f);wing.lineTo(w*.06f,h*.12f);wing.close();c.drawPath(wing,p);
+            p.setColor(0xFF4DCDF5);c.drawOval(-w*.027f,-h*.085f,w*.027f,h*.015f,p);
+            p.setColor(0xFFFFC078);c.drawOval(-dp(4),h*.15f,dp(4),h*.27f,p);
+            p.setColor(0x8846CFFF);c.drawOval(-dp(9),h*.16f,dp(9),h*.30f,p);
+            p.setColor(0xFF8099AF);p.setStrokeWidth(dp(1));
+            c.drawLine(-w*.07f,h*.09f,-w*.025f,h*.13f,p);c.drawLine(w*.07f,h*.09f,w*.025f,h*.13f,p);
             c.restore();
-            p.setColor(0xFFE8F4FF);p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(18));
-            c.drawText("THE FRONTIER AWAITS",w*.5f,h*.88f,p);
-            p.setColor(0xFF69C9F2);p.setTextSize(dp(11));p.setTypeface(Typeface.DEFAULT);
-            c.drawText("A NEW JOURNEY BEGINS",w*.5f,h*.92f,p);
-
-            // Developer credit and repository address beneath the launcher tagline.
-            p.setColor(0xFFE8F4FF);p.setTextSize(dp(9));p.setTypeface(Typeface.DEFAULT_BOLD);
-            c.drawText("Developed by Beano299",w*.5f,h*.955f,p);
-            p.setColor(0xFF65C8F2);p.setTextSize(dp(8));p.setTypeface(Typeface.DEFAULT);
-            c.drawText("github.com/Beano299/EVN-Native",w*.5f,h*.985f,p);
+            p.setColor(0xAA020915);c.drawRect(0,h*.82f,w,h,p);
+            p.setColor(0xFFE8F4FF);p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(17));
+            c.drawText("THE FRONTIER AWAITS",w*.5f,h*.89f,p);
+            p.setColor(0xFF69C9F2);p.setTextSize(dp(10));p.setTypeface(Typeface.DEFAULT);
+            c.drawText("A NEW JOURNEY BEGINS",w*.5f,h*.935f,p);
+            p.setColor(0xFFE8F4FF);p.setTextSize(dp(8));p.setTypeface(Typeface.DEFAULT_BOLD);
+            c.drawText("Developed by Beano299",w*.5f,h*.965f,p);
         }
         @Override protected void onDetachedFromWindow(){
             if(starAnimator.isRunning())starAnimator.cancel();

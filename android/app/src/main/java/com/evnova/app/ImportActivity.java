@@ -4,11 +4,14 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Canvas;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.animation.ValueAnimator;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.os.Bundle;
@@ -16,6 +19,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.MotionEvent;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -33,6 +37,7 @@ public final class ImportActivity extends Activity {
     private static final String OVERRIDE="EV Override for Nova";
     private String statusMessage="Import your legally obtained game ZIPs to get started.";
     private String pilotEdition=NOVA;
+    private String selectedEdition=NOVA;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -68,99 +73,509 @@ public final class ImportActivity extends Activity {
 
     private GradientDrawable panelBackground(int color) {
         GradientDrawable d=new GradientDrawable();
-        d.setColor(color);d.setCornerRadius(24);d.setStroke(1,0xFF34516C);return d;
+        d.setColor(color);d.setCornerRadius(dp(10));d.setStroke(dp(2),0xFF20C9F5);return d;
     }
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
 
+    private Bitmap loadLauncherBitmap(String name){
+        try(InputStream in=getAssets().open("launcher/"+name)){
+            return BitmapFactory.decodeStream(in);
+        }catch(Exception e){return null;}
+    }
+
     private void showScreen() {
-        LinearLayout root=new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);root.setGravity(Gravity.CENTER);
-        root.setPadding(dp(24),dp(16),dp(24),dp(16));root.setBackgroundColor(0xFF071321);
+        // Widescreen command deck: cinematic artwork, universe selector, and command panel.
+        StarfieldLayout root=new StarfieldLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(22),dp(10),dp(22),dp(10));
+        root.setBackgroundColor(0xFF030B18);
 
-        SpaceArt art=new SpaceArt(this);
-        LinearLayout.LayoutParams artParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,0.9f);
-        artParams.setMargins(0,0,dp(18),0);root.addView(art,artParams);
+        LinearLayout header=new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=new TextView(this);
+        title.setText("GALACTIC NETWORK");
+        title.setTextColor(0xFF75DDFB);
+        title.setTextSize(11);
+        title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        title.setLetterSpacing(0.08f);
+        title.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
+        title.setTranslationY(dp(7));
+        header.addView(title,new LinearLayout.LayoutParams(0,dp(40),1));
+        TextView online=new TextView(this);
+        online.setText("●  SYSTEM ONLINE");
+        online.setTextColor(0xFF61E88A);
+        online.setTextSize(11);
+        online.setTypeface(Typeface.DEFAULT_BOLD);
+        online.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
+        online.setTranslationY(dp(3));
+        header.addView(online);
+        root.addView(header,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(28)));
+        root.addView(new NeonRule(this),new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(3)));
 
-        LinearLayout card=new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(12),dp(8),dp(12),dp(8));card.setBackground(panelBackground(0xFF10243A));
-        ScrollView menuScroll=new ScrollView(this);menuScroll.setFillViewport(true);
-        menuScroll.setVerticalScrollBarEnabled(true);
-        LinearLayout menuContent=new LinearLayout(this);menuContent.setOrientation(LinearLayout.VERTICAL);
-        menuContent.setPadding(dp(10),dp(8),dp(10),dp(12));menuScroll.addView(menuContent);
-        card.addView(menuScroll,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
-        LinearLayout.LayoutParams cardParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1.1f);
-        root.addView(card,cardParams);
+        LinearLayout titleBlock=new LinearLayout(this);
+        titleBlock.setOrientation(LinearLayout.VERTICAL);
+        titleBlock.setGravity(Gravity.CENTER);
+        TextView mainTitle=new TextView(this);
+        mainTitle.setText("ESCAPE VELOCITY");
+        mainTitle.setTextColor(0xFFEAF8FF);
+        mainTitle.setTextSize(40);
+        mainTitle.setLetterSpacing(0.055f);
+        mainTitle.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD_ITALIC));
+        mainTitle.setShadowLayer(dp(10),0,0,0xFF42CFFF);
+        mainTitle.setGravity(Gravity.CENTER);
+        titleBlock.addView(mainTitle);
+        LinearLayout subtitleRow=new LinearLayout(this);
+        subtitleRow.setOrientation(LinearLayout.HORIZONTAL);
+        subtitleRow.setGravity(Gravity.CENTER);
+        View subtitleLeftRule=new NeonRule(this);
+        LinearLayout.LayoutParams subtitleRuleParams=new LinearLayout.LayoutParams(dp(34),dp(2));
+        subtitleRuleParams.leftMargin=dp(10);
+        subtitleRuleParams.rightMargin=dp(10);
+        subtitleRow.addView(subtitleLeftRule,subtitleRuleParams);
+        TextView subTitle=new TextView(this);
+        subTitle.setText("GALACTIC COMMAND SYSTEM");
+        subTitle.setTextColor(0xFF75DDFB);
+        subTitle.setTextSize(14);
+        subTitle.setLetterSpacing(0.18f);
+        subTitle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        subTitle.setGravity(Gravity.CENTER);
+        subtitleRow.addView(subTitle,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+        View subtitleRightRule=new NeonRule(this);
+        LinearLayout.LayoutParams subtitleRightParams=new LinearLayout.LayoutParams(dp(34),dp(2));
+        subtitleRightParams.leftMargin=dp(10);
+        subtitleRightParams.rightMargin=dp(10);
+        subtitleRow.addView(subtitleRightRule,subtitleRightParams);
+        titleBlock.addView(subtitleRow);
+        root.addView(titleBlock,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(82)));
 
-        TextView eyebrow=new TextView(this);eyebrow.setText("ESCAPE VELOCITY  •  NOVA");
-        eyebrow.setTextColor(0xFF65C8F2);eyebrow.setTextSize(11);eyebrow.setLetterSpacing(0.12f);menuContent.addView(eyebrow);
-        TextView heading=new TextView(this);heading.setText("Choose your game");
-        heading.setTextColor(Color.WHITE);heading.setTextSize(27);heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        heading.setPadding(0,dp(3),0,dp(8));menuContent.addView(heading);
+        LinearLayout content=new LinearLayout(this);
+        content.setOrientation(LinearLayout.HORIZONTAL);
+        content.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams contentParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
+        contentParams.topMargin=dp(7);
+        contentParams.bottomMargin=dp(7);
+        root.addView(content,contentParams);
+        // Cyan command-deck rail beneath the three framed panels.
+        // It mirrors the upper rail above the Escape Velocity heading.
 
-        addMode(menuContent,"EV Nova","Original Community Edition game",NOVA,hasGameFiles(),PICK_NOVA);
-        addMode(menuContent,"EV Classic","Original Escape Velocity",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
-        addMode(menuContent,"EV Override","The second EV game",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
+        ImageView art=new ImageView(this);
+        art.setImageBitmap(loadLauncherBitmap("left_space_scene.webp"));
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.setPadding(dp(3),dp(3),dp(3),dp(3));
+        art.setBackground(panelBackground(0xFF06182B));
+        art.setForeground(panelBackground(Color.TRANSPARENT));
+        art.setClipToOutline(true);
+        LinearLayout.LayoutParams artParams=new LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.MATCH_PARENT,0.92f);
+        artParams.rightMargin=dp(10);
+        content.addView(art,artParams);
 
-        TextView savesHeading=new TextView(this);savesHeading.setText("PILOT SAVE BACKUP");
-        savesHeading.setTextColor(0xFF65C8F2);savesHeading.setTextSize(12);
-        savesHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);savesHeading.setPadding(0,dp(12),0,dp(3));
-        menuContent.addView(savesHeading);
-        LinearLayout saveRow=new LinearLayout(this);saveRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams saveRowParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(42));
-        menuContent.addView(saveRow,saveRowParams);
-        Button exportPilots=new Button(this);exportPilots.setText("EXPORT PILOTS");exportPilots.setAllCaps(false);
-        exportPilots.setTextSize(11);exportPilots.setTextColor(Color.WHITE);exportPilots.setBackground(panelBackground(0xFF176A9A));
-        saveRow.addView(exportPilots,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1));
-        exportPilots.setOnClickListener(v->choosePilotEdition(true));
-        Button importPilots=new Button(this);importPilots.setText("IMPORT PILOTS");importPilots.setAllCaps(false);
-        importPilots.setTextSize(11);importPilots.setTextColor(Color.WHITE);importPilots.setBackground(panelBackground(0xFF176A9A));
-        LinearLayout.LayoutParams importParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1);
-        importParams.leftMargin=dp(6);saveRow.addView(importPilots,importParams);
-        importPilots.setOnClickListener(v->choosePilotEdition(false));
+        LinearLayout universePanel=new LinearLayout(this);
+        universePanel.setOrientation(LinearLayout.VERTICAL);
+        universePanel.setPadding(dp(12),dp(10),dp(12),dp(10));
+        universePanel.setBackground(panelBackground(0xFF0A1D32));
+        LinearLayout.LayoutParams universeParams=new LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.MATCH_PARENT,1.12f);
+        universeParams.rightMargin=dp(10);
+        content.addView(universePanel,universeParams);
 
-        Button rev=new Button(this);rev.setText(hasRev()?"rEV 1.1 installed":"Install rEV 1.1 for EV Classic");
-        rev.setAllCaps(false);rev.setTextSize(13);rev.setTextColor(Color.WHITE);
-        rev.setEnabled(hasEdition(CLASSIC)&&!hasRev());rev.setBackground(panelBackground(rev.isEnabled()?0xFF176A9A:0xFF34485A));
-        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(42));
-        rp.topMargin=dp(5);menuContent.addView(rev,rp);rev.setOnClickListener(v->chooseZip(PICK_REV));
+        TextView universeTitle=new TextView(this);
+        universeTitle.setText("SELECT YOUR UNIVERSE");
+        universeTitle.setTextColor(0xFF75DDFB);
+        universeTitle.setTextSize(17);
+        universeTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        universeTitle.setGravity(Gravity.CENTER);
+        universePanel.addView(universeTitle,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(35)));
+        LinearLayout modesRow=new LinearLayout(this);
+        modesRow.setOrientation(LinearLayout.HORIZONTAL);
+        modesRow.setGravity(Gravity.CENTER);
+        universePanel.addView(modesRow,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
+        addMode(modesRow,"NOVA","EV Nova Community Edition",NOVA,hasGameFiles(),PICK_NOVA);
+        addMode(modesRow,"CLASSIC","Original Escape Velocity",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
+        addMode(modesRow,"OVERRIDE","The second EV universe",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
+        TextView universeHint=new TextView(this);
+        universeHint.setText("Choose a universe, then PLAY. Use IMPORT ZIP to add its game files.");
+        universeHint.setTextColor(0xFF9EB6C9);
+        universeHint.setTextSize(10);
+        universeHint.setGravity(Gravity.CENTER);
+        universeHint.setPadding(0,dp(8),0,0);
+        universePanel.addView(universeHint);
 
-        Button xdata=new Button(this);xdata.setText(hasRevXData()?"rEV xData installed":"Install optional rEV xData");
-        xdata.setAllCaps(false);xdata.setTextSize(11);xdata.setTextColor(Color.WHITE);
-        xdata.setEnabled(hasRev()&&!hasRevXData());xdata.setBackground(panelBackground(xdata.isEnabled()?0xFF176A9A:0xFF34485A));
-        LinearLayout.LayoutParams xp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(34));
-        xp.topMargin=dp(3);menuContent.addView(xdata,xp);xdata.setOnClickListener(v->chooseZip(PICK_REV_XDATA));
+        LinearLayout commandPanel=new LinearLayout(this);
+        commandPanel.setOrientation(LinearLayout.VERTICAL);
+        commandPanel.setPadding(dp(11),dp(10),dp(11),dp(10));
+        commandPanel.setBackground(panelBackground(0xFF0A1D32));
+        LinearLayout.LayoutParams commandParams=new LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.MATCH_PARENT,0.96f);
+        content.addView(commandPanel,commandParams);
 
-        Button xl=new Button(this);xl.setText(hasRevXL()?"rEV XL Ships installed":"Install optional rEV XL Ships (requires xData)");
-        xl.setAllCaps(false);xl.setTextSize(11);xl.setTextColor(Color.WHITE);
-        xl.setEnabled(hasRevXData()&&!hasRevXL());xl.setBackground(panelBackground(xl.isEnabled()?0xFF176A9A:0xFF34485A));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(34));
-        lp.topMargin=dp(3);menuContent.addView(xl,lp);xl.setOnClickListener(v->chooseZip(PICK_REV_XL));
+        TextView commandTitle=new TextView(this);
+        commandTitle.setText("COMMAND OPTIONS   ⚙");
+        commandTitle.setTextColor(0xFFEAF8FF);
+        commandTitle.setTextColor(Color.WHITE);
+        commandTitle.setTextSize(17);
+        commandTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        commandPanel.addView(commandTitle,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(38)));
 
-        TextView status=new TextView(this);status.setText(statusMessage);
-        status.setTextColor(0xFFB9CADD);status.setTextSize(11);status.setPadding(0,dp(8),0,0);
-        menuContent.addView(status);
+        addCommand(commandPanel,"▶   Continue / Launch Game",0xFF126A98,()->{
+            if(hasGameFiles()) launchGame(NOVA);
+            else if(hasEdition(CLASSIC)) launchGame(CLASSIC);
+            else if(hasEdition(OVERRIDE)) launchGame(OVERRIDE);
+            else chooseZip(PICK_NOVA);
+        });
+        addCommand(commandPanel,"🎮   Controller Configuration",0xFF174D72,()->{
+            showStyledMenu("CONTROLLER CONFIGURATION",
+                new String[]{"Controller Diagnostics","Close"},
+                new Runnable[]{()->EVNovaActivity.showControllerDiagnostics(this),()->{}});
+        });
+        addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->{
+            showStyledMenu("ANDROID SETTINGS / IMPORT",
+                new String[]{
+                    gameMenuLabel("NOVA",hasGameFiles()),
+                    gameMenuLabel("CLASSIC",hasEdition(CLASSIC)),
+                    gameMenuLabel("OVERRIDE",hasEdition(OVERRIDE)),
+                    (hasRev()?"✓  ":"＋  ")+"EV Classic Revisited (rEV 1.1)"+(hasRev()?"   INSTALLED":"   IMPORT ZIP"),
+                    (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
+                    (hasRevXL()?"✓  ":"＋  ")+"rEV XL Ships (optional)"+(hasRevXL()?"   INSTALLED":"   IMPORT ZIP"),
+                    "✦  Escape Velocity Maps   COMING SOON",
+                    "Import Pilots","Export Pilots","Open Android Settings","Back"},
+                new Runnable[]{
+                    ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
+                    ()->chooseZip(PICK_REV),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
+                    ()->{statusMessage="Escape Velocity Maps: map packs can be imported when you upload them.";showScreen();},
+                    ()->choosePilotEdition(false),()->choosePilotEdition(true),
+                    ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
+                        catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
+                    ()->{}});
+        });
+        addCommand(commandPanel,"⏻   Quit Application",0xFF6B2935,()->finishAffinity());
+
+        LinearLayout footer=new LinearLayout(this);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        TextView status=new TextView(this);
+        status.setText("◉  GAMEPAD CONNECTED" + (statusMessage.startsWith("Import your") ? "" : "   •   " + statusMessage));
+        status.setTextColor(0xFF79DDB4);
+        status.setTextSize(9);
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        footer.addView(status,new LinearLayout.LayoutParams(0,dp(23),1f));
+        TextView version=new TextView(this);
+        version.setText("ESCAPE VELOCITY ANDROID EDITION  v0.1.0");
+        version.setTextColor(0xFF9CC6DF);
+        version.setTextSize(8);
+        version.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
+        footer.addView(version);
+        root.addView(new NeonRule(this),new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(3)));
+        root.addView(footer,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(23)));
         setContentView(root);
     }
 
+    private String gameMenuLabel(String title,boolean installed){return (installed?"✓  ":"＋  ")+title+" Game Files"+(installed?"   INSTALLED":"   NOT INSTALLED");}
+
+    /** Dark cyan command-deck dialog shared by launcher submenus. */
+    private void showStyledMenu(String heading,String[] labels,Runnable[] actions){
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18),dp(14),dp(18),dp(14));
+        panel.setBackground(panelBackground(0xFF071A2D));
+        TextView title=new TextView(this);
+        title.setText(heading);
+        title.setTextColor(0xFF75DDFB);
+        title.setTextSize(17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0,0,0,dp(12));
+        panel.addView(title,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(42)));
+        AlertDialog dialog=new AlertDialog.Builder(this).create();
+        for(int i=0;i<labels.length;i++){
+            final int index=i;
+            Button item=new Button(this);
+            item.setText(labels[i]);
+            item.setAllCaps(false);
+            item.setTextColor(labels[i].startsWith("✓")?0xFF70F0A0:Color.WHITE);
+            item.setTextSize(14);
+            item.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+            item.setPadding(dp(14),0,dp(8),0);
+            item.setBackground(panelBackground(i==labels.length-1?0xFF263F57:0xFF103653));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,dp(48));
+            lp.topMargin=dp(5);
+            panel.addView(item,lp);
+            item.setOnClickListener(v->{dialog.dismiss();if(actions[index]!=null)actions[index].run();});
+        }
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        scroll.addView(panel,new ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
+        dialog.setView(scroll);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int maxHeight=(int)(getResources().getDisplayMetrics().heightPixels*0.78f);
+            dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(48),dp(560)),
+                Math.min(maxHeight,dp(620)));
+        }
+    }
+
+    private void addCommand(LinearLayout panel,String label,int color,Runnable action){
+        Button button=new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(12);
+        button.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        button.setTextColor(Color.WHITE);
+        button.setPadding(dp(10),0,dp(5),0);
+        button.setBackground(panelBackground(color));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
+        params.topMargin=dp(5);
+        panel.addView(button,params);
+        button.setOnClickListener(v->action.run());
+    }
+
+    /** Drawn fallback cover: used when the bundled Classic image cannot be decoded. */
+    private Bitmap createClassicCoverBitmap(){
+        Bitmap bitmap=Bitmap.createBitmap(520,300,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(bitmap);
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        canvas.drawColor(0xFF050D1A);
+        // Deep-space stars.
+        for(int i=0;i<85;i++){
+            float x=(i*73%509)+4;
+            float y=(i*47%287)+4;
+            p.setColor(i%7==0?0xFF8FEAFF:0xFFB8CDE0);
+            p.setAlpha(i%4==0?220:125);
+            canvas.drawCircle(x,y,i%9==0?2.2f:1.1f,p);
+        }
+        // Blue planet and atmospheric rim.
+        p.setAlpha(255);p.setColor(0xFF174A78);
+        canvas.drawCircle(404,112,104,p);
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(9);p.setColor(0xFF55C8F5);
+        canvas.drawCircle(404,112,105,p);p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFF2D79A8);
+        canvas.drawOval(326,92,484,154,p);
+        p.setColor(0xFF123A62);
+        canvas.drawOval(350,65,470,116,p);
+        // Classic-style starship silhouette and engine glow.
+        p.setColor(0xFFFFB66D);canvas.drawCircle(120,154,18,p);
+        p.setColor(0xFF5BCFFF);canvas.drawCircle(120,154,9,p);
+        Path ship=new Path();
+        ship.moveTo(105,145);ship.lineTo(204,126);ship.lineTo(168,154);
+        ship.lineTo(204,181);ship.lineTo(105,163);ship.lineTo(72,174);
+        ship.lineTo(88,154);ship.lineTo(72,134);ship.close();
+        p.setColor(0xFFD9E7F2);canvas.drawPath(ship,p);
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0xFF527D9E);
+        canvas.drawPath(ship,p);p.setStyle(Paint.Style.FILL);
+        // Title band and readable game name.
+        p.setColor(0xCC020812);canvas.drawRect(0,224,520,300,p);
+        p.setColor(0xFFEAF7FF);p.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD_ITALIC));
+        p.setTextSize(31);canvas.drawText("ESCAPE VELOCITY",18,263,p);
+        p.setColor(0xFF69D7FF);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(19);
+        canvas.drawText("CLASSIC",20,288,p);
+        return bitmap;
+    }
+
     private void addMode(LinearLayout card,String title,String subtitle,String edition,boolean ready,int requestCode){
-        TextView label=new TextView(this);label.setText(title+(ready?"  •  READY":""));
-        label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);label.setTextSize(15);
-        label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);label.setPadding(0,dp(5),0,0);card.addView(label);
-        TextView desc=new TextView(this);desc.setText(subtitle);
-        desc.setTextColor(0xFF9EB6C9);desc.setTextSize(10);card.addView(desc);
-        LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(38));
-        rowParams.topMargin=dp(3);card.addView(row,rowParams);
-        Button launch=new Button(this);launch.setText("PLAY");launch.setAllCaps(false);launch.setTextSize(12);
-        launch.setTextColor(Color.WHITE);launch.setEnabled(ready);
+        LinearLayout tile=new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setPadding(dp(9),dp(5),dp(9),dp(5));
+        tile.setBackground(panelBackground(edition.equals(selectedEdition)?0xFF174766:0xFF112B43));
+        tile.setFocusable(true);
+        tile.setClickable(true);
+        View.OnClickListener selectTile=v->{selectedEdition=edition;if(ready){launchGame(edition);}else{statusMessage=edition+" is not installed yet. Use IMPORT ZIP to add its game files.";showScreen();}};
+        tile.setOnClickListener(selectTile);
+        LinearLayout.LayoutParams tileParams=new LinearLayout.LayoutParams(
+            0,LinearLayout.LayoutParams.MATCH_PARENT,1f);
+        tileParams.leftMargin=dp(4);
+        tileParams.rightMargin=dp(4);
+        card.addView(tile,tileParams);
+
+        ImageView cover=new ImageView(this);
+        String coverFile=title.equals("NOVA")?"nova_cover.webp":title.equals("CLASSIC")?"classic_cover.webp":"override_cover.webp";
+        Bitmap coverBitmap=loadLauncherBitmap(coverFile);
+        if(coverBitmap==null && title.equals("CLASSIC")) coverBitmap=createClassicCoverBitmap();
+        if(coverBitmap!=null){
+            cover.setImageBitmap(coverBitmap);
+            cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        }else if(title.equals("CLASSIC")){
+            cover.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            cover.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF183D2B,0xFF06150F}));
+            cover.setImageResource(android.R.drawable.ic_menu_compass);
+            cover.setColorFilter(0xFF72F28A);
+            cover.setContentDescription("Escape Velocity Classic cover artwork fallback");
+        }else{
+            cover.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            cover.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF173B5B,0xFF061321}));
+        }
+        GradientDrawable coverShape=new GradientDrawable();
+        coverShape.setColor(0xFF071321);
+        coverShape.setCornerRadius(dp(8));
+        cover.setBackground(coverBitmap!=null?coverShape:cover.getBackground());
+        cover.setForeground(panelBackground(Color.TRANSPARENT));
+        cover.setClipToOutline(true);
+        LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(title.equals("OVERRIDE")?88:82));
+        coverParams.bottomMargin=dp(3);
+        tile.addView(cover,coverParams);
+        cover.setOnClickListener(selectTile);
+
+        TextView label=new TextView(this);
+        label.setText(title+(ready?"  ✓":""));
+        label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);
+        label.setTextSize(12);
+        label.setMaxLines(1);
+        label.setGravity(Gravity.CENTER);
+        label.setIncludeFontPadding(false);
+        label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        tile.addView(label,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(22)));
+        label.setOnClickListener(selectTile);
+        TextView desc=new TextView(this);
+        desc.setText(subtitle);
+        desc.setTextColor(0xFF9EB6C9);
+        desc.setTextSize(8);
+        desc.setMaxLines(2);
+        desc.setGravity(Gravity.CENTER);
+        tile.addView(desc,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(28)));
+        desc.setOnClickListener(selectTile);
+
+        LinearLayout row=new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(34));
+        rowParams.topMargin=dp(3);
+        tile.addView(row,rowParams);
+        Button launch=new Button(this);
+        launch.setText(ready?"PLAY NOW":"NOT INSTALLED");
+        launch.setAllCaps(false);
+        launch.setTextSize(11);
+        launch.setTextColor(Color.WHITE);
+        launch.setEnabled(ready);
         launch.setBackground(panelBackground(ready?0xFF176A9A:0xFF34485A));
         row.addView(launch,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,0.8f));
-        launch.setOnClickListener(v->launchGame(edition));
-        Button add=new Button(this);add.setText(ready?"REPLACE ZIP":"IMPORT ZIP");add.setAllCaps(false);add.setTextSize(11);
-        add.setTextColor(Color.WHITE);add.setBackground(panelBackground(0xFF263F57));
-        LinearLayout.LayoutParams addParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1.2f);
-        addParams.leftMargin=dp(6);row.addView(add,addParams);add.setOnClickListener(v->chooseZip(requestCode));
+        launch.setOnClickListener(v->{if(!edition.equals(selectedEdition)){selectedEdition=edition;showScreen();}else launchGame(edition);});
+        Button add=new Button(this);
+        add.setText(ready?"REPLACE ZIP":"IMPORT ZIP");
+        add.setAllCaps(false);
+        add.setTextSize(10);
+        add.setTextColor(Color.WHITE);
+        add.setBackground(panelBackground(0xFF263F57));
+        LinearLayout.LayoutParams addParams=new LinearLayout.LayoutParams(
+            0,LinearLayout.LayoutParams.MATCH_PARENT,1.2f);
+        addParams.leftMargin=dp(5);
+        row.addView(add,addParams);
+        add.setOnClickListener(v->chooseZip(requestCode));
+    }
+
+
+    /** Thin glowing cyan rails framing the heading and the panel deck. */
+    private final class NeonRule extends View {
+        private final Paint rail=new Paint(Paint.ANTI_ALIAS_FLAG);
+        NeonRule(android.content.Context context){super(context);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            float y=getHeight()*.5f;
+            rail.setStyle(Paint.Style.STROKE);
+            rail.setStrokeWidth(dp(2));
+            rail.setStrokeCap(Paint.Cap.SQUARE);
+            rail.setShader(new android.graphics.LinearGradient(0,y,getWidth(),y,
+                new int[]{0x0020C9F5,0xFF20C9F5,0xFF70E8FF,0xFF20C9F5,0x0020C9F5},
+                null,android.graphics.Shader.TileMode.CLAMP));
+            rail.setShadowLayer(dp(5),0,0,0xFF20BFFF);
+            canvas.drawLine(0,y,getWidth(),y,rail);
+            rail.clearShadowLayer();
+            rail.setShader(null);
+        }
+    }
+
+    /** Animated starfield painted behind the launcher panels. */
+    private final class StarfieldLayout extends LinearLayout {
+        private final Paint starPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float[] starPoints=new float[360];
+        private final ValueAnimator animator;
+        private float offset;
+        StarfieldLayout(android.content.Context c){
+            super(c);
+            setWillNotDraw(false);
+            Random random=new Random(299);
+            for(int i=0;i<starPoints.length;i++)starPoints[i]=random.nextFloat();
+            animator=ValueAnimator.ofFloat(0f,1f);
+            animator.setDuration(18000L);
+            animator.setRepeatCount(ValueAnimator.INFINITE);
+            animator.addUpdateListener(a->{offset=(Float)a.getAnimatedValue();invalidate();});
+            animator.start();
+        }
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            float w=getWidth(),h=getHeight();
+            for(int i=0;i<starPoints.length;i+=2){
+                float x=starPoints[i]*w;
+                float y=((starPoints[i+1]+offset*.18f)%1f)*h;
+                starPaint.setColor(i%10==0?0xFFBDEBFF:0xFF527A9B);
+                starPaint.setAlpha(i%10==0?210:125);
+                canvas.drawCircle(x,y,dp(i%10==0?1.5f:.8f),starPaint);
+            }
+        }
+        @Override protected void onAttachedToWindow(){super.onAttachedToWindow();if(!animator.isStarted())animator.start();}
+        @Override protected void onDetachedFromWindow(){if(animator.isRunning())animator.cancel();super.onDetachedFromWindow();}
+    }
+
+    /** Illustrated vertical universe covers with distinct cinematic scenes. */
+    private final class UniverseArt extends View {
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String universe;
+        UniverseArt(android.content.Context c,String name){super(c);universe=name;}
+        @Override protected void onDraw(Canvas c){
+            super.onDraw(c);
+            float w=getWidth(),h=getHeight();
+            int top=universe.equals("NOVA")?0xFF164E83:universe.equals("CLASSIC")?0xFF56366F:0xFF176B65;
+            int bottom=universe.equals("NOVA")?0xFF061426:universe.equals("CLASSIC")?0xFF160D25:0xFF061C25;
+            p.setShader(new android.graphics.LinearGradient(0,0,w,h,top,bottom,android.graphics.Shader.TileMode.CLAMP));
+            c.drawRoundRect(0,0,w,h,dp(7),dp(7),p);p.setShader(null);
+            p.setShader(new android.graphics.RadialGradient(w*.48f,h*.43f,w*.72f,
+                new int[]{universe.equals("CLASSIC")?0x887D4EA9:universe.equals("OVERRIDE")?0x8854CDB8:0x8850BCEB,0x00305080},
+                null,android.graphics.Shader.TileMode.CLAMP));
+            c.drawRect(0,0,w,h,p);p.setShader(null);
+            for(int i=0;i<34;i++){
+                float x=((i*37+13)%101)/101f*w, y=((i*53+7)%97)/97f*h;
+                p.setColor(i%7==0?0xFFFFFFFF:0xFF9BCBEA);
+                c.drawCircle(x,y,dp(i%7==0?1.25f:.65f),p);
+            }
+            int planet=universe.equals("CLASSIC")?0xFFB88AD7:universe.equals("OVERRIDE")?0xFF61D0A6:0xFF49BFEA;
+            float cx=w*.70f,cy=h*.34f,r=Math.min(w,h)*.30f;
+            p.setColor(0x553EC7F5);c.drawCircle(cx,cy,r*1.22f,p);
+            p.setColor(planet);c.drawCircle(cx,cy,r,p);
+            p.setShader(new android.graphics.LinearGradient(cx-r,cy-r,cx+r,cy+r,
+                0x00FFFFFF,0xAA061020,android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(cx,cy,r,p);p.setShader(null);
+            p.setColor(0x5579D7EF);p.setStrokeWidth(dp(2));
+            c.drawArc(cx-r*.86f,cy-r*.65f,cx+r*.86f,cy+r*.65f,195,145,false,p);
+            c.save();c.translate(w*.34f,h*.63f);c.rotate(-18);
+            Path ship=new Path();
+            ship.moveTo(0,-h*.23f);ship.lineTo(w*.105f,h*.11f);ship.lineTo(w*.025f,h*.065f);
+            ship.lineTo(0,h*.14f);ship.lineTo(-w*.025f,h*.065f);ship.lineTo(-w*.105f,h*.11f);ship.close();
+            p.setColor(0xFFE1EDF7);c.drawPath(ship,p);
+            p.setColor(0xFF607F9B);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.2f));c.drawPath(ship,p);p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFF3DCBF5);c.drawOval(-w*.023f,-h*.045f,w*.023f,h*.025f,p);
+            p.setColor(0xFFFFB45F);c.drawOval(-w*.018f,h*.12f,w*.018f,h*.22f,p);
+            c.restore();
+            p.setColor(0x99030B17);c.drawRect(0,h*.78f,w,h,p);
+            p.setColor(Color.WHITE);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(11));
+            c.drawText(universe,dp(6),h*.91f,p);
+            p.setColor(0xFF9CCDEB);p.setTextSize(dp(6.5f));p.setTypeface(Typeface.DEFAULT);
+            c.drawText(universe.equals("NOVA")?"COMMUNITY EDITION":universe.equals("CLASSIC")?"THE ORIGINAL FRONTIER":"NEW FRONTIERS",dp(6),h*.97f,p);
+        }
     }
 
     /** Offline space illustration used on the launcher. */
@@ -168,31 +583,83 @@ public final class ImportActivity extends Activity {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Random random=new Random(42);
         private final float[] stars=new float[180];
-        SpaceArt(android.content.Context c){super(c);for(int i=0;i<stars.length;i++)stars[i]=random.nextFloat();}
+        private float drift=0f;
+        private final ValueAnimator starAnimator;
+        SpaceArt(android.content.Context c){
+            super(c);
+            for(int i=0;i<stars.length;i++)stars[i]=random.nextFloat();
+            starAnimator=ValueAnimator.ofFloat(0f,1f);
+            starAnimator.setDuration(42000L);
+            starAnimator.setRepeatCount(ValueAnimator.INFINITE);
+            starAnimator.addUpdateListener(a->{drift=(Float)a.getAnimatedValue();invalidate();});
+            starAnimator.start();
+        }
+        @Override protected void onAttachedToWindow(){
+            super.onAttachedToWindow();
+            if(!starAnimator.isStarted())starAnimator.start();
+        }
         @Override protected void onDraw(Canvas c) {
-            super.onDraw(c);float w=getWidth(),h=getHeight();
-            p.setShader(new android.graphics.LinearGradient(0,0,w,h,0xFF102C4A,0xFF030A14,android.graphics.Shader.TileMode.CLAMP));
+            super.onDraw(c);
+            // Keep the view background and cyan stroke visible: paint the space scene inside its frame.
+            c.save();
+            float inset=dp(4);c.translate(inset,inset);
+            float w=getWidth()-inset*2,h=getHeight()-inset*2;
+            c.clipRect(0,0,w,h);
+            p.setShader(new android.graphics.LinearGradient(0,0,w,h,0xFF102C4A,0xFF020711,android.graphics.Shader.TileMode.CLAMP));
             c.drawRoundRect(0,0,w,h,dp(24),dp(24),p);p.setShader(null);
-            for(int i=0;i<stars.length;i+=2){p.setColor(i%8==0?0xFF9DDFFF:0xFF587D9B);float x=stars[i]*w,y=stars[i+1]*h;c.drawCircle(x,y,dp(i%8==0?1.7f:1f),p);}
-            p.setColor(0xFF173B5B);c.drawCircle(w*.72f,h*.27f,Math.min(w,h)*.19f,p);
-            p.setColor(0xFF245477);c.drawCircle(w*.72f,h*.27f,Math.min(w,h)*.16f,p);
-            p.setColor(0xFF3B7897);c.drawArc(w*.56f,h*.11f,w*.88f,h*.43f,205,115,false,p);
-            c.save();c.translate(w*.43f,h*.52f);c.rotate(-18);
-            Path ship=new Path();ship.moveTo(0,-h*.19f);ship.lineTo(w*.065f,h*.10f);ship.lineTo(0,h*.065f);ship.lineTo(-w*.065f,h*.10f);ship.close();
-            p.setColor(0xFFD7E8F4);c.drawPath(ship,p);
-            p.setColor(0xFF4CC6F0);c.drawCircle(0,-h*.015f,dp(7),p);
-            p.setColor(0xFFFFB45C);Path flame=new Path();flame.moveTo(-dp(7),h*.075f);flame.lineTo(0,h*.16f);flame.lineTo(dp(7),h*.075f);flame.close();c.drawPath(flame,p);
+            p.setShader(new android.graphics.RadialGradient(w*.55f,h*.40f,Math.max(w,h)*.72f,
+                new int[]{0x884B2C78,0x44306D91,0x00030A16},null,android.graphics.Shader.TileMode.CLAMP));
+            c.drawRect(0,0,w,h,p);p.setShader(null);
+            for(int i=0;i<stars.length;i+=2){
+                p.setColor(i%8==0?0xFFE4F5FF:0xFF7296B5);
+                float x=stars[i]*w;
+                float y=((stars[i+1]+drift*.42f)%1f)*h;
+                float twinkle=(float)(0.55+0.45*Math.sin((drift*6.28318)+(i*1.7))*0.5+0.22);
+                p.setAlpha((int)(255*Math.min(1f,twinkle)));
+                c.drawCircle(x,y,dp(i%8==0?1.8f:1f),p);
+            }
+            p.setAlpha(255);
+            float pr=Math.min(w,h)*.235f,px=w*.72f,py=h*.30f;
+            p.setColor(0x6649BCEB);c.drawCircle(px,py,pr*1.16f,p);
+            p.setShader(new android.graphics.RadialGradient(px-pr*.25f,py-pr*.25f,pr*1.7f,
+                new int[]{0xFF3F8CB5,0xFF17466F,0xFF071629},null,android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(px,py,pr,p);p.setShader(null);
+            p.setColor(0x557ED4E8);p.setStrokeWidth(dp(2));
+            c.drawArc(px-pr*.92f,py-pr*.55f,px+pr*.92f,py+pr*.55f,195,145,false,p);
+            p.setColor(0x8875C9E7);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));
+            c.drawOval(px-pr*1.6f,py-pr*.48f,px+pr*1.6f,py+pr*.48f,p);p.setStyle(Paint.Style.FILL);
+            c.save();c.translate(w*.40f,h*.55f);c.rotate(-20);
+            Path hull=new Path();hull.moveTo(0,-h*.22f);hull.lineTo(w*.075f,h*.07f);
+            hull.lineTo(w*.16f,h*.16f);hull.lineTo(w*.055f,h*.12f);
+            hull.lineTo(0,h*.19f);hull.lineTo(-w*.055f,h*.12f);
+            hull.lineTo(-w*.16f,h*.16f);hull.lineTo(-w*.075f,h*.07f);hull.close();
+            p.setColor(0xFFCFDCE8);c.drawPath(hull,p);
+            p.setColor(0xFF526C86);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));c.drawPath(hull,p);p.setStyle(Paint.Style.FILL);
+            Path wing=new Path();wing.moveTo(-w*.055f,h*.02f);wing.lineTo(-w*.18f,h*.18f);wing.lineTo(-w*.06f,h*.12f);wing.close();
+            c.drawPath(wing,p);wing.reset();wing.moveTo(w*.055f,h*.02f);wing.lineTo(w*.18f,h*.18f);wing.lineTo(w*.06f,h*.12f);wing.close();c.drawPath(wing,p);
+            p.setColor(0xFF4DCDF5);c.drawOval(-w*.027f,-h*.085f,w*.027f,h*.015f,p);
+            p.setColor(0xFFFFC078);c.drawOval(-dp(4),h*.15f,dp(4),h*.27f,p);
+            p.setColor(0x8846CFFF);c.drawOval(-dp(9),h*.16f,dp(9),h*.30f,p);
+            p.setColor(0xFF8099AF);p.setStrokeWidth(dp(1));
+            c.drawLine(-w*.07f,h*.09f,-w*.025f,h*.13f,p);c.drawLine(w*.07f,h*.09f,w*.025f,h*.13f,p);
             c.restore();
-            p.setColor(0xFFE8F4FF);p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(18));
-            c.drawText("THE FRONTIER AWAITS",w*.5f,h*.88f,p);
-            p.setColor(0xFF69C9F2);p.setTextSize(dp(11));p.setTypeface(Typeface.DEFAULT);
-            c.drawText("A NEW JOURNEY BEGINS",w*.5f,h*.92f,p);
-
-            // Developer credit and repository address beneath the launcher tagline.
-            p.setColor(0xFFE8F4FF);p.setTextSize(dp(9));p.setTypeface(Typeface.DEFAULT_BOLD);
-            c.drawText("Developed by Beano299",w*.5f,h*.955f,p);
-            p.setColor(0xFF65C8F2);p.setTextSize(dp(8));p.setTypeface(Typeface.DEFAULT);
-            c.drawText("github.com/Beano299/EVN-Native",w*.5f,h*.985f,p);
+            p.setColor(0xAA020915);c.drawRect(0,h*.82f,w,h,p);
+            p.setColor(0xFFE8F4FF);p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(17));
+            c.drawText("THE FRONTIER AWAITS",w*.5f,h*.89f,p);
+            p.setColor(0xFF69C9F2);p.setTextSize(dp(10));p.setTypeface(Typeface.DEFAULT);
+            c.drawText("A NEW JOURNEY BEGINS",w*.5f,h*.935f,p);
+            p.setColor(0xFFE8F4FF);p.setTextSize(dp(8));p.setTypeface(Typeface.DEFAULT_BOLD);
+            c.drawText("Developed by Beano299",w*.5f,h*.965f,p);
+            c.restore();
+            // Keep the cyan frame visible above the space artwork.
+            p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));
+            p.setColor(0xFF20C9F5);p.setShadowLayer(dp(6),0,0,0xFF20BFFF);
+            c.drawRoundRect(dp(1),dp(1),getWidth()-dp(1),getHeight()-dp(1),dp(10),dp(10),p);
+            p.clearShadowLayer();p.setStyle(Paint.Style.FILL);
+        }
+        @Override protected void onDetachedFromWindow(){
+            if(starAnimator.isRunning())starAnimator.cancel();
+            super.onDetachedFromWindow();
         }
         @Override public boolean onTouchEvent(MotionEvent event) {
             if (event.getAction() == MotionEvent.ACTION_UP
@@ -456,3 +923,4 @@ public final class ImportActivity extends Activity {
         // Keep this launcher underneath the game so Return to Launcher can come back here.
     }
 }
+

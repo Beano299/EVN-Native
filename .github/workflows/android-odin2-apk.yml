@@ -1,11 +1,12 @@
 name: Android Odin 2 APK
-# Rebuild trigger updated after controls settings import fix
+# Rebuild trigger updated after selectable horizontal universe tiles and starfield
 
 on:
   workflow_dispatch:
   push:
     branches:
       - android/odin2-native
+      - experimental/landscape-launcher
     paths:
       - '.github/workflows/android-odin2-apk.yml'
       - 'android/app/src/main/java/com/evnova/app/**'
@@ -115,3 +116,17 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+# Launcher theme refresh build trigger
+
+# Rebuild trigger: cyan neon launcher panel borders and heading/footer rails.
+
+# Rebuild trigger: installed-state indicators and left panel frame visibility.
+
+# Rebuild trigger: green installed indicators and foreground cyan left-panel frame.
+
+# Rebuild trigger: replace launcher drawings with embedded original artwork resources.
+
+# Rebuild trigger: launcher cover fit, panel foreground frame, Classic Revisited and maps settings.
+
+# Rebuild trigger: fix rounded launcher image clipping, Classic cover fallback, and scrollable settings submenu.

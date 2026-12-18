@@ -46,6 +46,13 @@ public final class EVNovaTouchControls extends View {
     }
     public static void toggleMapScreen(){setMapScreenVisible(!mapScreenVisible);}
     public static void closeMapScreen(){setMapScreenVisible(false);}
+    /** Toggle the native 2X clock from either the touch overlay or a physical pad. */
+    public static void toggleSpeedMode(){
+        if(instance==null)return;
+        instance.speedModeEnabled=!instance.speedModeEnabled;
+        SDLActivity.onNativeSetSpeedMode(instance.speedModeEnabled);
+        instance.invalidate();
+    }
     public static void setMapScreenVisible(boolean visible){
         mapScreenVisible=visible;
         applyRouteModifier();
@@ -265,13 +272,7 @@ public final class EVNovaTouchControls extends View {
         if(control==MAP)toggleMapScreen();
         else if(control==ESC)closeMapScreen();
         int key=keyFor(control);
-        if(control==SPEED){
-            // Use the runtime's native game-clock multiplier; no guest keyboard
-            // mapping or ddraw.ini hotkey is required on Android.
-            speedModeEnabled=!speedModeEnabled;
-            SDLActivity.onNativeSetSpeedMode(speedModeEnabled);
-            invalidate();return;
-        }
+        if(control==SPEED){toggleSpeedMode();return;}
         if(key!=0&&heldKeys.get(pointer,0)==0){heldKeys.put(pointer,key);SDLActivity.onNativeKeyDown(key);}
     }
     private void up(int pointer){int key=heldKeys.get(pointer,0);if(key!=0){SDLActivity.onNativeKeyUp(key);heldKeys.delete(pointer);}}

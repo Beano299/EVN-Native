@@ -9,6 +9,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.animation.ValueAnimator;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.os.Bundle;
@@ -73,94 +74,187 @@ public final class ImportActivity extends Activity {
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
 
     private void showScreen() {
+        // Widescreen command deck: cinematic artwork, universe selector, and command panel.
         LinearLayout root=new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);root.setGravity(Gravity.CENTER);
-        root.setPadding(dp(24),dp(16),dp(24),dp(16));root.setBackgroundColor(0xFF071321);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(22),dp(10),dp(22),dp(10));
+        root.setBackgroundColor(0xFF030B18);
+
+        LinearLayout header=new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=new TextView(this);
+        title.setText("ESCAPE VELOCITY");
+        title.setTextColor(0xFFEAF8FF);
+        title.setTextSize(27);
+        title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        title.setLetterSpacing(0.08f);
+        header.addView(title,new LinearLayout.LayoutParams(0,dp(40),1));
+        TextView online=new TextView(this);
+        online.setText("●  GALACTIC COMMAND SYSTEM  •  ONLINE");
+        online.setTextColor(0xFF61E88A);
+        online.setTextSize(11);
+        online.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(online);
+        root.addView(header,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(44)));
+
+        LinearLayout content=new LinearLayout(this);
+        content.setOrientation(LinearLayout.HORIZONTAL);
+        content.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams contentParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
+        contentParams.topMargin=dp(7);
+        contentParams.bottomMargin=dp(7);
+        root.addView(content,contentParams);
 
         SpaceArt art=new SpaceArt(this);
-        LinearLayout.LayoutParams artParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,0.9f);
-        artParams.setMargins(0,0,dp(18),0);root.addView(art,artParams);
+        art.setBackground(panelBackground(0xFF06182B));
+        LinearLayout.LayoutParams artParams=new LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.MATCH_PARENT,0.92f);
+        artParams.rightMargin=dp(10);
+        content.addView(art,artParams);
 
-        LinearLayout card=new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(12),dp(8),dp(12),dp(8));card.setBackground(panelBackground(0xFF10243A));
-        ScrollView menuScroll=new ScrollView(this);menuScroll.setFillViewport(true);
-        menuScroll.setVerticalScrollBarEnabled(true);
-        LinearLayout menuContent=new LinearLayout(this);menuContent.setOrientation(LinearLayout.VERTICAL);
-        menuContent.setPadding(dp(10),dp(8),dp(10),dp(12));menuScroll.addView(menuContent);
-        card.addView(menuScroll,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
-        LinearLayout.LayoutParams cardParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1.1f);
-        root.addView(card,cardParams);
+        LinearLayout universePanel=new LinearLayout(this);
+        universePanel.setOrientation(LinearLayout.VERTICAL);
+        universePanel.setPadding(dp(12),dp(10),dp(12),dp(10));
+        universePanel.setBackground(panelBackground(0xFF0A1D32));
+        LinearLayout.LayoutParams universeParams=new LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.MATCH_PARENT,1.12f);
+        universeParams.rightMargin=dp(10);
+        content.addView(universePanel,universeParams);
 
-        TextView eyebrow=new TextView(this);eyebrow.setText("ESCAPE VELOCITY  •  NOVA");
-        eyebrow.setTextColor(0xFF65C8F2);eyebrow.setTextSize(11);eyebrow.setLetterSpacing(0.12f);menuContent.addView(eyebrow);
-        TextView heading=new TextView(this);heading.setText("Choose your game");
-        heading.setTextColor(Color.WHITE);heading.setTextSize(27);heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        heading.setPadding(0,dp(3),0,dp(8));menuContent.addView(heading);
+        TextView universeTitle=new TextView(this);
+        universeTitle.setText("SELECT YOUR UNIVERSE");
+        universeTitle.setTextColor(0xFF75DDFB);
+        universeTitle.setTextSize(15);
+        universeTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        universeTitle.setGravity(Gravity.CENTER);
+        universePanel.addView(universeTitle,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(35)));
+        addMode(universePanel,"NOVA","EV Nova Community Edition",NOVA,hasGameFiles(),PICK_NOVA);
+        addMode(universePanel,"CLASSIC","Original Escape Velocity",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
+        addMode(universePanel,"OVERRIDE","The second EV universe",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
+        TextView universeHint=new TextView(this);
+        universeHint.setText("Choose a universe, then PLAY. Use IMPORT ZIP to add its game files.");
+        universeHint.setTextColor(0xFF9EB6C9);
+        universeHint.setTextSize(10);
+        universeHint.setGravity(Gravity.CENTER);
+        universeHint.setPadding(0,dp(8),0,0);
+        universePanel.addView(universeHint);
 
-        addMode(menuContent,"EV Nova","Original Community Edition game",NOVA,hasGameFiles(),PICK_NOVA);
-        addMode(menuContent,"EV Classic","Original Escape Velocity",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
-        addMode(menuContent,"EV Override","The second EV game",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
+        LinearLayout commandPanel=new LinearLayout(this);
+        commandPanel.setOrientation(LinearLayout.VERTICAL);
+        commandPanel.setPadding(dp(11),dp(10),dp(11),dp(10));
+        commandPanel.setBackground(panelBackground(0xFF0A1D32));
+        LinearLayout.LayoutParams commandParams=new LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.MATCH_PARENT,0.96f);
+        content.addView(commandPanel,commandParams);
 
-        TextView savesHeading=new TextView(this);savesHeading.setText("PILOT SAVE BACKUP");
-        savesHeading.setTextColor(0xFF65C8F2);savesHeading.setTextSize(12);
-        savesHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);savesHeading.setPadding(0,dp(12),0,dp(3));
-        menuContent.addView(savesHeading);
-        LinearLayout saveRow=new LinearLayout(this);saveRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams saveRowParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(42));
-        menuContent.addView(saveRow,saveRowParams);
-        Button exportPilots=new Button(this);exportPilots.setText("EXPORT PILOTS");exportPilots.setAllCaps(false);
-        exportPilots.setTextSize(11);exportPilots.setTextColor(Color.WHITE);exportPilots.setBackground(panelBackground(0xFF176A9A));
-        saveRow.addView(exportPilots,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1));
-        exportPilots.setOnClickListener(v->choosePilotEdition(true));
-        Button importPilots=new Button(this);importPilots.setText("IMPORT PILOTS");importPilots.setAllCaps(false);
-        importPilots.setTextSize(11);importPilots.setTextColor(Color.WHITE);importPilots.setBackground(panelBackground(0xFF176A9A));
-        LinearLayout.LayoutParams importParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1);
-        importParams.leftMargin=dp(6);saveRow.addView(importPilots,importParams);
-        importPilots.setOnClickListener(v->choosePilotEdition(false));
+        TextView commandTitle=new TextView(this);
+        commandTitle.setText("COMMAND OPTIONS   ⚙");
+        commandTitle.setTextColor(Color.WHITE);
+        commandTitle.setTextSize(17);
+        commandTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        commandPanel.addView(commandTitle,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(38)));
 
-        Button rev=new Button(this);rev.setText(hasRev()?"rEV 1.1 installed":"Install rEV 1.1 for EV Classic");
-        rev.setAllCaps(false);rev.setTextSize(13);rev.setTextColor(Color.WHITE);
-        rev.setEnabled(hasEdition(CLASSIC)&&!hasRev());rev.setBackground(panelBackground(rev.isEnabled()?0xFF176A9A:0xFF34485A));
-        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(42));
-        rp.topMargin=dp(5);menuContent.addView(rev,rp);rev.setOnClickListener(v->chooseZip(PICK_REV));
+        addCommand(commandPanel,"▶   Continue / Launch Game",0xFF126A98,()->{
+            if(hasGameFiles()) launchGame(NOVA);
+            else if(hasEdition(CLASSIC)) launchGame(CLASSIC);
+            else if(hasEdition(OVERRIDE)) launchGame(OVERRIDE);
+            else chooseZip(PICK_NOVA);
+        });
+        addCommand(commandPanel,"▣   Import Game Files",0xFF174D72,()->{
+            new AlertDialog.Builder(this).setTitle("Import which universe?")
+                .setItems(new String[]{"EV Nova","EV Classic","EV Override"},(d,which)->{
+                    chooseZip(which==0?PICK_NOVA:which==1?PICK_CLASSIC:PICK_OVERRIDE);
+                }).show();
+        });
+        addCommand(commandPanel,"♙   Import Pilots",0xFF174D72,()->choosePilotEdition(false));
+        addCommand(commandPanel,"⇧   Export Pilots",0xFF174D72,()->choosePilotEdition(true));
+        addCommand(commandPanel,"⚙   Controller Diagnostics",0xFF174D72,
+            ()->EVNovaActivity.showControllerDiagnostics(this));
+        addCommand(commandPanel,"⚙   Android Settings",0xFF174D72,()->{
+            try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
+            catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}
+        });
+        addCommand(commandPanel,"⏻   Quit Application",0xFF6B2935,()->finishAffinity());
 
-        Button xdata=new Button(this);xdata.setText(hasRevXData()?"rEV xData installed":"Install optional rEV xData");
-        xdata.setAllCaps(false);xdata.setTextSize(11);xdata.setTextColor(Color.WHITE);
-        xdata.setEnabled(hasRev()&&!hasRevXData());xdata.setBackground(panelBackground(xdata.isEnabled()?0xFF176A9A:0xFF34485A));
-        LinearLayout.LayoutParams xp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(34));
-        xp.topMargin=dp(3);menuContent.addView(xdata,xp);xdata.setOnClickListener(v->chooseZip(PICK_REV_XDATA));
-
-        Button xl=new Button(this);xl.setText(hasRevXL()?"rEV XL Ships installed":"Install optional rEV XL Ships (requires xData)");
-        xl.setAllCaps(false);xl.setTextSize(11);xl.setTextColor(Color.WHITE);
-        xl.setEnabled(hasRevXData()&&!hasRevXL());xl.setBackground(panelBackground(xl.isEnabled()?0xFF176A9A:0xFF34485A));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(34));
-        lp.topMargin=dp(3);menuContent.addView(xl,lp);xl.setOnClickListener(v->chooseZip(PICK_REV_XL));
-
-        TextView status=new TextView(this);status.setText(statusMessage);
-        status.setTextColor(0xFFB9CADD);status.setTextSize(11);status.setPadding(0,dp(8),0,0);
-        menuContent.addView(status);
+        TextView status=new TextView(this);
+        status.setText(statusMessage);
+        status.setTextColor(0xFF9CC6DF);
+        status.setTextSize(10);
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        status.setPadding(dp(4),dp(2),dp(4),0);
+        root.addView(status,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(25)));
         setContentView(root);
     }
 
+    private void addCommand(LinearLayout panel,String label,int color,Runnable action){
+        Button button=new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(12);
+        button.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        button.setTextColor(Color.WHITE);
+        button.setPadding(dp(10),0,dp(5),0);
+        button.setBackground(panelBackground(color));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
+        params.topMargin=dp(5);
+        panel.addView(button,params);
+        button.setOnClickListener(v->action.run());
+    }
+
     private void addMode(LinearLayout card,String title,String subtitle,String edition,boolean ready,int requestCode){
-        TextView label=new TextView(this);label.setText(title+(ready?"  •  READY":""));
-        label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);label.setTextSize(15);
-        label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);label.setPadding(0,dp(5),0,0);card.addView(label);
-        TextView desc=new TextView(this);desc.setText(subtitle);
-        desc.setTextColor(0xFF9EB6C9);desc.setTextSize(10);card.addView(desc);
-        LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(38));
-        rowParams.topMargin=dp(3);card.addView(row,rowParams);
-        Button launch=new Button(this);launch.setText("PLAY");launch.setAllCaps(false);launch.setTextSize(12);
-        launch.setTextColor(Color.WHITE);launch.setEnabled(ready);
+        LinearLayout tile=new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setPadding(dp(9),dp(5),dp(9),dp(5));
+        tile.setBackground(panelBackground(0xFF112B43));
+        LinearLayout.LayoutParams tileParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
+        tileParams.topMargin=dp(5);
+        card.addView(tile,tileParams);
+
+        TextView label=new TextView(this);
+        label.setText(title+(ready?"   •  READY":""));
+        label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);
+        label.setTextSize(15);
+        label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        tile.addView(label);
+        TextView desc=new TextView(this);
+        desc.setText(subtitle);
+        desc.setTextColor(0xFF9EB6C9);
+        desc.setTextSize(10);
+        tile.addView(desc);
+
+        LinearLayout row=new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(34));
+        rowParams.topMargin=dp(3);
+        tile.addView(row,rowParams);
+        Button launch=new Button(this);
+        launch.setText("PLAY");
+        launch.setAllCaps(false);
+        launch.setTextSize(11);
+        launch.setTextColor(Color.WHITE);
+        launch.setEnabled(ready);
         launch.setBackground(panelBackground(ready?0xFF176A9A:0xFF34485A));
         row.addView(launch,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,0.8f));
         launch.setOnClickListener(v->launchGame(edition));
-        Button add=new Button(this);add.setText(ready?"REPLACE ZIP":"IMPORT ZIP");add.setAllCaps(false);add.setTextSize(11);
-        add.setTextColor(Color.WHITE);add.setBackground(panelBackground(0xFF263F57));
-        LinearLayout.LayoutParams addParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1.2f);
-        addParams.leftMargin=dp(6);row.addView(add,addParams);add.setOnClickListener(v->chooseZip(requestCode));
+        Button add=new Button(this);
+        add.setText(ready?"REPLACE ZIP":"IMPORT ZIP");
+        add.setAllCaps(false);
+        add.setTextSize(10);
+        add.setTextColor(Color.WHITE);
+        add.setBackground(panelBackground(0xFF263F57));
+        LinearLayout.LayoutParams addParams=new LinearLayout.LayoutParams(
+            0,LinearLayout.LayoutParams.MATCH_PARENT,1.2f);
+        addParams.leftMargin=dp(5);
+        row.addView(add,addParams);
+        add.setOnClickListener(v->chooseZip(requestCode));
     }
 
     /** Offline space illustration used on the launcher. */
@@ -168,12 +262,30 @@ public final class ImportActivity extends Activity {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Random random=new Random(42);
         private final float[] stars=new float[180];
-        SpaceArt(android.content.Context c){super(c);for(int i=0;i<stars.length;i++)stars[i]=random.nextFloat();}
+        private float drift=0f;
+        private final ValueAnimator starAnimator;
+        SpaceArt(android.content.Context c){
+            super(c);
+            for(int i=0;i<stars.length;i++)stars[i]=random.nextFloat();
+            starAnimator=ValueAnimator.ofFloat(0f,1f);
+            starAnimator.setDuration(90000L);
+            starAnimator.setRepeatCount(ValueAnimator.INFINITE);
+            starAnimator.addUpdateListener(a->{drift=(Float)a.getAnimatedValue();invalidate();});
+            starAnimator.start();
+        }
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);float w=getWidth(),h=getHeight();
             p.setShader(new android.graphics.LinearGradient(0,0,w,h,0xFF102C4A,0xFF030A14,android.graphics.Shader.TileMode.CLAMP));
             c.drawRoundRect(0,0,w,h,dp(24),dp(24),p);p.setShader(null);
-            for(int i=0;i<stars.length;i+=2){p.setColor(i%8==0?0xFF9DDFFF:0xFF587D9B);float x=stars[i]*w,y=stars[i+1]*h;c.drawCircle(x,y,dp(i%8==0?1.7f:1f),p);}
+            for(int i=0;i<stars.length;i+=2){
+                p.setColor(i%8==0?0xFFB9E9FF:0xFF587D9B);
+                float x=stars[i]*w;
+                float y=((stars[i+1]+drift*.18f)%1f)*h;
+                float twinkle=(float)(0.75+0.25*Math.sin((drift*6.28318)+(i*1.7)));
+                p.setAlpha((int)(255*twinkle));
+                c.drawCircle(x,y,dp(i%8==0?1.7f:1f),p);
+            }
+            p.setAlpha(255);
             p.setColor(0xFF173B5B);c.drawCircle(w*.72f,h*.27f,Math.min(w,h)*.19f,p);
             p.setColor(0xFF245477);c.drawCircle(w*.72f,h*.27f,Math.min(w,h)*.16f,p);
             p.setColor(0xFF3B7897);c.drawArc(w*.56f,h*.11f,w*.88f,h*.43f,205,115,false,p);
@@ -194,7 +306,7 @@ public final class ImportActivity extends Activity {
             p.setColor(0xFF65C8F2);p.setTextSize(dp(8));p.setTypeface(Typeface.DEFAULT);
             c.drawText("github.com/Beano299/EVN-Native",w*.5f,h*.985f,p);
         }
-        @Override public boolean onTouchEvent(MotionEvent event) {
+        @Override protected void onDetachedFromWindow(){\n            if(starAnimator.isRunning())starAnimator.cancel();\n            super.onDetachedFromWindow();\n        }\n        @Override public boolean onTouchEvent(MotionEvent event) {
             if (event.getAction() == MotionEvent.ACTION_UP
                     && event.getY() >= getHeight() * .965f) {
                 try {

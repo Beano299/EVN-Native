@@ -125,6 +125,14 @@ public final class ImportActivity extends Activity {
         mainTitle.setShadowLayer(dp(10),0,0,0xFF42CFFF);
         mainTitle.setGravity(Gravity.CENTER);
         titleBlock.addView(mainTitle);
+        LinearLayout subtitleRow=new LinearLayout(this);
+        subtitleRow.setOrientation(LinearLayout.HORIZONTAL);
+        subtitleRow.setGravity(Gravity.CENTER);
+        View subtitleLeftRule=new NeonRule(this);
+        LinearLayout.LayoutParams subtitleRuleParams=new LinearLayout.LayoutParams(dp(34),dp(2));
+        subtitleRuleParams.leftMargin=dp(10);
+        subtitleRuleParams.rightMargin=dp(10);
+        subtitleRow.addView(subtitleLeftRule,subtitleRuleParams);
         TextView subTitle=new TextView(this);
         subTitle.setText("GALACTIC COMMAND SYSTEM");
         subTitle.setTextColor(0xFF75DDFB);
@@ -132,7 +140,14 @@ public final class ImportActivity extends Activity {
         subTitle.setLetterSpacing(0.18f);
         subTitle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         subTitle.setGravity(Gravity.CENTER);
-        titleBlock.addView(subTitle);
+        subtitleRow.addView(subTitle,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+        View subtitleRightRule=new NeonRule(this);
+        LinearLayout.LayoutParams subtitleRightParams=new LinearLayout.LayoutParams(dp(34),dp(2));
+        subtitleRightParams.leftMargin=dp(10);
+        subtitleRightParams.rightMargin=dp(10);
+        subtitleRow.addView(subtitleRightRule,subtitleRightParams);
+        titleBlock.addView(subtitleRow);
         root.addView(titleBlock,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(82)));
 
         LinearLayout content=new LinearLayout(this);
@@ -219,8 +234,8 @@ public final class ImportActivity extends Activity {
                 new String[]{"Controller Diagnostics","Close"},
                 new Runnable[]{()->EVNovaActivity.showControllerDiagnostics(this),()->{}});
         });
-        addCommand(commandPanel,"⚙   Android Settings",0xFF174D72,()->{
-            showStyledMenu("ANDROID SETTINGS",
+        addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->{
+            showStyledMenu("ANDROID SETTINGS / IMPORT",
                 new String[]{
                     gameMenuLabel("NOVA",hasGameFiles()),
                     gameMenuLabel("CLASSIC",hasEdition(CLASSIC)),
@@ -328,6 +343,48 @@ public final class ImportActivity extends Activity {
         button.setOnClickListener(v->action.run());
     }
 
+    /** Drawn fallback cover: used when the bundled Classic image cannot be decoded. */
+    private Bitmap createClassicCoverBitmap(){
+        Bitmap bitmap=Bitmap.createBitmap(520,300,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(bitmap);
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        canvas.drawColor(0xFF050D1A);
+        // Deep-space stars.
+        for(int i=0;i<85;i++){
+            float x=(i*73%509)+4;
+            float y=(i*47%287)+4;
+            p.setColor(i%7==0?0xFF8FEAFF:0xFFB8CDE0);
+            p.setAlpha(i%4==0?220:125);
+            canvas.drawCircle(x,y,i%9==0?2.2f:1.1f,p);
+        }
+        // Blue planet and atmospheric rim.
+        p.setAlpha(255);p.setColor(0xFF174A78);
+        canvas.drawCircle(404,112,104,p);
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(9);p.setColor(0xFF55C8F5);
+        canvas.drawCircle(404,112,105,p);p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFF2D79A8);
+        canvas.drawOval(326,92,484,154,p);
+        p.setColor(0xFF123A62);
+        canvas.drawOval(350,65,470,116,p);
+        // Classic-style starship silhouette and engine glow.
+        p.setColor(0xFFFFB66D);canvas.drawCircle(120,154,18,p);
+        p.setColor(0xFF5BCFFF);canvas.drawCircle(120,154,9,p);
+        Path ship=new Path();
+        ship.moveTo(105,145);ship.lineTo(204,126);ship.lineTo(168,154);
+        ship.lineTo(204,181);ship.lineTo(105,163);ship.lineTo(72,174);
+        ship.lineTo(88,154);ship.lineTo(72,134);ship.close();
+        p.setColor(0xFFD9E7F2);canvas.drawPath(ship,p);
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0xFF527D9E);
+        canvas.drawPath(ship,p);p.setStyle(Paint.Style.FILL);
+        // Title band and readable game name.
+        p.setColor(0xCC020812);canvas.drawRect(0,224,520,300,p);
+        p.setColor(0xFFEAF7FF);p.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD_ITALIC));
+        p.setTextSize(31);canvas.drawText("ESCAPE VELOCITY",18,263,p);
+        p.setColor(0xFF69D7FF);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(19);
+        canvas.drawText("CLASSIC",20,288,p);
+        return bitmap;
+    }
+
     private void addMode(LinearLayout card,String title,String subtitle,String edition,boolean ready,int requestCode){
         LinearLayout tile=new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
@@ -346,6 +403,7 @@ public final class ImportActivity extends Activity {
         ImageView cover=new ImageView(this);
         String coverFile=title.equals("NOVA")?"nova_cover.webp":title.equals("CLASSIC")?"classic_cover.webp":"override_cover.webp";
         Bitmap coverBitmap=loadLauncherBitmap(coverFile);
+        if(coverBitmap==null && title.equals("CLASSIC")) coverBitmap=createClassicCoverBitmap();
         if(coverBitmap!=null){
             cover.setImageBitmap(coverBitmap);
             cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -367,7 +425,8 @@ public final class ImportActivity extends Activity {
         cover.setBackground(coverBitmap!=null?coverShape:cover.getBackground());
         cover.setForeground(panelBackground(Color.TRANSPARENT));
         cover.setClipToOutline(true);
-        LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(82));
+        LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(title.equals("OVERRIDE")?88:82));
         coverParams.bottomMargin=dp(3);
         tile.addView(cover,coverParams);
         cover.setOnClickListener(selectTile);

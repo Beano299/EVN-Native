@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Canvas;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -17,6 +19,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.MotionEvent;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -73,6 +76,12 @@ public final class ImportActivity extends Activity {
         d.setColor(color);d.setCornerRadius(dp(10));d.setStroke(dp(2),0xFF20C9F5);return d;
     }
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
+
+    private Bitmap loadLauncherBitmap(String name){
+        try(InputStream in=getAssets().open("launcher/"+name)){
+            return BitmapFactory.decodeStream(in);
+        }catch(Exception e){return null;}
+    }
 
     private void showScreen() {
         // Widescreen command deck: cinematic artwork, universe selector, and command panel.
@@ -133,8 +142,12 @@ public final class ImportActivity extends Activity {
         // Cyan command-deck rail beneath the three framed panels.
         // It mirrors the upper rail above the Escape Velocity heading.
 
-        SpaceArt art=new SpaceArt(this);
+        ImageView art=new ImageView(this);
+        art.setImageBitmap(loadLauncherBitmap("left_space_scene.webp"));
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.setPadding(dp(4),dp(4),dp(4),dp(4));
         art.setBackground(panelBackground(0xFF06182B));
+        art.setClipToOutline(true);
         LinearLayout.LayoutParams artParams=new LinearLayout.LayoutParams(0,
             LinearLayout.LayoutParams.MATCH_PARENT,0.92f);
         artParams.rightMargin=dp(10);
@@ -309,7 +322,12 @@ public final class ImportActivity extends Activity {
         tileParams.rightMargin=dp(4);
         card.addView(tile,tileParams);
 
-        UniverseArt cover=new UniverseArt(this,title);
+        ImageView cover=new ImageView(this);
+        String coverFile=title.equals("NOVA")?"nova_cover.webp":title.equals("CLASSIC")?"classic_cover.webp":"override_cover.webp";
+        cover.setImageBitmap(loadLauncherBitmap(coverFile));
+        cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        cover.setBackground(panelBackground(0xFF071321));
+        cover.setClipToOutline(true);
         LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(96));
         coverParams.bottomMargin=dp(3);
         tile.addView(cover,coverParams);

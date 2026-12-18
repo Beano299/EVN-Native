@@ -84,19 +84,39 @@ public final class ImportActivity extends Activity {
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=new TextView(this);
-        title.setText("ESCAPE VELOCITY");
-        title.setTextColor(0xFFEAF8FF);
-        title.setTextSize(27);
+        title.setText("GALACTIC NETWORK");
+        title.setTextColor(0xFF75DDFB);
+        title.setTextSize(11);
         title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         title.setLetterSpacing(0.08f);
         header.addView(title,new LinearLayout.LayoutParams(0,dp(40),1));
         TextView online=new TextView(this);
-        online.setText("●  GALACTIC COMMAND SYSTEM  •  ONLINE");
+        online.setText("●  SYSTEM ONLINE");
         online.setTextColor(0xFF61E88A);
         online.setTextSize(11);
         online.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(online);
-        root.addView(header,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(44)));
+        root.addView(header,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(28)));
+
+        LinearLayout titleBlock=new LinearLayout(this);
+        titleBlock.setOrientation(LinearLayout.VERTICAL);
+        titleBlock.setGravity(Gravity.CENTER);
+        TextView mainTitle=new TextView(this);
+        mainTitle.setText("ESCAPE VELOCITY");
+        mainTitle.setTextColor(0xFFEAF8FF);
+        mainTitle.setTextSize(25);
+        mainTitle.setLetterSpacing(0.14f);
+        mainTitle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        mainTitle.setGravity(Gravity.CENTER);
+        titleBlock.addView(mainTitle);
+        TextView subTitle=new TextView(this);
+        subTitle.setText("GALACTIC COMMAND SYSTEM");
+        subTitle.setTextColor(0xFF75DDFB);
+        subTitle.setTextSize(9);
+        subTitle.setLetterSpacing(0.22f);
+        subTitle.setGravity(Gravity.CENTER);
+        titleBlock.addView(subTitle);
+        root.addView(titleBlock,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(48)));
 
         LinearLayout content=new LinearLayout(this);
         content.setOrientation(LinearLayout.HORIZONTAL);
@@ -180,14 +200,22 @@ public final class ImportActivity extends Activity {
         });
         addCommand(commandPanel,"⏻   Quit Application",0xFF6B2935,()->finishAffinity());
 
+        LinearLayout footer=new LinearLayout(this);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
         TextView status=new TextView(this);
-        status.setText(statusMessage);
-        status.setTextColor(0xFF9CC6DF);
-        status.setTextSize(10);
+        status.setText("◉  GAMEPAD CONNECTED" + (statusMessage.startsWith("Import your") ? "" : "   •   " + statusMessage));
+        status.setTextColor(0xFF79DDB4);
+        status.setTextSize(9);
         status.setGravity(Gravity.CENTER_VERTICAL);
-        status.setPadding(dp(4),dp(2),dp(4),0);
-        root.addView(status,new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,dp(25)));
+        footer.addView(status,new LinearLayout.LayoutParams(0,dp(23),1f));
+        TextView version=new TextView(this);
+        version.setText("ESCAPE VELOCITY ANDROID EDITION  v0.1.0");
+        version.setTextColor(0xFF9CC6DF);
+        version.setTextSize(8);
+        version.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
+        footer.addView(version);
+        root.addView(footer,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(23)));
         setContentView(root);
     }
 
@@ -216,6 +244,11 @@ public final class ImportActivity extends Activity {
             LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
         tileParams.topMargin=dp(5);
         card.addView(tile,tileParams);
+
+        UniverseArt cover=new UniverseArt(this,title);
+        LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(42));
+        coverParams.bottomMargin=dp(3);
+        tile.addView(cover,coverParams);
 
         TextView label=new TextView(this);
         label.setText(title+(ready?"   •  READY":""));
@@ -257,6 +290,37 @@ public final class ImportActivity extends Activity {
         add.setOnClickListener(v->chooseZip(requestCode));
     }
 
+
+    /** Illustrated universe cover tiles matching the launcher's sci-fi artwork style. */
+    private final class UniverseArt extends View {
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String universe;
+        UniverseArt(android.content.Context c,String name){super(c);universe=name;}
+        @Override protected void onDraw(Canvas c){
+            super.onDraw(c);
+            float w=getWidth(),h=getHeight();
+            int top=universe.equals("NOVA")?0xFF123C68:universe.equals("CLASSIC")?0xFF3B294F:0xFF174B4C;
+            int bottom=universe.equals("NOVA")?0xFF071629:universe.equals("CLASSIC")?0xFF160F27:0xFF071D27;
+            p.setShader(new android.graphics.LinearGradient(0,0,w,h,top,bottom,android.graphics.Shader.TileMode.CLAMP));
+            c.drawRoundRect(0,0,w,h,dp(7),dp(7),p);p.setShader(null);
+            p.setColor(0xFFBCEBFF);
+            for(int i=0;i<24;i++){
+                float x=((i*37)%101)/101f*w, y=((i*19)%97)/97f*h;
+                c.drawCircle(x,y,dp(i%6==0?1.1f:.55f),p);
+            }
+            p.setColor(universe.equals("CLASSIC")?0xFFB28BD4:universe.equals("OVERRIDE")?0xFF67D6B5:0xFF4FC8F5);
+            float cx=w*.72f,cy=h*.45f,r=h*.31f;
+            c.drawCircle(cx,cy,r,p);
+            p.setColor(0xFF091827);c.drawCircle(cx-r*.28f,cy-r*.12f,r*.82f,p);
+            p.setColor(0xFFDDEEFF);
+            Path ship=new Path();ship.moveTo(w*.24f,h*.16f);ship.lineTo(w*.47f,h*.51f);ship.lineTo(w*.22f,h*.67f);ship.lineTo(w*.28f,h*.48f);ship.close();
+            c.drawPath(ship,p);
+            p.setColor(0xFFFFB46D);c.drawCircle(w*.19f,h*.49f,dp(2),p);
+            p.setColor(0xFFEAF8FF);p.setTextSize(dp(7));p.setTypeface(Typeface.DEFAULT_BOLD);
+            c.drawText(universe,w*.08f,h*.91f,p);
+        }
+    }
+
     /** Offline space illustration used on the launcher. */
     private final class SpaceArt extends View {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -268,10 +332,14 @@ public final class ImportActivity extends Activity {
             super(c);
             for(int i=0;i<stars.length;i++)stars[i]=random.nextFloat();
             starAnimator=ValueAnimator.ofFloat(0f,1f);
-            starAnimator.setDuration(90000L);
+            starAnimator.setDuration(42000L);
             starAnimator.setRepeatCount(ValueAnimator.INFINITE);
             starAnimator.addUpdateListener(a->{drift=(Float)a.getAnimatedValue();invalidate();});
             starAnimator.start();
+        }
+        @Override protected void onAttachedToWindow(){
+            super.onAttachedToWindow();
+            if(!starAnimator.isStarted())starAnimator.start();
         }
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);float w=getWidth(),h=getHeight();
@@ -280,8 +348,8 @@ public final class ImportActivity extends Activity {
             for(int i=0;i<stars.length;i+=2){
                 p.setColor(i%8==0?0xFFB9E9FF:0xFF587D9B);
                 float x=stars[i]*w;
-                float y=((stars[i+1]+drift*.18f)%1f)*h;
-                float twinkle=(float)(0.75+0.25*Math.sin((drift*6.28318)+(i*1.7)));
+                float y=((stars[i+1]+drift*.42f)%1f)*h;
+                float twinkle=(float)(0.48+0.52*Math.sin((drift*6.28318)+(i*1.7))*0.5+0.26);
                 p.setAlpha((int)(255*twinkle));
                 c.drawCircle(x,y,dp(i%8==0?1.7f:1f),p);
             }

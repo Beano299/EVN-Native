@@ -107,9 +107,8 @@ public final class ImportActivity extends Activity {
         mainTitle.setTextColor(0xFFEAF8FF);
         mainTitle.setTextSize(40);
         mainTitle.setLetterSpacing(0.055f);
-        mainTitle.setTypeface(Typeface.create("sans-serif",Typeface.BOLD_ITALIC));
-        mainTitle.setShadowLayer(dp(9),0,0,0xFF42CFFF);
-        mainTitle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        mainTitle.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD_ITALIC));
+        mainTitle.setShadowLayer(dp(10),0,0,0xFF42CFFF);
         mainTitle.setGravity(Gravity.CENTER);
         titleBlock.addView(mainTitle);
         TextView subTitle=new TextView(this);
@@ -296,7 +295,7 @@ public final class ImportActivity extends Activity {
         tile.setBackground(panelBackground(edition.equals(selectedEdition)?0xFF174766:0xFF112B43));
         tile.setFocusable(true);
         tile.setClickable(true);
-        View.OnClickListener selectTile=v->{selectedEdition=edition;showScreen();};
+        View.OnClickListener selectTile=v->{selectedEdition=edition;if(ready){launchGame(edition);}else{statusMessage=edition+" is not installed yet. Use IMPORT ZIP to add its game files.";showScreen();}};
         tile.setOnClickListener(selectTile);
         LinearLayout.LayoutParams tileParams=new LinearLayout.LayoutParams(
             0,LinearLayout.LayoutParams.MATCH_PARENT,1f);
@@ -331,7 +330,7 @@ public final class ImportActivity extends Activity {
         rowParams.topMargin=dp(3);
         tile.addView(row,rowParams);
         Button launch=new Button(this);
-        launch.setText(edition.equals(selectedEdition)?"PLAY  ✓":"SELECT");
+        launch.setText(ready?"PLAY NOW":"NOT INSTALLED");
         launch.setAllCaps(false);
         launch.setTextSize(11);
         launch.setTextColor(Color.WHITE);

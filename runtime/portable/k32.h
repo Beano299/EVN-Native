@@ -14,6 +14,8 @@ void k32_add_module(const char* name, uint32_t base);
  * monotonic clock less the time k32_clock_stop held it */
 uint64_t k32_game_ns(void);
 void k32_clock_stop(int on);
+/* Enable or disable the native 2X game-clock multiplier. */
+void k32_clock_speed(int on);
 uint16_t k32_mac_char(uint8_t b); /* a Mac Roman byte as Unicode (the game's text) */
 void k32_io_init(void);
 void k32_misc_init(void); /* k32_misc.c */

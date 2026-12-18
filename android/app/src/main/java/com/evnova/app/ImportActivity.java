@@ -99,12 +99,14 @@ public final class ImportActivity extends Activity {
         title.setTextSize(11);
         title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         title.setLetterSpacing(0.08f);
+        title.setTranslationY(dp(3));
         header.addView(title,new LinearLayout.LayoutParams(0,dp(40),1));
         TextView online=new TextView(this);
         online.setText("●  SYSTEM ONLINE");
         online.setTextColor(0xFF61E88A);
         online.setTextSize(11);
         online.setTypeface(Typeface.DEFAULT_BOLD);
+        online.setTranslationY(dp(3));
         header.addView(online);
         root.addView(header,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(28)));
         root.addView(new NeonRule(this),new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(3)));
@@ -145,8 +147,9 @@ public final class ImportActivity extends Activity {
         ImageView art=new ImageView(this);
         art.setImageBitmap(loadLauncherBitmap("left_space_scene.webp"));
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        art.setPadding(dp(4),dp(4),dp(4),dp(4));
-        art.setBackground(panelBackground(0xFF06182B));
+        art.setPadding(dp(7),dp(7),dp(7),dp(7));
+        art.setBackgroundColor(0xFF06182B);
+        art.setForeground(panelBackground(Color.TRANSPARENT));
         art.setClipToOutline(true);
         LinearLayout.LayoutParams artParams=new LinearLayout.LayoutParams(0,
             LinearLayout.LayoutParams.MATCH_PARENT,0.92f);
@@ -216,10 +219,19 @@ public final class ImportActivity extends Activity {
         });
         addCommand(commandPanel,"⚙   Android Settings",0xFF174D72,()->{
             showStyledMenu("ANDROID SETTINGS",
-                new String[]{gameMenuLabel("NOVA",hasGameFiles()),gameMenuLabel("CLASSIC",hasEdition(CLASSIC)),gameMenuLabel("OVERRIDE",hasEdition(OVERRIDE)),
+                new String[]{
+                    gameMenuLabel("NOVA",hasGameFiles()),
+                    gameMenuLabel("CLASSIC",hasEdition(CLASSIC)),
+                    gameMenuLabel("OVERRIDE",hasEdition(OVERRIDE)),
+                    (hasRev()?"✓  ":"＋  ")+"EV Classic Revisited (rEV 1.1)"+(hasRev()?"   INSTALLED":"   IMPORT ZIP"),
+                    (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
+                    (hasRevXL()?"✓  ":"＋  ")+"rEV XL Ships (optional)"+(hasRevXL()?"   INSTALLED":"   IMPORT ZIP"),
+                    "✦  Escape Velocity Maps   COMING SOON",
                     "Import Pilots","Export Pilots","Open Android Settings","Back"},
                 new Runnable[]{
                     ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
+                    ()->chooseZip(PICK_REV),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
+                    ()->{statusMessage="Escape Velocity Maps: map packs can be imported when you upload them.";showScreen();},
                     ()->choosePilotEdition(false),()->choosePilotEdition(true),
                     ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
                         catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
@@ -324,27 +336,34 @@ public final class ImportActivity extends Activity {
 
         ImageView cover=new ImageView(this);
         String coverFile=title.equals("NOVA")?"nova_cover.webp":title.equals("CLASSIC")?"classic_cover.webp":"override_cover.webp";
-        cover.setImageBitmap(loadLauncherBitmap(coverFile));
-        cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        cover.setBackground(panelBackground(0xFF071321));
+        Bitmap coverBitmap=loadLauncherBitmap(coverFile);
+        if(coverBitmap!=null)cover.setImageBitmap(coverBitmap);
+        cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        cover.setBackgroundColor(0xFF071321);
+        cover.setForeground(panelBackground(Color.TRANSPARENT));
         cover.setClipToOutline(true);
-        LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(96));
+        LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(82));
         coverParams.bottomMargin=dp(3);
         tile.addView(cover,coverParams);
         cover.setOnClickListener(selectTile);
 
         TextView label=new TextView(this);
-        label.setText(title+(ready?"   •  READY":""));
+        label.setText(title+(ready?"  ✓":""));
         label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);
-        label.setTextSize(15);
+        label.setTextSize(12);
+        label.setMaxLines(1);
+        label.setGravity(Gravity.CENTER);
+        label.setIncludeFontPadding(false);
         label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        tile.addView(label);
+        tile.addView(label,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(22)));
         label.setOnClickListener(selectTile);
         TextView desc=new TextView(this);
         desc.setText(subtitle);
         desc.setTextColor(0xFF9EB6C9);
-        desc.setTextSize(10);
-        tile.addView(desc);
+        desc.setTextSize(8);
+        desc.setMaxLines(2);
+        desc.setGravity(Gravity.CENTER);
+        tile.addView(desc,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(28)));
         desc.setOnClickListener(selectTile);
 
         LinearLayout row=new LinearLayout(this);

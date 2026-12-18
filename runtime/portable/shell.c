@@ -1826,8 +1826,14 @@ static void show(void)
                     for (int x = 0; x < dw; ++x)
                     {
                         uint32_t sx = (uint32_t)((uint64_t)x * (uint32_t)sh.cw / (uint32_t)dw);
-                        menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] =
-                            sh.cv[(size_t)sy * (size_t)sh.cw + sx];
+                        uint32_t game_pixel = sh.cv[(size_t)sy * (size_t)sh.cw + sx] & 0x00FFFFFFu;
+                        /* The game's title background is black. Leave those pixels transparent
+                         * over the starfield, while retaining the artwork and menu text. */
+                        unsigned red = (game_pixel >> 16) & 0xFFu;
+                        unsigned green = (game_pixel >> 8) & 0xFFu;
+                        unsigned blue = game_pixel & 0xFFu;
+                        if (red > 9u || green > 9u || blue > 15u)
+                            menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] = game_pixel;
                     }
                 }
                 user32_set_frame_rect(dx, dy, dw, dh);

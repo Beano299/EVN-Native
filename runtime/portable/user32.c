@@ -1020,41 +1020,55 @@ static void script_key(Wnd* w, const char* name, int down)
     }
 }
 
-static int g_tap_sc = -1;
+static int g_tap_vk = -1;
 static uint64_t g_tap_up_ns;
 
-static void push_key(SDL_Scancode sc, int down)
+/* Send X2 through both guest input paths: Win32 messages/GetAsyncKeyState and
+ * DirectInput's DIK keyboard buffer. Bypass Android SDL Caps Lock handling. */
+void user32_tap_virtual_key(int vk)
 {
     Wnd* w = main_wnd();
-    if (!w || !w->sdl)
+    if (!w || !w->sdl || vk <= 0 || vk >= 256) {
+        rt_log("[input] X2 virtual-key tap rejected: vk=%02x, window=%p\\n", vk, (void*)w);
         return;
-    SDL_Event e;
-    memset(&e, 0, sizeof e);
-    e.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
-    e.key.windowID = SDL_GetWindowID(w->sdl);
-    e.key.which = SCRIPT_ID;
-    e.key.scancode = sc;
-    e.key.key = SDL_GetKeyFromScancode(sc, SDL_KMOD_NONE, false);
-    e.key.down = down;
-    SDL_PushEvent(&e);
-}
-
-void user32_tap_key(int scancode)
-{
-    if (g_tap_sc >= 0)
-        push_key((SDL_Scancode)g_tap_sc, 0);
-    push_key((SDL_Scancode)scancode, 1);
-    g_tap_sc = scancode;
-    g_tap_up_ns = rt_monotonic_ns() + 100000000u;
+    }
+    uint16_t scan = scan_of_vk((uint32_t)vk);
+    if (!scan) {
+        rt_log("[input] X2 virtual-key has no scan code: vk=%02x\\n", vk);
+        return;
+    }
+    if (g_tap_vk >= 0) {
+        Wnd* old = main_wnd();
+        uint16_t old_scan = scan_of_vk((uint32_t)g_tap_vk);
+        if (old)
+            post(old->tid, old->hwnd, WM_KEYUP, (uint32_t)g_tap_vk,
+                 1u | ((uint32_t)(old_scan & 0xFFu) << 16) | 0xC0000000u);
+        g_keys[g_tap_vk] = 0;
+        input_dik_key((uint8_t)old_scan, 0);
+    }
+    g_keys[vk] = 0x80;
+    input_dik_key((uint8_t)scan, 1);
+    post(w->tid, w->hwnd, WM_KEYDOWN, (uint32_t)vk,
+         1u | ((uint32_t)(scan & 0xFFu) << 16));
+    g_tap_vk = vk;
+    g_tap_up_ns = rt_monotonic_ns() + 180000000u;
+    rt_log("[input] X2 injected VK=%02x DIK=%02x hwnd=%08x tid=%08x\\n", vk, scan, w->hwnd, w->tid);
 }
 
 /* the actions that are due, as SDL events the pump then takes like any other */
 static void script_run(void)
 {
-    if (g_tap_sc >= 0 && rt_monotonic_ns() >= g_tap_up_ns)
+    if (g_tap_vk >= 0 && rt_monotonic_ns() >= g_tap_up_ns)
     {
-        push_key((SDL_Scancode)g_tap_sc, 0);
-        g_tap_sc = -1;
+        Wnd* w = main_wnd();
+        uint16_t scan = scan_of_vk((uint32_t)g_tap_vk);
+        if (w)
+            post(w->tid, w->hwnd, WM_KEYUP, (uint32_t)g_tap_vk,
+                 1u | ((uint32_t)(scan & 0xFFu) << 16) | 0xC0000000u);
+        g_keys[g_tap_vk] = 0;
+        input_dik_key((uint8_t)scan, 0);
+        rt_log("[input] X2 released VK=%02x DIK=%02x\\n", g_tap_vk, scan);
+        g_tap_vk = -1;
     }
     const char* path = script_path();
     if (!path)

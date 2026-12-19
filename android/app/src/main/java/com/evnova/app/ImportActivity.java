@@ -31,7 +31,7 @@ import java.util.Locale;
 import java.util.zip.*;
 
 public final class ImportActivity extends Activity {
-    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112, PICK_PILOT_IMPORT=4113, PICK_PILOT_EXPORT=4114;
+    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112, PICK_PILOT_IMPORT=4113, PICK_PILOT_EXPORT=4114, PICK_MAP=4115;
     private static final String NOVA="EV Nova";
     private static final String CLASSIC="EV Classic for Nova";
     private static final String OVERRIDE="EV Override for Nova";
@@ -247,12 +247,12 @@ public final class ImportActivity extends Activity {
                     (hasRev()?"✓  ":"＋  ")+"EV Classic Revisited (rEV 1.1)"+(hasRev()?"   INSTALLED":"   IMPORT ZIP"),
                     (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
                     (hasRevXL()?"✓  ":"＋  ")+"rEV XL Ships (optional)"+(hasRevXL()?"   INSTALLED":"   IMPORT ZIP"),
-                    "✦  Escape Velocity Maps   COMING SOON",
+                    "✦  Escape Velocity Galaxy Map   "+(hasMap()?"OPEN MAP":"IMPORT PDF"),
                     "Import Pilots","Export Pilots","Open Android Settings","Back"},
                 new Runnable[]{
                     ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
                     ()->chooseZip(PICK_REV),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
-                    ()->{statusMessage="Escape Velocity Maps: map packs can be imported when you upload them.";showScreen();},
+                    ()->openOrImportMap(),
                     ()->choosePilotEdition(false),()->choosePilotEdition(true),
                     ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
                         catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
@@ -296,6 +296,19 @@ public final class ImportActivity extends Activity {
         root.addView(developerLink,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,dp(22)));
         setContentView(root);
+    }
+
+    private File mapFile(){return new File(new File(userFolder(),"Maps"),"EV Nova Map.pdf");}
+    private boolean hasMap(){return mapFile().isFile()&&mapFile().length()>0;}
+    private void openOrImportMap(){
+        if(hasMap()){
+            startActivity(new Intent(this,MapActivity.class).putExtra("map.path",mapFile().getAbsolutePath()));
+            return;
+        }
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/pdf");
+        startActivityForResult(intent,PICK_MAP);
     }
 
     private String gameMenuLabel(String title,boolean installed){return (installed?"✓  ":"＋  ")+title+" Game Files"+(installed?"   INSTALLED":"   NOT INSTALLED");}
@@ -752,6 +765,26 @@ public final class ImportActivity extends Activity {
         super.onActivityResult(requestCode,resultCode,data);
         if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();
+        if(requestCode==PICK_MAP){
+            statusMessage="Importing galaxy map…";showScreen();
+            new Thread(()->{
+                try{
+                    File destination=mapFile();
+                    File parent=destination.getParentFile();
+                    if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create the Maps folder.");
+                    try(InputStream in=new BufferedInputStream(getContentResolver().openInputStream(uri));
+                        OutputStream out=new BufferedOutputStream(new FileOutputStream(destination))){
+                        if(in==null)throw new Exception("Cannot read the selected PDF.");
+                        byte[] buffer=new byte[32768];int n;
+                        while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+                    }
+                    if(!hasMap())throw new Exception("The selected PDF is empty.");
+                    statusMessage="Galaxy map imported. Select Escape Velocity Galaxy Map to view it.";
+                }catch(Exception e){statusMessage="Map import failed: "+e.getMessage();}
+                runOnUiThread(this::showScreen);
+            },"EVNova-Map-Import").start();
+            return;
+        }
         if(requestCode==PICK_PILOT_EXPORT){
             statusMessage="Exporting pilot saves…";showScreen();
             new Thread(()->{try{exportPilots(uri);statusMessage="Pilot backup exported successfully.";}

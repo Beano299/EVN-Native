@@ -40,7 +40,7 @@ Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in 
 - [ ] Offer rEV as an optional add-on to EV Classic, not as a standalone scenario.
 - [ ] Follow the supplied installation instructions: install the latest EV Classic for Nova first, then place selected .rez files in that scenario's plug-ins folder.
 - [ ] Include `rEV Base.rez`, `rEV Ships.rez`, `rEV Universe.rez`, and `rEV Yards.rez` in the tested base configuration.
-- [ ] Offer optional `rEV Data.rez` and `rEV xData.rez) separately and test compatibility.
+- [ ] Offer optional `rEV Data.rez` and `rEV xData.rez` separately and test compatibility.
 - [ ] Offer `rEV XL Ships 1.rez` and `rEV XL Ships 2.rez` only with the xData configuration, as recommended by the supplied readme.
 - [ ] Retain the included rEV graphics licence and required creator credits in any redistributed package.
 - [ ] Test each add-on combination for resource conflicts, startup stability and gameplay.
@@ -65,7 +65,8 @@ Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in 
 
 ### Save system and remaining options
 
-- [ ] Inspect the native game's pilot/save architecture before implementing Quick Save, Quick Load, multiple slots or automatic save on return to launcher.
-- [ ] Verify audio mixing paths before adding separate music/SFX volume and mute controls.
-- [ ] Verify rendering paths before adding enhanced contrast and sharper graphics options.
-- [ ] Add built-in help/controls guide and richer descriptions/artwork for each selectable game scenario.
+- [ ] Inspect live pilot-save behaviour before implementing Quick Save, Quick Load, multiple slots or autosave. Android currently imports and exports `.plt` pilot files and backs up an existing pilot before import; the native runtime supports file writes and flushes, but the actual in-game save timing and safe capture point still need verification.
+- [x] Inspect audio mixing paths: music and sound effects already have separate playback paths and gain handling; sound effects also expose game volume handling, and a shared player mute is present.
+- [ ] Check whether existing music/SFX volume and mute controls are exposed in the Android UI; add UI only if a useful control is missing.
+- [ ] Inspect rendering paths before considering enhanced contrast or sharper graphics options; do not add duplicate settings if the game already provides them.
+- [ ] Add a built-in help/controls guide and richer descriptions/artwork for each selectable game scenario where the current launcher lacks them.

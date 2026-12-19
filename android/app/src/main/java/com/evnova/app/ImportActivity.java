@@ -231,8 +231,12 @@ public final class ImportActivity extends Activity {
         });
         addCommand(commandPanel,"🎮   Controller Configuration",0xFF174D72,()->{
             showStyledMenu("CONTROLLER CONFIGURATION",
-                new String[]{"Controller Diagnostics","Close"},
-                new Runnable[]{()->EVNovaActivity.showControllerDiagnostics(this),()->{}});
+                new String[]{"Gamepad Settings","Controller Diagnostics","Close"},
+                new Runnable[]{
+                    ()->EVNovaGamepad.showLauncherSettings(this),
+                    ()->EVNovaActivity.showControllerDiagnostics(this),
+                    ()->{}
+                });
         });
         addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->{
             showStyledMenu("ANDROID SETTINGS / IMPORT",

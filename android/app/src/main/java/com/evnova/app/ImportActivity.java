@@ -555,6 +555,11 @@ public final class ImportActivity extends Activity {
         Button launch=new Button(this);
         launch.setText(ready?"PLAY NOW":"NOT INSTALLED");
         launch.setAllCaps(false);
+        launch.setMinHeight(0);
+        launch.setMinimumHeight(0);
+        launch.setMinWidth(0);
+        launch.setMinimumWidth(0);
+        launch.setPadding(dp(2),0,dp(2),0);
         launch.setTextSize(11);
         launch.setTextColor(Color.WHITE);
         launch.setEnabled(ready);
@@ -564,6 +569,11 @@ public final class ImportActivity extends Activity {
         Button add=new Button(this);
         add.setText(ready?"REPLACE ZIP":"IMPORT ZIP");
         add.setAllCaps(false);
+        add.setMinHeight(0);
+        add.setMinimumHeight(0);
+        add.setMinWidth(0);
+        add.setMinimumWidth(0);
+        add.setPadding(dp(2),0,dp(2),0);
         add.setTextSize(10);
         add.setTextColor(Color.WHITE);
         add.setBackground(panelBackground(0xFF263F57));

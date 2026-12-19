@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - android/odin2-native
+      - feature/multiple-controller-profiles
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
     paths:

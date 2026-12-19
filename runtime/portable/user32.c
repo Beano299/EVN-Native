@@ -730,8 +730,8 @@ static void pres_draw(void)
     {
 #if defined(__ANDROID__)
         /* The title menu can create its own 4:3 game window without requesting
-         * fullscreen. On Android make that window cover the landscape display;
-         * the presenter below stretches the menu to the full screen. */
+         * fullscreen. On Android use the whole display, but preserve the game's
+         * proportions in the presenter so wide or unusual screens cannot distort it. */
         SDL_SetWindowFullscreenMode(w->sdl, NULL);
         if (SDL_SetWindowFullscreen(w->sdl, true))
             SDL_SyncWindow(w->sdl);
@@ -760,20 +760,13 @@ static void pres_draw(void)
             return;
         }
         g_pres.tw = g_pres.w, g_pres.th = g_pres.h;
-        #if defined(__ANDROID__)
-        /* Android phones and handhelds are landscape-first: use the whole display for the
-         * original game's interface instead of leaving large letterbox bars around it. */
-        SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_STRETCH);
-#else
+        /* Keep the original game's aspect ratio on every platform. SDL scales the
+         * frame to fit the available display and letterboxes only when the ratios differ. */
         SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-#endif
     }
-    /* Android may enter fullscreen after the presenter/texture was first created. Reapply
-     * the presentation on every frame so SDL recalculates the full-screen destination after
-     * the window changes size; otherwise the original 4:3 menu can remain letterboxed. */
-#if defined(__ANDROID__)
-    SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_STRETCH);
-#endif
+    /* Reapply after window changes so SDL recalculates the fitted destination rectangle
+     * when Android changes the available display size or aspect ratio. */
+    SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     /* enlarged (the game's 1920 on a Retina screen's 3840, say): sharp pixels, as on the game's own
      * screen, not smoothed; shrunk (a small window): smoothed */
     int ow = 0, oh = 0;

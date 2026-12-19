@@ -651,7 +651,9 @@ public final class ImportActivity extends Activity {
         tile.addView(titleRow,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,dp(20)));
         TextView label=new TextView(this);
-        label.setText(title.equals("CLASSIC")&&revActive?"rEVisited":title+(ready?"  ✓":""));
+        String displayTitle=title.equals("CLASSIC")&&revActive?"rEVisited"
+            :title.equals("OVERRIDE")?"Override":title;
+        label.setText(displayTitle+(ready?"  ✓":""));
         label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);
         // Use a compact condensed face for the longer rEV name so the final "d"
         // remains visible beside the information icon on narrow handheld tiles.

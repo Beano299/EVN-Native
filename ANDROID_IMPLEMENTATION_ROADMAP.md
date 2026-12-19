@@ -54,6 +54,13 @@ Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in 
 - [ ] Fonts, graphics, audio and intro media are checked on actual Android hardware.
 - [ ] Only mark a scenario as supported after testing on the Odin 2 and a second Android device.
 
+## Display scaling and aspect ratio
+
+- [x] Confirm Android reports the live surface dimensions and display density to SDL whenever the surface is created or resized.
+- [x] Confirm touch-control positions use screen-relative coordinates; button sizes remain density-based and user-adjustable.
+- [x] Change Android frame presentation from forced stretching to SDL's aspect-preserving letterbox presentation. The game now scales to fit the display without distorting its original proportions; unused space is letterboxed only when the source and device aspect ratios differ.
+- [ ] Verify the title screen and gameplay on AYN Odin 2 and Samsung XCover 7, including readability, touch-control alignment and any letterbox bars.
+
 ## Priority 4 — Android quality-of-life features
 
 ### App switching and lifecycle pause/resume

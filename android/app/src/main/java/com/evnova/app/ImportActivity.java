@@ -653,11 +653,14 @@ public final class ImportActivity extends Activity {
         TextView label=new TextView(this);
         label.setText(title.equals("CLASSIC")&&revActive?"rEVisited":title+(ready?"  ✓":""));
         label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);
-        label.setTextSize(12);
+        // Use a compact condensed face for the longer rEV name so the final "d"
+        // remains visible beside the information icon on narrow handheld tiles.
+        label.setTextSize(title.equals("CLASSIC")&&revActive?10:12);
         label.setMaxLines(1);
+        label.setSingleLine(true);
         label.setGravity(Gravity.CENTER);
         label.setIncludeFontPadding(false);
-        label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        label.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
         titleRow.addView(label,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1f));
         label.setOnClickListener(selectTile);
         TextView info=new TextView(this);

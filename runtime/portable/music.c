@@ -184,7 +184,6 @@ static int SDLCALL decode(void* arg)
     SDL_AudioStream* conv = NULL;
     int ok = 0, input_eos = 0, output_eos = 0;
     int sample_rate = RATE, channels = 2;
-    SDL_AudioFormat sample_format = SDL_AUDIO_S16;
     char why[256] = "media extractor could not open the file";
 
     ex = AMediaExtractor_new();
@@ -201,9 +200,9 @@ static int SDLCALL decode(void* arg)
         if (audio)
         {
             input_format = f;
-            if (AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_SAMPLE_RATE, &sample_rate) == false)
+            if (!AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_SAMPLE_RATE, &sample_rate))
                 sample_rate = RATE;
-            if (AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_CHANNEL_COUNT, &channels) == false)
+            if (!AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_CHANNEL_COUNT, &channels))
                 channels = 2;
             if (AMediaExtractor_selectTrack(ex, i) != AMEDIA_OK)
             {
@@ -235,8 +234,8 @@ static int SDLCALL decode(void* arg)
         goto done;
     }
 
-    /* Android's audio decoders normally emit signed 16-bit PCM. Respect a reported
-     * float output format as well; SDL handles conversion to the game's S16 stereo. */
+    /* Android's default audio decoder output is signed 16-bit PCM. Keep to that
+     * baseline because PCM-encoding metadata is only available from API 28. */
     output_format = AMediaCodec_getOutputFormat(codec);
     if (output_format)
     {
@@ -245,9 +244,6 @@ static int SDLCALL decode(void* arg)
             sample_rate = v;
         if (AMediaFormat_getInt32(output_format, AMEDIAFORMAT_KEY_CHANNEL_COUNT, &v) && v > 0)
             channels = v;
-        if (AMediaFormat_getInt32(output_format, AMEDIAFORMAT_KEY_PCM_ENCODING, &v) &&
-            v == AMEDIAFORMAT_PCM_FLOAT)
-            sample_format = SDL_AUDIO_F32;
         AMediaFormat_delete(output_format);
         output_format = NULL;
     }
@@ -257,7 +253,7 @@ static int SDLCALL decode(void* arg)
         goto done;
     }
     {
-        SDL_AudioSpec from = { sample_format, channels, sample_rate };
+        SDL_AudioSpec from = { SDL_AUDIO_S16, channels, sample_rate };
         SDL_AudioSpec to = { SDL_AUDIO_S16, 2, RATE };
         conv = SDL_CreateAudioStream(&from, &to);
     }
@@ -323,17 +319,15 @@ static int SDLCALL decode(void* arg)
             AMediaFormat* f = AMediaCodec_getOutputFormat(codec);
             if (f)
             {
-                int rate, count, encoding;
+                int rate, count;
                 if (AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_SAMPLE_RATE, &rate) &&
                     AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_CHANNEL_COUNT, &count) &&
                     rate > 0 && count > 0 && count <= 8)
                 {
-                    if (AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_PCM_ENCODING, &encoding))
-                        sample_format = encoding == AMEDIAFORMAT_PCM_FLOAT ? SDL_AUDIO_F32 : SDL_AUDIO_S16;
                     if (rate != sample_rate || count != channels)
                     {
                         SDL_DestroyAudioStream(conv);
-                        SDL_AudioSpec from = { sample_format, count, rate };
+                        SDL_AudioSpec from = { SDL_AUDIO_S16, count, rate };
                         SDL_AudioSpec to = { SDL_AUDIO_S16, 2, RATE };
                         conv = SDL_CreateAudioStream(&from, &to);
                         sample_rate = rate;

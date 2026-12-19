@@ -76,10 +76,10 @@ static int spec_host(uint32_t spec, char* host, size_t n)
      * directory. EV Nova asks for "Nova Music.mp3" in its "Nova Files" directory;
      * treating the filename as a path relative to the game root loses that directory. */
     uint32_t parent = rd32(spec + 2);
-    if (parent && !strchr(path, '\\\\') && !strchr(path, '/'))
+    if (parent && !strchr(path, '\\') && !strchr(path, '/'))
     {
         char relative[320];
-        if (snprintf(relative, sizeof relative, "Nova Files\\\\%s", path) < (int)sizeof relative
+        if (snprintf(relative, sizeof relative, "Nova Files\\%s", path) < (int)sizeof relative
             && vfs_host_path(relative, host, n) && vf_stat(host, &st) && !st.is_dir)
             return 1;
     }

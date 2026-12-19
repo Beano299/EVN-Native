@@ -199,7 +199,7 @@ public final class ImportActivity extends Activity {
         addMode(modesRow,"CLASSIC","Original EV · Faithful Nova-engine port",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
         addMode(modesRow,"OVERRIDE","Second EV game · Faithful Nova-engine port",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
         TextView universeHint=new TextView(this);
-        universeHint.setText("Choose a universe, then PLAY. Use IMPORT ZIP to add its game files.");
+        universeHint.setText("Tap a universe artwork panel to launch. Manage game files in Android Settings / Import.");
         universeHint.setTextColor(0xFF9EB6C9);
         universeHint.setTextSize(10);
         universeHint.setGravity(Gravity.CENTER);
@@ -546,42 +546,6 @@ public final class ImportActivity extends Activity {
         tile.addView(desc,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(24)));
         desc.setOnClickListener(selectTile);
 
-        LinearLayout row=new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,dp(30));
-        rowParams.topMargin=dp(2);
-        tile.addView(row,rowParams);
-        Button launch=new Button(this);
-        launch.setText(ready?"PLAY NOW":"NOT INSTALLED");
-        launch.setAllCaps(false);
-        launch.setMinHeight(0);
-        launch.setMinimumHeight(0);
-        launch.setMinWidth(0);
-        launch.setMinimumWidth(0);
-        launch.setPadding(dp(2),0,dp(2),0);
-        launch.setTextSize(11);
-        launch.setTextColor(Color.WHITE);
-        launch.setEnabled(ready);
-        launch.setBackground(panelBackground(ready?0xFF176A9A:0xFF34485A));
-        row.addView(launch,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,0.8f));
-        launch.setOnClickListener(v->{if(!edition.equals(selectedEdition)){selectedEdition=edition;showScreen();}else launchGame(edition);});
-        Button add=new Button(this);
-        add.setText(ready?"REPLACE ZIP":"IMPORT ZIP");
-        add.setAllCaps(false);
-        add.setMinHeight(0);
-        add.setMinimumHeight(0);
-        add.setMinWidth(0);
-        add.setMinimumWidth(0);
-        add.setPadding(dp(2),0,dp(2),0);
-        add.setTextSize(10);
-        add.setTextColor(Color.WHITE);
-        add.setBackground(panelBackground(0xFF263F57));
-        LinearLayout.LayoutParams addParams=new LinearLayout.LayoutParams(
-            0,LinearLayout.LayoutParams.MATCH_PARENT,1.2f);
-        addParams.leftMargin=dp(5);
-        row.addView(add,addParams);
-        add.setOnClickListener(v->chooseZip(requestCode));
     }
 
 

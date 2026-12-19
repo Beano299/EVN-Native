@@ -785,10 +785,10 @@ static void pres_draw(void)
         SDL_GetWindowSizeInPixels(g_pres.win, &wpw, &wph);
         SDL_GetRenderLogicalPresentation(g_pres.r, &lw, &lh, &presentation);
         SDL_GetRenderLogicalPresentationRect(g_pres.r, &dst);
-        rt_log("[present] frame %d x %d; output %d x %d px; window %d x %d pt / %d x %d px; logical %d x %d mode %d; destination %.1f,%.1f %.1f x %.1f\\n",
+        rt_log("[present] frame %d x %d; output %d x %d px; window %d x %d pt / %d x %d px; logical %d x %d mode %d; destination %.1f,%.1f %.1f x %.1f\n",
                g_pres.w, g_pres.h, ow, oh, ww, wh, wpw, wph, lw, lh, (int)presentation,
                dst.x, dst.y, dst.w, dst.h);
-        rt_log("[present] %d x %d drawn into %d x %d pixels (%s)\\n", g_pres.w, g_pres.h, ow, oh,
+        rt_log("[present] %d x %d drawn into %d x %d pixels (%s)\n", g_pres.w, g_pres.h, ow, oh,
                ow == g_pres.w && oh == g_pres.h ? "one to one" : up ? "enlarged, sharp" : "shrunk, smoothed");
     }
     SDL_UpdateTexture(g_pres.tex, NULL, g_pres.px, g_pres.w * 4);
@@ -1055,12 +1055,12 @@ void user32_tap_virtual_key(int vk)
 {
     Wnd* w = main_wnd();
     if (!w || !w->sdl || vk <= 0 || vk >= 256) {
-        rt_log("[input] X2 virtual-key tap rejected: vk=%02x, window=%p\\n", vk, (void*)w);
+        rt_log("[input] X2 virtual-key tap rejected: vk=%02x, window=%p\n", vk, (void*)w);
         return;
     }
     uint16_t scan = scan_of_vk((uint32_t)vk);
     if (!scan) {
-        rt_log("[input] X2 virtual-key has no scan code: vk=%02x\\n", vk);
+        rt_log("[input] X2 virtual-key has no scan code: vk=%02x\n", vk);
         return;
     }
     if (g_tap_vk >= 0) {
@@ -1078,7 +1078,7 @@ void user32_tap_virtual_key(int vk)
          1u | ((uint32_t)(scan & 0xFFu) << 16));
     g_tap_vk = vk;
     g_tap_up_ns = rt_monotonic_ns() + 180000000u;
-    rt_log("[input] X2 injected VK=%02x DIK=%02x hwnd=%08x tid=%08x\\n", vk, scan, w->hwnd, w->tid);
+    rt_log("[input] X2 injected VK=%02x DIK=%02x hwnd=%08x tid=%08x\n", vk, scan, w->hwnd, w->tid);
 }
 
 /* the actions that are due, as SDL events the pump then takes like any other */
@@ -1093,7 +1093,7 @@ static void script_run(void)
                  1u | ((uint32_t)(scan & 0xFFu) << 16) | 0xC0000000u);
         g_keys[g_tap_vk] = 0;
         input_dik_key((uint8_t)scan, 0);
-        rt_log("[input] X2 released VK=%02x DIK=%02x\\n", g_tap_vk, scan);
+        rt_log("[input] X2 released VK=%02x DIK=%02x\n", g_tap_vk, scan);
         g_tap_vk = -1;
     }
     const char* path = script_path();

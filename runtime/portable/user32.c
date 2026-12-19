@@ -778,7 +778,17 @@ static void pres_draw(void)
         int up = ow >= g_pres.w && oh >= g_pres.h;
         SDL_SetTextureScaleMode(g_pres.tex, up ? SDL_SCALEMODE_PIXELART : SDL_SCALEMODE_LINEAR);
         g_pres.ow = ow, g_pres.oh = oh, g_pres.scaled = g_pres.tex;
-        rt_log("[present] %d x %d drawn into %d x %d pixels (%s)\n", g_pres.w, g_pres.h, ow, oh,
+        int ww = 0, wh = 0, wpw = 0, wph = 0, lw = 0, lh = 0;
+        SDL_FRect dst = { 0, 0, 0, 0 };
+        SDL_RendererLogicalPresentation presentation = SDL_LOGICAL_PRESENTATION_DISABLED;
+        SDL_GetWindowSize(g_pres.win, &ww, &wh);
+        SDL_GetWindowSizeInPixels(g_pres.win, &wpw, &wph);
+        SDL_GetRenderLogicalPresentation(g_pres.r, &lw, &lh, &presentation);
+        SDL_GetRenderLogicalPresentationRect(g_pres.r, &dst);
+        rt_log("[present] frame %d x %d; output %d x %d px; window %d x %d pt / %d x %d px; logical %d x %d mode %d; destination %.1f,%.1f %.1f x %.1f\\n",
+               g_pres.w, g_pres.h, ow, oh, ww, wh, wpw, wph, lw, lh, (int)presentation,
+               dst.x, dst.y, dst.w, dst.h);
+        rt_log("[present] %d x %d drawn into %d x %d pixels (%s)\\n", g_pres.w, g_pres.h, ow, oh,
                ow == g_pres.w && oh == g_pres.h ? "one to one" : up ? "enlarged, sharp" : "shrunk, smoothed");
     }
     SDL_UpdateTexture(g_pres.tex, NULL, g_pres.px, g_pres.w * 4);

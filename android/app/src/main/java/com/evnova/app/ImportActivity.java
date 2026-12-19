@@ -31,7 +31,7 @@ import java.util.Locale;
 import java.util.zip.*;
 
 public final class ImportActivity extends Activity {
-    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112, PICK_PILOT_IMPORT=4113, PICK_PILOT_EXPORT=4114, PICK_MAP=4115, PICK_OVERRIDE_MAP=4116;
+    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112, PICK_PILOT_IMPORT=4113, PICK_PILOT_EXPORT=4114, PICK_MAP=4115, PICK_OVERRIDE_MAP=4116, PICK_CLASSIC_MAP=4117, PICK_TRADERS_MAP=4118;
     private static final String NOVA="EV Nova";
     private static final String CLASSIC="EV Classic for Nova";
     private static final String OVERRIDE="EV Override for Nova";
@@ -247,13 +247,12 @@ public final class ImportActivity extends Activity {
                     (hasRev()?"✓  ":"＋  ")+"EV Classic Revisited (rEV 1.1)"+(hasRev()?"   INSTALLED":"   IMPORT ZIP"),
                     (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
                     (hasRevXL()?"✓  ":"＋  ")+"rEV XL Ships (optional)"+(hasRevXL()?"   INSTALLED":"   IMPORT ZIP"),
-                    "✦  EV Nova Galaxy Map   "+(hasMap(false)?"OPEN":"IMPORT PDF"),
-                    "✦  EV Override Galaxy Map   "+(hasMap(true)?"OPEN":"IMPORT IMAGE"),
+                    "✦  EV Maps  (4 maps available)",
                     "Import Pilots","Export Pilots","Open Android Settings","Back"},
                 new Runnable[]{
                     ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
                     ()->chooseZip(PICK_REV),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
-                    ()->openOrImportMap(false),()->openOrImportMap(true),
+                    ()->showMapMenu(),
                     ()->choosePilotEdition(false),()->choosePilotEdition(true),
                     ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
                         catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
@@ -299,17 +298,50 @@ public final class ImportActivity extends Activity {
         setContentView(root);
     }
 
-    private File mapFile(boolean override){return new File(new File(userFolder(),"Maps"),override?"EV Override Galaxy Map.png":"EV Nova Map.pdf");}
-    private boolean hasMap(boolean override){File f=mapFile(override);return f.isFile()&&f.length()>0;}
-    private void openOrImportMap(boolean override){
-        if(hasMap(override)){
-            startActivity(new Intent(this,MapActivity.class).putExtra("map.path",mapFile(override).getAbsolutePath()));
+    private File mapFile(String map){
+        String filename;
+        switch(map){
+            case "classic": filename="EV Map.pdf"; break;
+            case "override": filename="EV map overdrive.png"; break;
+            case "traders": filename="EVN_Galactic_Trader's_Map.webp.png"; break;
+            default: filename="EV Nova Map.pdf"; break;
+        }
+        return new File(new File(userFolder(),"Maps"),filename);
+    }
+    private boolean hasMap(String map){File f=mapFile(map);return f.isFile()&&f.length()>0;}
+    private void showMapMenu(){
+        showStyledMenu("EV MAP LIBRARY",
+            new String[]{
+                (hasMap("nova")?"✓  ":"✦  ")+"EV Nova Galaxy Map"+(hasMap("nova")?"   OPEN":"   IMPORT PDF"),
+                (hasMap("classic")?"✓  ":"✦  ")+"Original EV / Classic Map"+(hasMap("classic")?"   OPEN":"   IMPORT PDF"),
+                (hasMap("override")?"✓  ":"✦  ")+"EV Override Galaxy Map"+(hasMap("override")?"   OPEN":"   IMPORT IMAGE"),
+                (hasMap("traders")?"✓  ":"✦  ")+"Galactic Trader's Map"+(hasMap("traders")?"   OPEN":"   IMPORT IMAGE"),
+                "Back"},
+            new Runnable[]{
+                ()->openOrImportMap("nova"),()->openOrImportMap("classic"),
+                ()->openOrImportMap("override"),()->openOrImportMap("traders"),()->{}});
+    }
+    private int mapRequestCode(String map){
+        if("classic".equals(map))return PICK_CLASSIC_MAP;
+        if("override".equals(map))return PICK_OVERRIDE_MAP;
+        if("traders".equals(map))return PICK_TRADERS_MAP;
+        return PICK_MAP;
+    }
+    private String mapForRequest(int requestCode){
+        if(requestCode==PICK_CLASSIC_MAP)return "classic";
+        if(requestCode==PICK_OVERRIDE_MAP)return "override";
+        if(requestCode==PICK_TRADERS_MAP)return "traders";
+        return "nova";
+    }
+    private void openOrImportMap(String map){
+        if(hasMap(map)){
+            startActivity(new Intent(this,MapActivity.class).putExtra("map.path",mapFile(map).getAbsolutePath()));
             return;
         }
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType(override?"image/*":"application/pdf");
-        startActivityForResult(intent,override?PICK_OVERRIDE_MAP:PICK_MAP);
+        intent.setType(("nova".equals(map)||"classic".equals(map))?"application/pdf":"image/*");
+        startActivityForResult(intent,mapRequestCode(map));
     }
 
     private String gameMenuLabel(String title,boolean installed){return (installed?"✓  ":"＋  ")+title+" Game Files"+(installed?"   INSTALLED":"   NOT INSTALLED");}
@@ -766,22 +798,22 @@ public final class ImportActivity extends Activity {
         super.onActivityResult(requestCode,resultCode,data);
         if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();
-        if(requestCode==PICK_MAP||requestCode==PICK_OVERRIDE_MAP){
-            final boolean overrideMap=requestCode==PICK_OVERRIDE_MAP;
+        if(requestCode==PICK_MAP||requestCode==PICK_OVERRIDE_MAP||requestCode==PICK_CLASSIC_MAP||requestCode==PICK_TRADERS_MAP){
+            final String map=mapForRequest(requestCode);
             statusMessage="Importing galaxy map…";showScreen();
             new Thread(()->{
                 try{
-                    File destination=mapFile(overrideMap);
+                    File destination=mapFile(map);
                     File parent=destination.getParentFile();
                     if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create the Maps folder.");
                     try(InputStream in=new BufferedInputStream(getContentResolver().openInputStream(uri));
                         OutputStream out=new BufferedOutputStream(new FileOutputStream(destination))){
-                        if(in==null)throw new Exception("Cannot read the selected PDF.");
+                        if(in==null)throw new Exception("Cannot read the selected map.");
                         byte[] buffer=new byte[32768];int n;
                         while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
                     }
-                    if(!hasMap(overrideMap))throw new Exception("The selected map file is empty.");
-                    statusMessage=overrideMap?"Override galaxy map imported.":"Nova galaxy map imported.";
+                    if(!hasMap(map))throw new Exception("The selected map file is empty.");
+                    statusMessage="Map saved: "+destination.getName();
                 }catch(Exception e){statusMessage="Map import failed: "+e.getMessage();}
                 runOnUiThread(this::showScreen);
             },"EVNova-Map-Import").start();

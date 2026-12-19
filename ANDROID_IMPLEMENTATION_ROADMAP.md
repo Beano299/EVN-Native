@@ -53,3 +53,19 @@ Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in 
 - [ ] Touch and physical controls work in menus and gameplay.
 - [ ] Fonts, graphics, audio and intro media are checked on actual Android hardware.
 - [ ] Only mark a scenario as supported after testing on the Odin 2 and a second Android device.
+
+## Priority 4 — Android quality-of-life features
+
+### App switching and lifecycle pause/resume
+
+- [x] Confirm the Android/SDL lifecycle path pauses the native game when the app is backgrounded: SDLActivity calls `pauseNativeThread()` from `onPause()` on normal single-window devices, and from `onStop()` on multi-window devices.
+- [x] Confirm the EV Nova activity releases held gamepad inputs and closes transient map/route controls in `onPause()`.
+- [ ] Test on AYN Odin 2 and Samsung XCover 7: switch to Home/another app and return; verify gameplay remains paused while backgrounded, resumes cleanly, and no controls remain stuck.
+- [ ] Decide whether an explicit in-game pause overlay is needed in addition to SDL's native pause.
+
+### Save system and remaining options
+
+- [ ] Inspect the native game's pilot/save architecture before implementing Quick Save, Quick Load, multiple slots or automatic save on return to launcher.
+- [ ] Verify audio mixing paths before adding separate music/SFX volume and mute controls.
+- [ ] Verify rendering paths before adding enhanced contrast and sharper graphics options.
+- [ ] Add built-in help/controls guide and richer descriptions/artwork for each selectable game scenario.

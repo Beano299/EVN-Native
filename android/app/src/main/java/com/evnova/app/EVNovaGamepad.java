@@ -357,6 +357,13 @@ public final class EVNovaGamepad {
         SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, pointerX, pointerY, false);
     }
 
+    /** Open the same saved gamepad configuration from the launcher. */
+    public static void showLauncherSettings(Activity host) {
+        if (host == null) return;
+        EVNovaGamepad editor = new EVNovaGamepad(host);
+        editor.showSettings(host);
+    }
+
     // ---- native Android settings dialog ------------------------------------------------
     public void showSettings(Context ctx) {
         final float d = ctx.getResources().getDisplayMetrics().density;

@@ -41,7 +41,31 @@ public final class ImportActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        installBundledMaps();
         showScreen();
+    }
+
+    /** Copy read-only map assets into private app storage on first launch/update. */
+    private void installBundledMaps(){
+        final String[] maps={
+            "EV Nova Map.pdf",
+            "EV Map.pdf",
+            "EV map overdrive.png",
+            "EVN_Galactic_Trader's_Map.webp.png"
+        };
+        File folder=new File(userFolder(),"Maps");
+        if(!folder.exists()&&!folder.mkdirs())return;
+        for(String name:maps){
+            File target=new File(folder,name);
+            if(target.isFile()&&target.length()>0)continue;
+            try(InputStream in=new BufferedInputStream(getAssets().open("maps/"+name));
+                OutputStream out=new BufferedOutputStream(new FileOutputStream(target))){
+                byte[] buffer=new byte[32768];int n;
+                while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+            }catch(Exception ignored){
+                // Assets not bundled in this development build yet; manual import remains available.
+            }
+        }
     }
 
     private File gameFolder(){return new File(getExternalFilesDir(null),"EV Nova");}

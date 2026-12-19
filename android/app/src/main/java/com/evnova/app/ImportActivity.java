@@ -262,6 +262,7 @@ public final class ImportActivity extends Activity {
                     ()->{}
                 });
         });
+        addCommand(commandPanel,"✦   EV Maps Library",0xFF126A98,()->showMapMenu());
         addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->{
             showStyledMenu("ANDROID SETTINGS / IMPORT",
                 new String[]{
@@ -271,12 +272,10 @@ public final class ImportActivity extends Activity {
                     (hasRev()?"✓  ":"＋  ")+"EV Classic Revisited (rEV 1.1)"+(hasRev()?"   INSTALLED":"   IMPORT ZIP"),
                     (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
                     (hasRevXL()?"✓  ":"＋  ")+"rEV XL Ships (optional)"+(hasRevXL()?"   INSTALLED":"   IMPORT ZIP"),
-                    "✦  EV Maps  (4 maps available)",
                     "Import Pilots","Export Pilots","Open Android Settings","Back"},
                 new Runnable[]{
                     ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
                     ()->chooseZip(PICK_REV),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
-                    ()->showMapMenu(),
                     ()->choosePilotEdition(false),()->choosePilotEdition(true),
                     ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
                         catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},

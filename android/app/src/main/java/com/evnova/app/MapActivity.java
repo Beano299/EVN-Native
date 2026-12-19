@@ -12,6 +12,9 @@ import android.os.Bundle;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.graphics.drawable.GradientDrawable;
 import android.widget.Toast;
 import android.os.ParcelFileDescriptor;
 import java.io.File;
@@ -46,7 +49,27 @@ public final class MapActivity extends Activity {
                 pageBitmap=BitmapFactory.decodeFile(path);
                 if(pageBitmap==null)throw new Exception("The image could not be decoded.");
             }
-            setContentView(new MapCanvas());
+            FrameLayout root=new FrameLayout(this);
+            root.addView(new MapCanvas(),new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT));
+            Button back=new Button(this);
+            back.setText("←  BACK TO MAPS");
+            back.setAllCaps(false);
+            back.setTextColor(Color.WHITE);
+            back.setTextSize(13f);
+            back.setPadding(22,4,22,4);
+            GradientDrawable buttonBg=new GradientDrawable();
+            buttonBg.setColor(0xEE103653);
+            buttonBg.setCornerRadius(18f);
+            buttonBg.setStroke(2,0xFF20C9F5);
+            back.setBackground(buttonBg);
+            FrameLayout.LayoutParams backParams=new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP|android.view.Gravity.START);
+            backParams.setMargins(18,18,0,0);
+            root.addView(back,backParams);
+            back.setOnClickListener(v->finish());
+            setContentView(root);
         } catch(Exception e) {
             Toast.makeText(this,"Could not open galaxy map: "+e.getMessage(),Toast.LENGTH_LONG).show();
             finish();

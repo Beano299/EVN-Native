@@ -155,47 +155,38 @@ public final class EVNovaActivity extends SDLActivity {
 
     public static void showControllerDiagnostics(Context context) {
         StringBuilder report = new StringBuilder();
-        report.append("ANDROID INPUT DEVICES\
-");
+        report.append("ANDROID INPUT DEVICES\n");
         int[] ids = InputDevice.getDeviceIds();
-        if (ids.length == 0) report.append("No Android input devices reported.\
-");
+        if (ids.length == 0) report.append("No Android input devices reported.\n");
         for (int id : ids) {
             InputDevice device = InputDevice.getDevice(id);
             if (device == null) continue;
-            report.append("\
-").append(device.getName())
-                    .append("\
- id=").append(id)
+            report.append("\n").append(device.getName())
+                    .append("\n id=").append(id)
                     .append(" sources=0x").append(Integer.toHexString(device.getSources()))
                     .append(" vendor=").append(device.getVendorId())
                     .append(" product=").append(device.getProductId())
                     .append(" external=").append(device.isExternal());
             List<InputDevice.MotionRange> ranges = device.getMotionRanges();
             for (InputDevice.MotionRange range : ranges) {
-                report.append("\
-  ").append(MotionEvent.axisToString(range.getAxis()))
+                report.append("\n  ").append(MotionEvent.axisToString(range.getAxis()))
                         .append(" min=").append(range.getMin())
                         .append(" max=").append(range.getMax())
                         .append(" flat=").append(range.getFlat());
             }
-            report.append('\
-');
+            report.append('\\n');
         }
-        report.append("\
-RECENT CONTROLLER EVENTS\
-");
+        report.append("\nRECENT CONTROLLER EVENTS\n");
         synchronized (EVNovaActivity.class) {
             report.append(controllerEvents.length() == 0
-                    ? "No controller key or joystick motion events captured yet.\
-"
+                    ? "No controller key or joystick motion events captured yet.\n"
                     : controllerEvents.toString());
         }
 
-
         LinearLayout panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(diagDp(context, 16), diagDp(context, 14), diagDp(context, 16), diagDp(context, 14));
+        panel.setPadding(diagDp(context, 16), diagDp(context, 14),
+                diagDp(context, 16), diagDp(context, 14));
         android.graphics.drawable.GradientDrawable panelBg =
                 new android.graphics.drawable.GradientDrawable();
         panelBg.setColor(0xFF071A2D);
@@ -222,7 +213,8 @@ RECENT CONTROLLER EVENTS\
         output.setTextIsSelectable(true);
         output.setTextSize(12);
         output.setTypeface(android.graphics.Typeface.MONOSPACE);
-        output.setPadding(diagDp(context, 12), diagDp(context, 12), diagDp(context, 12), diagDp(context, 12));
+        output.setPadding(diagDp(context, 12), diagDp(context, 12),
+                diagDp(context, 12), diagDp(context, 12));
         scroll.addView(output, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
@@ -245,6 +237,7 @@ RECENT CONTROLLER EVENTS\
         actionBg.setCornerRadius(diagDp(context, 7));
         actionBg.setStroke(diagDp(context, 1), 0xFF20C9F5);
         copy.setBackground(actionBg);
+
         Button close = new Button(context);
         close.setText("Close");
         close.setAllCaps(false);
@@ -256,6 +249,7 @@ RECENT CONTROLLER EVENTS\
         closeBg.setCornerRadius(diagDp(context, 7));
         closeBg.setStroke(diagDp(context, 1), 0xFF20C9F5);
         close.setBackground(closeBg);
+
         LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(
                 0, diagDp(context, 46), 1f);
         actionParams.leftMargin = diagDp(context, 4);
@@ -283,7 +277,8 @@ RECENT CONTROLLER EVENTS\
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             int width = context.getResources().getDisplayMetrics().widthPixels;
             int height = context.getResources().getDisplayMetrics().heightPixels;
-            dialog.getWindow().setLayout(Math.min(width - diagDp(context, 32), diagDp(context, 620)),
+            dialog.getWindow().setLayout(Math.min(width - diagDp(context, 32),
+                    diagDp(context, 620)),
                     Math.min((int) (height * 0.82f), diagDp(context, 680)));
         }
     }

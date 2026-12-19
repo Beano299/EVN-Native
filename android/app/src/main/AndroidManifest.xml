@@ -15,6 +15,7 @@
             android:exported="false"
             android:screenOrientation="landscape"
             android:launchMode="singleTask" />
+        <activity android:name="com.evnova.app.MapActivity" android:exported="false" android:screenOrientation="landscape" />
         <activity
             android:name="com.evnova.app.ImportActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"

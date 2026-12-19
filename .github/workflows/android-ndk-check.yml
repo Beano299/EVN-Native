@@ -2,7 +2,7 @@ name: Android NDK compatibility check
 
 on:
   push:
-    branches: [android/odin2-native]
+    branches: [android/odin2-native, feature/multiple-controller-profiles]
   pull_request:
     branches: [android/odin2-native]
   workflow_dispatch:

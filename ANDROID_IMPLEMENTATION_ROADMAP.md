@@ -45,6 +45,38 @@ Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in 
 - [ ] Retain the included rEV graphics licence and required creator credits in any redistributed package.
 - [ ] Test each add-on combination for resource conflicts, startup stability and gameplay.
 
+## Priority 4 — Quality-of-life options requested for Android
+
+Status notes below are based on the current Android source review. A planned item is not complete until it is implemented and verified on-device.
+
+### Controller profiles and feedback
+
+- [ ] Add multiple named controller profiles (for example AYN Odin 2 and Bluetooth controller profiles). The current `EVNovaGamepad` stores one set of bindings and settings in the shared `evnova_gamepad` preferences; preserve the existing default profile and add profile selection/import-safe storage.
+- [ ] Add controller vibration on/off. First verify Android device vibration support and whether the connected controller exposes a usable rumble interface; show the option only where it can work.
+
+### Display
+
+- [ ] Add an enhanced-contrast display option. First identify whether the game renderer exposes a safe palette/shader/filter hook; avoid changing original game assets.
+- [ ] Add a sharper-graphics option. Audit the renderer, scaling and texture filtering paths first, then expose only settings that produce a measurable improvement without breaking the original pixel/art style.
+
+### Saves and session handling
+
+- [ ] Investigate and implement Quick Save / Quick Load if the native game engine exposes a safe save-state or pilot-save operation. Do not assume Android can safely snapshot the running game.
+- [ ] Add multiple selectable save slots, keeping each game's/scenario's pilot data separate. Existing launcher pilot import/export is present, but it is not an in-game quick-save or slot manager.
+- [ ] Add an automatic save when returning to the launcher, only after a reliable engine save hook exists; avoid overwriting a good save on an unsafe or failed exit.
+- [ ] Verify pause/resume when the app loses focus or the user switches apps. Android/SDL lifecycle callbacks exist in the platform layer, but gameplay pause behaviour has not yet been confirmed; test focus loss, app switching, screen-off and return-to-game on both target devices.
+
+### Audio
+
+- [ ] Add separate music and sound-effects volume controls if the engine exposes separate audio channels/buses. Audit the native audio mixer first.
+- [ ] Add a mute option. Persist it per game/scenario and ensure it does not interfere with Android system volume or audio focus.
+
+### Help and launcher presentation
+
+- [ ] Add a built-in help and controls guide covering touch controls, gamepad mappings, menus, targeting, landing, map and hyper-jump actions.
+- [x] Launcher cover artwork is already present for NOVA, CLASSIC and OVERRIDE (`nova_cover.webp`, `classic_cover.webp`, and `override_cover.webp`).
+- [ ] Add fuller game/scenario descriptions alongside the existing cover artwork. Keep the current artwork and launcher layout; descriptions should identify each edition and its installed/available status.
+
 ## Acceptance checks
 
 - [ ] Each scenario launches independently from the in-app selector.

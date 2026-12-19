@@ -35,6 +35,21 @@ public final class EVNovaActivity extends SDLActivity {
         return new String[] { edition };
     }
 
+    /** Configure the native edition manager to use the same private folder as the ZIP importer. */
+    private static native boolean nativeConfigurePaths(String userFolder, String edition);
+
+    @Override
+    protected void main() {
+        String edition = getIntent() != null
+                ? getIntent().getStringExtra("evnova.edition") : null;
+        if (edition == null || edition.trim().isEmpty()) edition = DEFAULT_EDITION;
+        String userFolder = getFilesDir().getAbsolutePath() + "/evn-user";
+        if (!nativeConfigurePaths(userFolder, edition)) {
+            android.util.Log.e("EVNova", "Could not configure native game edition paths");
+        }
+        super.main();
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);

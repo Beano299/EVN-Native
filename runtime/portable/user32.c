@@ -764,9 +764,11 @@ static void pres_draw(void)
          * frame to fit the available display and letterboxes only when the ratios differ. */
         SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     }
-    /* Reapply after window changes so SDL recalculates the fitted destination rectangle
-     * when Android changes the available display size or aspect ratio. */
+    /* Android can enter fullscreen after the presenter is first created. Reapply the
+     * aspect-preserving presentation so SDL recalculates the fitted destination rectangle. */
+#if defined(__ANDROID__)
     SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+#endif
     /* enlarged (the game's 1920 on a Retina screen's 3840, say): sharp pixels, as on the game's own
      * screen, not smoothed; shrunk (a small window): smoothed */
     int ow = 0, oh = 0;

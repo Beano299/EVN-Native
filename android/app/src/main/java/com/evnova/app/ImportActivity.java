@@ -43,7 +43,40 @@ public final class ImportActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         installBundledMaps();
+        // Earlier importer builds extracted the ZIP's named top-level folder
+        // inside another folder with the same name. Merge those files into the
+        // edition root expected by the native edition manager.
+        try {
+            normalizeEditionFolder(CLASSIC);
+            normalizeEditionFolder(OVERRIDE);
+        } catch (Exception e) {
+            statusMessage = "Edition folder repair needs attention: " + e.getMessage();
+        }
         showScreen();
+    }
+
+    private void normalizeEditionFolder(String edition) throws Exception {
+        File root = editionFolder(edition);
+        File nested = new File(root, edition);
+        if (!nested.isDirectory()) return;
+        mergeEditionContents(nested, root);
+        deleteTree(nested);
+    }
+
+    private void mergeEditionContents(File source, File destination) throws Exception {
+        File[] entries = source.listFiles();
+        if (entries == null) throw new Exception("Cannot read " + source.getName());
+        if (!destination.exists() && !destination.mkdirs())
+            throw new Exception("Cannot create " + destination.getName());
+        for (File entry : entries) {
+            File target = new File(destination, entry.getName());
+            if (entry.isDirectory()) {
+                mergeEditionContents(entry, target);
+            } else if (!target.exists()) {
+                copyFile(entry, target);
+            }
+            // Keep any already-installed top-level file when names conflict.
+        }
     }
 
     @Override protected void onResume() {
@@ -938,8 +971,12 @@ public final class ImportActivity extends Activity {
                     statusMessage="EV Nova Community Edition imported. You can now play it or install the other games.";
                 }else if(requestCode==PICK_CLASSIC||requestCode==PICK_OVERRIDE){
                     String edition=requestCode==PICK_CLASSIC?CLASSIC:OVERRIDE;
-                    File dest=editionFolder(edition);if(!dest.exists()&&!dest.mkdirs())throw new Exception("Cannot create the game folder.");
-                    extractZip(uri,dest);
+                    File root=userFolder();if(!root.exists()&&!root.mkdirs())throw new Exception("Cannot create the game folder.");
+                    // The supplied Classic and Override archives already contain
+                    // their edition-named root directory; extract beside it, not
+                    // inside a second directory with the same name.
+                    extractZip(uri,root);
+                    normalizeEditionFolder(edition);
                     if(!hasEdition(edition))throw new Exception("The ZIP does not contain a valid .nplay or Nova Files folder.");
                     statusMessage=edition+" imported successfully.";
                 }else if(requestCode==PICK_REV){

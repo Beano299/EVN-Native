@@ -38,12 +38,23 @@ public final class ImportActivity extends Activity {
     private String statusMessage="Import your legally obtained game ZIPs to get started.";
     private String pilotEdition=NOVA;
     private String selectedEdition=NOVA;
+    private boolean reopenMapMenuOnReturn=false;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         installBundledMaps();
         showScreen();
     }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if(reopenMapMenuOnReturn) {
+            reopenMapMenuOnReturn=false;
+            showMapMenu();
+        }
+    }
+
+
 
     /** Copy read-only map assets into private app storage on first launch/update. */
     private void installBundledMaps(){
@@ -358,6 +369,7 @@ public final class ImportActivity extends Activity {
     }
     private void openOrImportMap(String map){
         if(hasMap(map)){
+            reopenMapMenuOnReturn=true;
             startActivity(new Intent(this,MapActivity.class).putExtra("map.path",mapFile(map).getAbsolutePath()));
             return;
         }

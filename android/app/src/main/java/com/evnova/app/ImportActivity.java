@@ -341,9 +341,14 @@ public final class ImportActivity extends Activity {
             LinearLayout.LayoutParams.MATCH_PARENT,dp(38)));
 
         addCommand(commandPanel,"▶   Continue / Launch Game",0xFF126A98,()->{
-            if(hasGameFiles()) launchGame(NOVA);
-            else if(hasEdition(CLASSIC)) launchGame(CLASSIC);
-            else if(hasEdition(OVERRIDE)) launchGame(OVERRIDE);
+            // Continue honours the last selected universe; an installed Nova must
+            // never override a selected Classic or Override edition.
+            if(NOVA.equals(selectedEdition) && hasGameFiles()) launchGame(NOVA);
+            else if(CLASSIC.equals(selectedEdition) && hasEdition(CLASSIC)) launchGame(CLASSIC);
+            else if(OVERRIDE.equals(selectedEdition) && hasEdition(OVERRIDE)) launchGame(OVERRIDE);
+            else if(hasEdition(CLASSIC)) { selectedEdition=CLASSIC; launchGame(CLASSIC); }
+            else if(hasEdition(OVERRIDE)) { selectedEdition=OVERRIDE; launchGame(OVERRIDE); }
+            else if(hasGameFiles()) { selectedEdition=NOVA; launchGame(NOVA); }
             else chooseZip(PICK_NOVA);
         });
         addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->{

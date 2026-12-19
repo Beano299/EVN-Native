@@ -7,9 +7,10 @@ import android.content.Context;
 import android.os.Bundle;
 import android.view.InputDevice;
 import android.view.KeyEvent;
-import android.view.MotionEvent;\nimport android.widget.Button;
+import android.view.MotionEvent;
+import android.widget.Button;
 import android.view.ViewGroup;
-import android.widget.LinearLayout;\nimport android.graphics.Color;\nimport android.graphics.drawable.GradientDrawable;\nimport android.view.Gravity;
+import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -48,7 +49,8 @@ public final class EVNovaActivity extends SDLActivity {
     }
 
     private static synchronized void addControllerEvent(String line) {
-        controllerEvents.append(line).append('\n');
+        controllerEvents.append(line).append('
+');
         if (controllerEvents.length() > MAX_EVENT_CHARS) {
             controllerEvents.delete(0, controllerEvents.length() - MAX_EVENT_CHARS);
         }
@@ -147,48 +149,58 @@ public final class EVNovaActivity extends SDLActivity {
                 || (source & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD;
     }
 
+    private static int diagDp(Context context, int value) {
+        return (int) (value * context.getResources().getDisplayMetrics().density + 0.5f);
+    }
+
     public static void showControllerDiagnostics(Context context) {
         StringBuilder report = new StringBuilder();
-        report.append("ANDROID INPUT DEVICES\\n");
+        report.append("ANDROID INPUT DEVICES\
+");
         int[] ids = InputDevice.getDeviceIds();
-        if (ids.length == 0) report.append("No Android input devices reported.\\n");
+        if (ids.length == 0) report.append("No Android input devices reported.\
+");
         for (int id : ids) {
             InputDevice device = InputDevice.getDevice(id);
             if (device == null) continue;
-            report.append("\\n").append(device.getName())
-                    .append("\\n id=").append(id)
+            report.append("\
+").append(device.getName())
+                    .append("\
+ id=").append(id)
                     .append(" sources=0x").append(Integer.toHexString(device.getSources()))
                     .append(" vendor=").append(device.getVendorId())
                     .append(" product=").append(device.getProductId())
                     .append(" external=").append(device.isExternal());
             List<InputDevice.MotionRange> ranges = device.getMotionRanges();
             for (InputDevice.MotionRange range : ranges) {
-                report.append("\\n  ").append(MotionEvent.axisToString(range.getAxis()))
+                report.append("\
+  ").append(MotionEvent.axisToString(range.getAxis()))
                         .append(" min=").append(range.getMin())
                         .append(" max=").append(range.getMax())
                         .append(" flat=").append(range.getFlat());
             }
-            report.append('\\n');
+            report.append('\
+');
         }
-        report.append("\\nRECENT CONTROLLER EVENTS\\n");
+        report.append("\
+RECENT CONTROLLER EVENTS\
+");
         synchronized (EVNovaActivity.class) {
             report.append(controllerEvents.length() == 0
-                    ? "No controller key or joystick motion events captured yet.\\n"
+                    ? "No controller key or joystick motion events captured yet.\
+"
                     : controllerEvents.toString());
         }
 
-        float density = context.getResources().getDisplayMetrics().density;
-        int pad = (int) (16 * density + 0.5f);
-        java.util.function.IntFunction<Integer> dp = value -> (int) (value * density + 0.5f);
 
         LinearLayout panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp.apply(16), dp.apply(14), dp.apply(16), dp.apply(14));
+        panel.setPadding(diagDp(context, 16), diagDp(context, 14), diagDp(context, 16), diagDp(context, 14));
         android.graphics.drawable.GradientDrawable panelBg =
                 new android.graphics.drawable.GradientDrawable();
         panelBg.setColor(0xFF071A2D);
-        panelBg.setCornerRadius(dp.apply(10));
-        panelBg.setStroke(dp.apply(2), 0xFF20C9F5);
+        panelBg.setCornerRadius(diagDp(context, 10));
+        panelBg.setStroke(diagDp(context, 2), 0xFF20C9F5);
         panel.setBackground(panelBg);
 
         TextView heading = new TextView(context);
@@ -198,7 +210,7 @@ public final class EVNovaActivity extends SDLActivity {
         heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         heading.setGravity(android.view.Gravity.CENTER);
         panel.addView(heading, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp.apply(38)));
+                LinearLayout.LayoutParams.MATCH_PARENT, diagDp(context, 38)));
 
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
@@ -210,13 +222,13 @@ public final class EVNovaActivity extends SDLActivity {
         output.setTextIsSelectable(true);
         output.setTextSize(12);
         output.setTypeface(android.graphics.Typeface.MONOSPACE);
-        output.setPadding(dp.apply(12), dp.apply(12), dp.apply(12), dp.apply(12));
+        output.setPadding(diagDp(context, 12), diagDp(context, 12), diagDp(context, 12), diagDp(context, 12));
         scroll.addView(output, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
-        scrollParams.topMargin = dp.apply(8);
-        scrollParams.bottomMargin = dp.apply(8);
+        scrollParams.topMargin = diagDp(context, 8);
+        scrollParams.bottomMargin = diagDp(context, 8);
         panel.addView(scroll, scrollParams);
 
         LinearLayout actions = new LinearLayout(context);
@@ -230,8 +242,8 @@ public final class EVNovaActivity extends SDLActivity {
         android.graphics.drawable.GradientDrawable actionBg =
                 new android.graphics.drawable.GradientDrawable();
         actionBg.setColor(0xFF103653);
-        actionBg.setCornerRadius(dp.apply(7));
-        actionBg.setStroke(dp.apply(1), 0xFF20C9F5);
+        actionBg.setCornerRadius(diagDp(context, 7));
+        actionBg.setStroke(diagDp(context, 1), 0xFF20C9F5);
         copy.setBackground(actionBg);
         Button close = new Button(context);
         close.setText("Close");
@@ -241,16 +253,16 @@ public final class EVNovaActivity extends SDLActivity {
         android.graphics.drawable.GradientDrawable closeBg =
                 new android.graphics.drawable.GradientDrawable();
         closeBg.setColor(0xFF263F57);
-        closeBg.setCornerRadius(dp.apply(7));
-        closeBg.setStroke(dp.apply(1), 0xFF20C9F5);
+        closeBg.setCornerRadius(diagDp(context, 7));
+        closeBg.setStroke(diagDp(context, 1), 0xFF20C9F5);
         close.setBackground(closeBg);
         LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(
-                0, dp.apply(46), 1f);
-        actionParams.leftMargin = dp.apply(4);
-        actionParams.rightMargin = dp.apply(4);
+                0, diagDp(context, 46), 1f);
+        actionParams.leftMargin = diagDp(context, 4);
+        actionParams.rightMargin = diagDp(context, 4);
         actions.addView(copy, actionParams);
         actions.addView(close, new LinearLayout.LayoutParams(
-                0, dp.apply(46), 1f));
+                0, diagDp(context, 46), 1f));
         panel.addView(actions);
 
         AlertDialog dialog = new AlertDialog.Builder(context).create();
@@ -271,8 +283,8 @@ public final class EVNovaActivity extends SDLActivity {
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             int width = context.getResources().getDisplayMetrics().widthPixels;
             int height = context.getResources().getDisplayMetrics().heightPixels;
-            dialog.getWindow().setLayout(Math.min(width - dp.apply(32), dp.apply(620)),
-                    Math.min((int) (height * 0.82f), dp.apply(680)));
+            dialog.getWindow().setLayout(Math.min(width - diagDp(context, 32), diagDp(context, 620)),
+                    Math.min((int) (height * 0.82f), diagDp(context, 680)));
         }
     }
 }

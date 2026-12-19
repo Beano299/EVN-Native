@@ -657,7 +657,7 @@ public final class ImportActivity extends Activity {
         label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);
         // Use a compact condensed face for the longer rEV name so the final "d"
         // remains visible beside the information icon on narrow handheld tiles.
-        label.setTextSize(title.equals("CLASSIC")&&revActive?10:12);
+        label.setTextSize((title.equals("CLASSIC")&&revActive)||title.equals("OVERRIDE")?10:12);
         label.setMaxLines(1);
         label.setSingleLine(true);
         label.setGravity(Gravity.CENTER);

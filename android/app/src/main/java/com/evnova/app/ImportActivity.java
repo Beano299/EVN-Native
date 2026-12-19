@@ -407,6 +407,60 @@ public final class ImportActivity extends Activity {
         return bitmap;
     }
 
+    /** Short, source-grounded descriptions shown from each universe tile's info icon. */
+    private void showModeInfo(String title){
+        String heading;
+        String body;
+        if("NOVA".equals(title)){
+            heading="EV NOVA COMMUNITY EDITION";
+            body="EV Nova Community Edition is the community edition build of EV Nova. Its release notes describe compatibility updates and improved display handling, including configurable resolution, experimental interface scaling and improved image scaling.";
+        }else if("CLASSIC".equals(title)){
+            heading="ESCAPE VELOCITY CLASSIC";
+            body="EV Classic for Nova is a port of Ambrosia Software's original Escape Velocity to the EV Nova engine. It is designed to look and feel as close to the original game as possible.";
+        }else{
+            heading="EV OVERRIDE";
+            body="EV Override for Nova is a port of Ambrosia Software's EV Override to the EV Nova engine. EV Override is the second game in the EV series, and this port is designed to look and feel as close to the original as possible.";
+        }
+
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18),dp(16),dp(18),dp(12));
+        panel.setBackground(panelBackground(0xFF071A2D));
+        TextView titleView=new TextView(this);
+        titleView.setText(heading);
+        titleView.setTextColor(0xFF75DDFB);
+        titleView.setTextSize(16);
+        titleView.setTypeface(Typeface.DEFAULT_BOLD);
+        titleView.setGravity(Gravity.CENTER);
+        panel.addView(titleView,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(36)));
+        TextView description=new TextView(this);
+        description.setText(body);
+        description.setTextColor(0xFFEAF3FA);
+        description.setTextSize(14);
+        description.setLineSpacing(dp(3),1f);
+        description.setPadding(0,dp(10),0,dp(12));
+        panel.addView(description,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+        Button close=new Button(this);
+        close.setText("CLOSE");
+        close.setAllCaps(false);
+        close.setTextColor(Color.WHITE);
+        close.setBackground(panelBackground(0xFF174D72));
+        panel.addView(close,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(44)));
+        AlertDialog dialog=new AlertDialog.Builder(this).create();
+        close.setOnClickListener(v->dialog.dismiss());
+        dialog.setView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int maxWidth=Math.min(getResources().getDisplayMetrics().widthPixels-dp(40),dp(520));
+            dialog.getWindow().setLayout(maxWidth,LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
     private void addMode(LinearLayout card,String title,String subtitle,String edition,boolean ready,int requestCode){
         LinearLayout tile=new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
@@ -453,6 +507,11 @@ public final class ImportActivity extends Activity {
         tile.addView(cover,coverParams);
         cover.setOnClickListener(selectTile);
 
+        LinearLayout titleRow=new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        tile.addView(titleRow,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(22)));
         TextView label=new TextView(this);
         label.setText(title+(ready?"  ✓":""));
         label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);
@@ -461,8 +520,18 @@ public final class ImportActivity extends Activity {
         label.setGravity(Gravity.CENTER);
         label.setIncludeFontPadding(false);
         label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        tile.addView(label,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(22)));
+        titleRow.addView(label,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1f));
         label.setOnClickListener(selectTile);
+        TextView info=new TextView(this);
+        info.setText("ⓘ");
+        info.setTextColor(0xFF75DDFB);
+        info.setTextSize(16);
+        info.setGravity(Gravity.CENTER);
+        info.setContentDescription("About "+title);
+        info.setFocusable(true);
+        info.setClickable(true);
+        titleRow.addView(info,new LinearLayout.LayoutParams(dp(24),LinearLayout.LayoutParams.MATCH_PARENT));
+        info.setOnClickListener(v->showModeInfo(title));
         TextView desc=new TextView(this);
         desc.setText(subtitle);
         desc.setTextColor(0xFF9EB6C9);

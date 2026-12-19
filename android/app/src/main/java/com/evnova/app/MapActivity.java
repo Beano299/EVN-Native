@@ -2,6 +2,7 @@ package com.evnova.app;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -29,16 +30,22 @@ public final class MapActivity extends Activity {
         String path=getIntent().getStringExtra("map.path");
         try {
             if(path==null)throw new Exception("No map file was selected.");
-            descriptor=ParcelFileDescriptor.open(new File(path),ParcelFileDescriptor.MODE_READ_ONLY);
-            renderer=new PdfRenderer(descriptor);
-            if(renderer.getPageCount()<1)throw new Exception("The PDF has no pages.");
-            PdfRenderer.Page page=renderer.openPage(0);
-            int width=Math.max(1600,page.getWidth()*2);
-            int height=Math.max(1000,page.getHeight()*2);
-            pageBitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
-            pageBitmap.eraseColor(Color.BLACK);
-            page.render(pageBitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-            page.close();
+            File mapFile=new File(path);
+            if(path.toLowerCase().endsWith(".pdf")){
+                descriptor=ParcelFileDescriptor.open(mapFile,ParcelFileDescriptor.MODE_READ_ONLY);
+                renderer=new PdfRenderer(descriptor);
+                if(renderer.getPageCount()<1)throw new Exception("The PDF has no pages.");
+                PdfRenderer.Page page=renderer.openPage(0);
+                int width=Math.max(1600,page.getWidth()*2);
+                int height=Math.max(1000,page.getHeight()*2);
+                pageBitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+                pageBitmap.eraseColor(Color.BLACK);
+                page.render(pageBitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                page.close();
+            }else{
+                pageBitmap=BitmapFactory.decodeFile(path);
+                if(pageBitmap==null)throw new Exception("The image could not be decoded.");
+            }
             setContentView(new MapCanvas());
         } catch(Exception e) {
             Toast.makeText(this,"Could not open galaxy map: "+e.getMessage(),Toast.LENGTH_LONG).show();

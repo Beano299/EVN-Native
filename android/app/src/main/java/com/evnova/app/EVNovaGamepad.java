@@ -118,8 +118,37 @@ public final class EVNovaGamepad {
     private final SparseIntArray inputAction = new SparseIntArray(); // pressed input id -> action
     private final SparseIntArray keyRefs = new SparseIntArray();     // game key -> press count
 
+    private static final String[] PROFILE_NAMES = {
+            "AYN Odin 2", "Bluetooth Controller", "Generic Gamepad", "Custom 1"
+    };
+    private String activeProfile = PROFILE_NAMES[0];
     private boolean enabled, pointerMode;
     private float deadzone, pointerSpeed;
+
+    private String profileKey(String suffix) {
+        return "profile_" + PROFILE_NAMES[profileIndex(activeProfile)].replace(' ', '_') + "_" + suffix;
+    }
+
+    private static int profileIndex(String name) {
+        for (int i = 0; i < PROFILE_NAMES.length; i++)
+            if (PROFILE_NAMES[i].equals(name)) return i;
+        return 0;
+    }
+
+    private void loadProfile(String profile) {
+        activeProfile = PROFILE_NAMES[profileIndex(profile)];
+        String prefix = "profile_" + activeProfile.replace(' ', '_') + "_";
+        boolean configured = prefs.getBoolean(prefix + "configured", false);
+        enabled = prefs.getBoolean(prefix + "enabled", configured ? true : prefs.getBoolean("enabled", true));
+        pointerMode = prefs.getBoolean(prefix + "pointer", configured ? true : prefs.getBoolean("pointer", true));
+        deadzone = prefs.getFloat(prefix + "deadzone", configured ? 0.15f : prefs.getFloat("deadzone", 0.15f));
+        pointerSpeed = prefs.getFloat(prefix + "pointer_speed", configured ? 1.0f : prefs.getFloat("pointer_speed", 1.0f));
+        bindings.clear();
+        for (int slot : SLOTS) {
+            int fallback = configured ? defaultAction(slot) : prefs.getInt("bind_" + slot, defaultAction(slot));
+            bindings.put(slot, prefs.getInt(prefix + "bind_" + slot, fallback));
+        }
+    }
 
     // pointer (right stick as mouse)
     private float pointerX = -1, pointerY = -1, pvx, pvy;
@@ -142,12 +171,8 @@ public final class EVNovaGamepad {
     }
 
     private void load() {
-        enabled = prefs.getBoolean("enabled", true);
-        pointerMode = prefs.getBoolean("pointer", true);
-        deadzone = prefs.getFloat("deadzone", 0.15f);
-        pointerSpeed = prefs.getFloat("pointer_speed", 1.0f);
-        bindings.clear();
-        for (int slot : SLOTS) bindings.put(slot, prefs.getInt("bind_" + slot, defaultAction(slot)));
+        activeProfile = prefs.getString("active_profile", PROFILE_NAMES[0]);
+        loadProfile(activeProfile);
     }
 
     // ---- event entry points ------------------------------------------------------------
@@ -372,6 +397,18 @@ public final class EVNovaGamepad {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(pad, (int) (8 * d), pad, (int) (4 * d));
 
+        TextView profileLabel = new TextView(ctx);
+        profileLabel.setText("Controller profile");
+        profileLabel.setTextSize(15);
+        panel.addView(profileLabel);
+        final Spinner profilePicker = new Spinner(ctx);
+        ArrayAdapter<String> profileAdapter = new ArrayAdapter<>(ctx,
+                android.R.layout.simple_spinner_item, PROFILE_NAMES);
+        profileAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        profilePicker.setAdapter(profileAdapter);
+        profilePicker.setSelection(profileIndex(activeProfile));
+        panel.addView(profilePicker);
+
         final Switch enable = new Switch(ctx);
         enable.setText("Enable gamepad");
         enable.setChecked(enabled);
@@ -433,6 +470,22 @@ public final class EVNovaGamepad {
             spinners[i] = s;
         }
 
+        profilePicker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            private boolean initial = true;
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view,
+                                                 int position, long id) {
+                if (initial) { initial = false; return; }
+                loadProfile(PROFILE_NAMES[position]);
+                enable.setChecked(enabled);
+                pointer.setChecked(pointerMode);
+                dz.setProgress(Math.max(0, Math.min(45, Math.round(deadzone * 100) - 5)));
+                sp.setProgress(Math.max(0, Math.min(150, Math.round(pointerSpeed * 100) - 50)));
+                for (int j = 0; j < SLOTS.length; j++)
+                    spinners[j].setSelection(bindings.get(SLOTS[j], defaultAction(SLOTS[j])));
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
+        });
+
         Button reset = new Button(ctx);
         reset.setText("Reset bindings to defaults");
         reset.setAllCaps(false);
@@ -464,7 +517,18 @@ public final class EVNovaGamepad {
                 .setNegativeButton("CLOSE", null)
                 .setPositiveButton("SAVE", (whichDialog, which) -> {
                     releaseAll();
+                    activeProfile = PROFILE_NAMES[profilePicker.getSelectedItemPosition()];
+                    String prefix = "profile_" + activeProfile.replace(' ', '_') + "_";
                     SharedPreferences.Editor ed = prefs.edit();
+                    ed.putString("active_profile", activeProfile);
+                    ed.putBoolean(prefix + "configured", true);
+                    ed.putBoolean(prefix + "enabled", enable.isChecked());
+                    ed.putBoolean(prefix + "pointer", pointer.isChecked());
+                    ed.putFloat(prefix + "deadzone", (dz.getProgress() + 5) / 100f);
+                    ed.putFloat(prefix + "pointer_speed", (sp.getProgress() + 50) / 100f);
+                    for (int i = 0; i < SLOTS.length; i++)
+                        ed.putInt(prefix + "bind_" + SLOTS[i], spinners[i].getSelectedItemPosition());
+                    // Keep legacy values in sync for compatibility with older app builds.
                     ed.putBoolean("enabled", enable.isChecked());
                     ed.putBoolean("pointer", pointer.isChecked());
                     ed.putFloat("deadzone", (dz.getProgress() + 5) / 100f);

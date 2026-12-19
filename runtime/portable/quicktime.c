@@ -69,7 +69,21 @@ static int spec_host(uint32_t spec, char* host, size_t n)
     memcpy(path, GUEST_PTR(spec + 7), len);
     path[len] = 0;
     PlatStat st;
-    return vfs_host_path(path, host, n) && vf_stat(host, &st) && !st.is_dir;
+    if (vfs_host_path(path, host, n) && vf_stat(host, &st) && !st.is_dir)
+        return 1;
+
+    /* QuickTime's FSSpec stores the filename separately from its volume and parent
+     * directory. EV Nova asks for "Nova Music.mp3" in its "Nova Files" directory;
+     * treating the filename as a path relative to the game root loses that directory. */
+    uint32_t parent = rd32(spec + 2);
+    if (parent && !strchr(path, '\\\\') && !strchr(path, '/'))
+    {
+        char relative[320];
+        if (snprintf(relative, sizeof relative, "Nova Files\\\\%s", path) < (int)sizeof relative
+            && vfs_host_path(relative, host, n) && vf_stat(host, &st) && !st.is_dir)
+            return 1;
+    }
+    return 0;
 }
 
 static int movie_id(uint32_t m) { return (m & 0xFFFF0000u) == MOVIE_TAG ? (int)(m & 0xFFFF) : 0; }
@@ -506,7 +520,9 @@ static void sh_theQuickTimeDispatcher(Guest* g)
     case 0x0f00e2: /* FSMakeFSSpec(vRefNum, dirID, Str255 name, FSSpec*) */
     {
         uint32_t name = ARG(2), spec = ARG(3), n = rd8(name);
-        wr16(spec, 0), wr32(spec + 2, 0), wr8(spec + 6, (uint8_t)n);
+        /* Preserve the FSSpec's volume and parent directory; QuickTime uses these
+         * to locate files such as Nova Music.mp3 inside Nova Files. */
+        wr16(spec, (uint16_t)ARG(0)), wr32(spec + 2, ARG(1)), wr8(spec + 6, (uint8_t)n);
         memmove(GUEST_PTR(spec + 7), GUEST_PTR(name + 1), n);
         char host[1024];
         int ok = spec_host(spec, host, sizeof host);

@@ -497,6 +497,12 @@ public final class EVNovaGamepad {
         });
         panel.addView(reset);
 
+        Button help = new Button(ctx);
+        help.setText("Help & controls guide");
+        help.setAllCaps(false);
+        help.setOnClickListener(v -> showControlsHelp(ctx));
+        panel.addView(help);
+
         Button diag = new Button(ctx);
         diag.setText("Controller diagnostics");
         diag.setAllCaps(false);
@@ -541,6 +547,68 @@ public final class EVNovaGamepad {
                 .create();
         dialog.show();
         EVNovaTouchControls.styleSettingsDialog(dialog, panel, "GAMEPAD CONFIGURATION");
+    }
+
+    /** A concise guide to the actions and the factory AYN Odin 2 profile. */
+    private static void showControlsHelp(Context ctx) {
+        final float d = ctx.getResources().getDisplayMetrics().density;
+        LinearLayout guide = new LinearLayout(ctx);
+        guide.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * d);
+        guide.setPadding(pad, (int) (10 * d), pad, (int) (10 * d));
+
+        addHelpSection(ctx, guide, "FLIGHT",
+                "Left stick or D-pad: thrust, reverse and turn.\n"
+                + "Right stick: move the mouse pointer in menus when pointer mode is enabled.");
+        addHelpSection(ctx, guide, "COMBAT",
+                "Primary fire: fire your main weapon.\n"
+                + "Secondary fire: use your secondary weapon.\n"
+                + "Afterburner: engage afterburners.\n"
+                + "Target: select a target.  Next target: cycle to the next target.");
+        addHelpSection(ctx, guide, "NAVIGATION",
+                "Land: attempt to land when a suitable planet or station is targeted.\n"
+                + "Hyper jump: initiate a jump when the system and destination allow it.\n"
+                + "Map: open or close the map.");
+        addHelpSection(ctx, guide, "OTHER ACTIONS",
+                "Escape: close the map or back out of a screen.\n"
+                + "2X speed: toggle the game clock speed.\n"
+                + "Info, System, Board and Hail: access the corresponding in-game actions.");
+        addHelpSection(ctx, guide, "DEFAULT AYN ODIN 2 BUTTONS",
+                "A / R2: Primary fire\n"
+                + "B / L2: Secondary fire\n"
+                + "X: Target   •   Y: Next target\n"
+                + "L1: Afterburner   •   R1: Hyper jump\n"
+                + "L3: Land   •   R3: Mouse click\n"
+                + "Start: Escape   •   Select: Map   •   Mode: Info\n"
+                + "D-pad and left stick: fly the ship");
+        addHelpSection(ctx, guide, "SETTINGS",
+                "Hold Start + Select together to open controller settings. "
+                + "Choose a controller profile and change any button binding there. "
+                + "The guide shows the factory Odin 2 defaults; your saved profile may differ.");
+
+        ScrollView scroll = new ScrollView(ctx);
+        scroll.addView(guide);
+        AlertDialog dialog = new AlertDialog.Builder(ctx)
+                .setView(scroll)
+                .setPositiveButton("CLOSE", null)
+                .create();
+        dialog.show();
+        EVNovaTouchControls.styleSettingsDialog(dialog, guide, "HELP & CONTROLS");
+    }
+
+    private static void addHelpSection(Context ctx, LinearLayout parent, String heading, String body) {
+        TextView title = new TextView(ctx);
+        title.setText(heading);
+        title.setTextSize(14);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setPadding(0, (int) (10 * ctx.getResources().getDisplayMetrics().density), 0, 0);
+        parent.addView(title);
+        TextView text = new TextView(ctx);
+        text.setText(body);
+        text.setTextSize(13);
+        text.setLineSpacing(2f, 1f);
+        text.setPadding(0, (int) (4 * ctx.getResources().getDisplayMetrics().density), 0, 0);
+        parent.addView(text);
     }
 
     /** SeekBar listener with the two unused callbacks stubbed out. */

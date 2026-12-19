@@ -49,8 +49,7 @@ public final class EVNovaActivity extends SDLActivity {
     }
 
     private static synchronized void addControllerEvent(String line) {
-        controllerEvents.append(line).append('
-');
+        controllerEvents.append(line).append('\n');
         if (controllerEvents.length() > MAX_EVENT_CHARS) {
             controllerEvents.delete(0, controllerEvents.length() - MAX_EVENT_CHARS);
         }

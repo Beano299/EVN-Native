@@ -231,7 +231,7 @@ public final class ImportActivity extends Activity {
         });
         addCommand(commandPanel,"🎮   Controller Configuration",0xFF174D72,()->{
             showStyledMenu("CONTROLLER CONFIGURATION",
-                new String[]{"Gamepad Settings","Controller Diagnostics","Close"},
+                new String[]{"Gamepad Settings","Controller Diagnostics","Back"},
                 new Runnable[]{
                     ()->EVNovaGamepad.showLauncherSettings(this),
                     ()->EVNovaActivity.showControllerDiagnostics(this),

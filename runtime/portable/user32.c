@@ -1055,12 +1055,12 @@ void user32_tap_virtual_key(int vk)
 {
     Wnd* w = main_wnd();
     if (!w || !w->sdl || vk <= 0 || vk >= 256) {
-        rt_log("[input] X2 virtual-key tap rejected: vk=%02x, window=%p\n", vk, (void*)w);
+        rt_log("[input] X2 virtual-key tap rejected: vk=%02x, window=%p\\n", vk, (void*)w);
         return;
     }
     uint16_t scan = scan_of_vk((uint32_t)vk);
     if (!scan) {
-        rt_log("[input] X2 virtual-key has no scan code: vk=%02x\n", vk);
+        rt_log("[input] X2 virtual-key has no scan code: vk=%02x\\n", vk);
         return;
     }
     if (g_tap_vk >= 0) {
@@ -1078,7 +1078,7 @@ void user32_tap_virtual_key(int vk)
          1u | ((uint32_t)(scan & 0xFFu) << 16));
     g_tap_vk = vk;
     g_tap_up_ns = rt_monotonic_ns() + 180000000u;
-    rt_log("[input] X2 injected VK=%02x DIK=%02x hwnd=%08x tid=%08x\n", vk, scan, w->hwnd, w->tid);
+    rt_log("[input] X2 injected VK=%02x DIK=%02x hwnd=%08x tid=%08x\\n", vk, scan, w->hwnd, w->tid);
 }
 
 /* the actions that are due, as SDL events the pump then takes like any other */
@@ -1093,7 +1093,7 @@ static void script_run(void)
                  1u | ((uint32_t)(scan & 0xFFu) << 16) | 0xC0000000u);
         g_keys[g_tap_vk] = 0;
         input_dik_key((uint8_t)scan, 0);
-        rt_log("[input] X2 released VK=%02x DIK=%02x\n", g_tap_vk, scan);
+        rt_log("[input] X2 released VK=%02x DIK=%02x\\n", g_tap_vk, scan);
         g_tap_vk = -1;
     }
     const char* path = script_path();

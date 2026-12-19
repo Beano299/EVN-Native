@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.widget.Button;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
@@ -147,6 +148,10 @@ public final class EVNovaActivity extends SDLActivity {
                 || (source & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD;
     }
 
+    private static int diagDp(Context context, int value) {
+        return (int) (value * context.getResources().getDisplayMetrics().density + 0.5f);
+    }
+
     public static void showControllerDiagnostics(Context context) {
         StringBuilder report = new StringBuilder();
         report.append("ANDROID INPUT DEVICES\n");
@@ -177,27 +182,104 @@ public final class EVNovaActivity extends SDLActivity {
                     : controllerEvents.toString());
         }
 
-        TextView output = new TextView(context);
-        output.setText(report.toString());
-        output.setTextIsSelectable(true);
-        output.setTextSize(12);
-        output.setPadding(24, 16, 24, 16);
+        LinearLayout panel = new LinearLayout(context);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(diagDp(context, 16), diagDp(context, 14),
+                diagDp(context, 16), diagDp(context, 14));
+        android.graphics.drawable.GradientDrawable panelBg =
+                new android.graphics.drawable.GradientDrawable();
+        panelBg.setColor(0xFF071A2D);
+        panelBg.setCornerRadius(diagDp(context, 10));
+        panelBg.setStroke(diagDp(context, 2), 0xFF20C9F5);
+        panel.setBackground(panelBg);
+
+        TextView heading = new TextView(context);
+        heading.setText("CONTROLLER DIAGNOSTICS");
+        heading.setTextColor(0xFF75DDFB);
+        heading.setTextSize(17);
+        heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        heading.setGravity(android.view.Gravity.CENTER);
+        panel.addView(heading, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, diagDp(context, 38)));
+
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
-        scroll.addView(output);
-        new AlertDialog.Builder(context)
-                .setTitle("Controller diagnostics")
-                .setView(scroll)
-                .setNeutralButton("Copy report", (dialog, which) -> {
-                    ClipboardManager clipboard = (ClipboardManager)
-                            context.getSystemService(Context.CLIPBOARD_SERVICE);
-                    if (clipboard != null) {
-                        clipboard.setPrimaryClip(ClipData.newPlainText(
-                                "EV Nova controller diagnostics", output.getText()));
-                    }
-                })
-                .setPositiveButton("Close", null)
-                .show();
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setBackgroundColor(0xFF04111F);
+        TextView output = new TextView(context);
+        output.setText(report.toString());
+        output.setTextColor(0xFFD7EAF7);
+        output.setTextIsSelectable(true);
+        output.setTextSize(12);
+        output.setTypeface(android.graphics.Typeface.MONOSPACE);
+        output.setPadding(diagDp(context, 12), diagDp(context, 12),
+                diagDp(context, 12), diagDp(context, 12));
+        scroll.addView(output, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+        scrollParams.topMargin = diagDp(context, 8);
+        scrollParams.bottomMargin = diagDp(context, 8);
+        panel.addView(scroll, scrollParams);
+
+        LinearLayout actions = new LinearLayout(context);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(android.view.Gravity.CENTER);
+        Button copy = new Button(context);
+        copy.setText("Copy Report");
+        copy.setAllCaps(false);
+        copy.setTextColor(android.graphics.Color.WHITE);
+        copy.setTextSize(13);
+        android.graphics.drawable.GradientDrawable actionBg =
+                new android.graphics.drawable.GradientDrawable();
+        actionBg.setColor(0xFF103653);
+        actionBg.setCornerRadius(diagDp(context, 7));
+        actionBg.setStroke(diagDp(context, 1), 0xFF20C9F5);
+        copy.setBackground(actionBg);
+
+        Button close = new Button(context);
+        close.setText("Close");
+        close.setAllCaps(false);
+        close.setTextColor(android.graphics.Color.WHITE);
+        close.setTextSize(13);
+        android.graphics.drawable.GradientDrawable closeBg =
+                new android.graphics.drawable.GradientDrawable();
+        closeBg.setColor(0xFF263F57);
+        closeBg.setCornerRadius(diagDp(context, 7));
+        closeBg.setStroke(diagDp(context, 1), 0xFF20C9F5);
+        close.setBackground(closeBg);
+
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(
+                0, diagDp(context, 46), 1f);
+        actionParams.leftMargin = diagDp(context, 4);
+        actionParams.rightMargin = diagDp(context, 4);
+        actions.addView(copy, actionParams);
+        actions.addView(close, new LinearLayout.LayoutParams(
+                0, diagDp(context, 46), 1f));
+        panel.addView(actions);
+
+        AlertDialog dialog = new AlertDialog.Builder(context).create();
+        copy.setOnClickListener(v -> {
+            ClipboardManager clipboard = (ClipboardManager)
+                    context.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText(
+                        "EV Nova controller diagnostics", output.getText()));
+                copy.setText("Copied");
+            }
+        });
+        close.setOnClickListener(v -> dialog.dismiss());
+        dialog.setView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int width = context.getResources().getDisplayMetrics().widthPixels;
+            int height = context.getResources().getDisplayMetrics().heightPixels;
+            dialog.getWindow().setLayout(Math.min(width - diagDp(context, 32),
+                    diagDp(context, 620)),
+                    Math.min((int) (height * 0.82f), diagDp(context, 680)));
+        }
     }
 }
 

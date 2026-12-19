@@ -413,6 +413,30 @@ public final class EVNovaTouchControls extends View {
         styleSettingsDialog(confirm,confirmPanel,"RETURN TO LAUNCHER?");
     }
 
+    /** Launcher-styled confirmation shown before closing the game. */
+    private void showQuitConfirmation(){
+        LinearLayout confirmPanel=new LinearLayout(getContext());
+        confirmPanel.setOrientation(LinearLayout.VERTICAL);
+        confirmPanel.setPadding(dpInt(18),dpInt(14),dpInt(18),dpInt(14));
+        TextView message=new TextView(getContext());
+        message.setText("Close Escape Velocity and return to Android?");
+        message.setTextColor(0xFFDCECF7);
+        message.setTextSize(15);
+        message.setGravity(Gravity.CENTER);
+        message.setPadding(dpInt(8),dpInt(8),dpInt(8),dpInt(18));
+        confirmPanel.addView(message,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        AlertDialog confirm=new AlertDialog.Builder(getContext())
+            .setView(confirmPanel)
+            .setNegativeButton("CANCEL",null)
+            .setPositiveButton("QUIT", (d,w)->{
+                if(getContext() instanceof android.app.Activity)
+                    ((android.app.Activity)getContext()).finishAffinity();
+            }).create();
+        confirm.show();
+        styleSettingsDialog(confirm,confirmPanel,"QUIT GAME?");
+    }
+
     private void showSettings(){
         LinearLayout panel=new LinearLayout(getContext());panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(4));panel.setOrientation(LinearLayout.VERTICAL);
         TextView modeLabel=new TextView(getContext());modeLabel.setText("Movement control");modeLabel.setTextSize(16);panel.addView(modeLabel);
@@ -457,7 +481,7 @@ public final class EVNovaTouchControls extends View {
         Button titleButton=new Button(getContext());titleButton.setText("Return to launcher");titleButton.setAllCaps(false);panel.addView(titleButton);
         titleButton.setOnClickListener(v->showLauncherConfirmation());
         Button quitButton=new Button(getContext());quitButton.setText("Quit game");quitButton.setAllCaps(false);panel.addView(quitButton);
-        quitButton.setOnClickListener(v->new AlertDialog.Builder(getContext()).setTitle("Quit EV Nova?").setMessage("Close the game and return to Android?").setNegativeButton("Cancel",null).setPositiveButton("Quit",(d,w)->{if(getContext() instanceof android.app.Activity)((android.app.Activity)getContext()).finishAffinity();}).show());
+        quitButton.setOnClickListener(v->showQuitConfirmation());
         TextView note=new TextView(getContext());note.setText("At 0%, controls are invisible but remain active for the Odin 2 button mapper.");note.setTextSize(12);note.setPadding(0,dpInt(8),0,0);panel.addView(note);
         ScrollView settingsScroll=new ScrollView(getContext());settingsScroll.setFillViewport(true);
         settingsScroll.setVerticalScrollBarEnabled(true);settingsScroll.addView(panel);

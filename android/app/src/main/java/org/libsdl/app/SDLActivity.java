@@ -522,6 +522,56 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         SDLActivity.handleNativeState();
     }
 
+    /**
+     * Android handhelds can restore a stale system-bar inset after an Activity
+     * is resumed. Reapply SDL's immersive layout so the surface and touch
+     * overlay return to the same full-screen bounds on every launch/resume.
+     */
+    private void restoreFullscreenSystemUi() {
+        if (!mFullscreenModeActive || getWindow() == null) {
+            return;
+        }
+
+        final Window window = getWindow();
+        final View decor = window.getDecorView();
+        final int flags = View.SYSTEM_UI_FLAG_FULLSCREEN |
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.INVISIBLE;
+
+        decor.setSystemUiVisibility(flags);
+        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        window.clearFlags(WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
+        if (Build.VERSION.SDK_INT >= 30 /* Android 11 (R) */) {
+            window.getAttributes().layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        }
+    }
+
+    /**
+     * Some Android handhelds apply their final display-inset update after the
+     * Activity lifecycle/focus callback. Retry at short, bounded intervals so
+     * the SDL surface and its touch overlay settle into the same immersive
+     * bounds without continuously polling or changing the game's aspect ratio.
+     */
+    private void scheduleFullscreenSystemUiRestore() {
+        if (getWindow() == null) {
+            return;
+        }
+        final View decor = getWindow().getDecorView();
+        final Runnable restoreIfActive = () -> {
+            if (!isFinishing() && mIsResumedCalled && mHasFocus) {
+                restoreFullscreenSystemUi();
+            }
+        };
+        decor.post(restoreIfActive);
+        decor.postDelayed(restoreIfActive, 250);
+        decor.postDelayed(restoreIfActive, 750);
+        decor.postDelayed(restoreIfActive, 1500);
+    }
+
     // Events
     @Override
     protected void onPause() {
@@ -549,6 +599,9 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         if (!mHasMultiWindow) {
             resumeNativeThread();
         }
+
+        // Retry after Android's deferred display-inset recalculations.
+        scheduleFullscreenSystemUiRestore();
     }
 
     @Override
@@ -644,6 +697,11 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
                mNextNativeState = NativeState.PAUSED;
                SDLActivity.handleNativeState();
            }
+        }
+
+        if (hasFocus) {
+            // Some handheld launchers restore navigation/status insets on focus.
+            scheduleFullscreenSystemUiRestore();
         }
     }
 

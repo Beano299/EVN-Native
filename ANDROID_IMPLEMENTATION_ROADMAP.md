@@ -40,7 +40,7 @@ Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in 
 - [ ] Offer rEV as an optional add-on to EV Classic, not as a standalone scenario.
 - [ ] Follow the supplied installation instructions: install the latest EV Classic for Nova first, then place selected .rez files in that scenario's plug-ins folder.
 - [ ] Include `rEV Base.rez`, `rEV Ships.rez`, `rEV Universe.rez`, and `rEV Yards.rez` in the tested base configuration.
-- [ ] Offer optional `rEV Data.rez` and `rEV xData.rez) separately and test compatibility.
+- [ ] Offer optional `rEV Data.rez` and `rEV xData.rez` separately and test compatibility.
 - [ ] Offer `rEV XL Ships 1.rez` and `rEV XL Ships 2.rez` only with the xData configuration, as recommended by the supplied readme.
 - [ ] Retain the included rEV graphics licence and required creator credits in any redistributed package.
 - [ ] Test each add-on combination for resource conflicts, startup stability and gameplay.
@@ -53,3 +53,28 @@ Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in 
 - [ ] Touch and physical controls work in menus and gameplay.
 - [ ] Fonts, graphics, audio and intro media are checked on actual Android hardware.
 - [ ] Only mark a scenario as supported after testing on the Odin 2 and a second Android device.
+
+## Display scaling and aspect ratio
+
+- [x] Confirm Android reports the live surface dimensions and display density to SDL whenever the surface is created or resized.
+- [x] Confirm touch-control positions use screen-relative coordinates; button sizes remain density-based and user-adjustable.
+- [x] Change Android frame presentation from forced stretching to SDL's aspect-preserving letterbox presentation. The game now scales to fit the display without distorting its original proportions; unused space is letterboxed only when the source and device aspect ratios differ.
+- [ ] Verify the title screen and gameplay on AYN Odin 2 and Samsung XCover 7, including readability, touch-control alignment and any letterbox bars.
+
+## Priority 4 — Android quality-of-life features
+
+### App switching and lifecycle pause/resume
+
+- [x] Confirm the Android/SDL lifecycle path pauses the native game when the app is backgrounded: SDLActivity calls `pauseNativeThread()` from `onPause()` on normal single-window devices, and from `onStop()` on multi-window devices.
+- [x] Confirm the EV Nova activity releases held gamepad inputs and closes transient map/route controls in `onPause()`.
+- [ ] Test on AYN Odin 2 and Samsung XCover 7: switch to Home/another app and return; verify gameplay remains paused while backgrounded, resumes cleanly, and no controls remain stuck.
+- [ ] Decide whether an explicit in-game pause overlay is needed in addition to SDL's native pause.
+
+### Save system and remaining options
+
+- [ ] Inspect live pilot-save behaviour before implementing Quick Save, Quick Load, multiple slots or autosave. Android currently imports and exports `.plt` pilot files and backs up an existing pilot before import; the native runtime supports file writes and flushes, but the actual in-game save timing and safe capture point still need verification.
+- [x] Inspect audio mixing paths: music and sound effects already have separate playback paths and gain handling; sound effects also expose game volume handling, and a shared player mute is present.
+- [ ] Check whether existing music/SFX volume and mute controls are exposed in the Android UI; add UI only if a useful control is missing.
+- [x] Inspect rendering paths: the runtime already applies game-requested gamma ramps, supports colour-filter effects, and carries texture-filter settings. These are rendering capabilities, not user-facing Android graphics controls; no existing Android contrast/sharpness control was found. Do not add a duplicate or speculative graphics menu without a concrete, testable user benefit.
+- [x] Add a built-in Help & Controls guide inside Gamepad Configuration, covering flight, combat, navigation, other actions, default AYN Odin 2 bindings and profile customisation.
+- [x] Improve the launcher scenario descriptions without changing the Nova, Classic or Override cover artwork: concise two-line subtitles plus an information dialog for each scenario, based on the supplied edition readmes. Device readability still needs to be checked on the Odin 2 and XCover 7.

@@ -528,7 +528,10 @@ int music_open(const char* host_path)
     if (g_audio < 0)
     {
         const char* off = getenv("EVN_NOAUDIO");
-        g_audio = !(off && *off && *off != '0') && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0;
+        int init = !(off && *off && *off != '0') ? SDL_InitSubSystem(SDL_INIT_AUDIO) : -1;
+        g_audio = init == 0;
+        rt_log("[music] SDL audio init: %s%s\n", g_audio ? "ready" : "unavailable",
+               g_audio ? "" : (off && *off && *off != '0' ? " (EVN_NOAUDIO)" : SDL_GetError()));
     }
     if (g_audio)
     {
@@ -543,7 +546,8 @@ int music_open(const char* host_path)
             rt_log("[music] SDL_OpenAudioDeviceStream: %s (music plays in silence)\n", SDL_GetError());
     }
     t->thread = SDL_CreateThread(decode, "music", t);
-    rt_log("[music] %s opened\n", host_path);
+    rt_log("[music] %s opened (track %d, stream %s, decoder thread %s)\n", host_path, i + 1,
+           t->stream ? "ready" : "none", t->thread ? "started" : "FAILED");
     return i + 1;
 #else
     (void)host_path;
@@ -583,6 +587,8 @@ void music_start(int id)
     SDL_LockMutex(t->lock);
     t->playing = 1;
     g_silent_ns[id - 1] = 0;
+    rt_log("[music] start track %d: %s (decoded=%d, failed=%d, frames=%zu, stream=%s)\n",
+           id, t->path, t->decoded, t->failed, t->frames, t->stream ? "ready" : "none");
     SDL_UnlockMutex(t->lock);
 }
 

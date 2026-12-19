@@ -502,6 +502,22 @@ public final class EVNovaTouchControls extends View {
     }
     private float mapToolsRight(){return getWidth()-dp(16);}
     private float mapToolsTop(){return dp(58);}
+    /** rEV 1.1 uses the same compact map width but places its zoom controls
+     * along the bottom edge, unlike the original Classic map layout. */
+    private boolean isRevPluginEnabled(){
+        try{
+            java.io.File config=new java.io.File(getContext().getFilesDir(),
+                "evn-user/EV Classic for Nova/edition.json");
+            if(!config.isFile())return false;
+            byte[] bytes=java.nio.file.Files.readAllBytes(config.toPath());
+            org.json.JSONArray plugins=new org.json.JSONObject(
+                new String(bytes,java.nio.charset.StandardCharsets.UTF_8)).optJSONArray("plugins");
+            if(plugins==null)return false;
+            for(int i=0;i<plugins.length();i++)
+                if("rEV 1.1".equals(plugins.optString(i)))return true;
+        }catch(Exception ignored){}
+        return false;
+    }
     private void drawMapTools(Canvas canvas){
         if(!mapScreenVisible)return;
         float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
@@ -524,15 +540,18 @@ public final class EVNovaTouchControls extends View {
             // Classic and Override use the compact map window shown in the supplied
             // screenshots (minus at ~39.2%, plus at ~41.2%, y at ~88.5%).
             // Keep the verified Nova CE r4 coordinates unchanged.
-            boolean classicOrOverride=false;
+            boolean classicOrOverride=false,revClassic=false;
             if(getContext() instanceof EVNovaActivity){
                 String edition=((EVNovaActivity)getContext()).getIntent().getStringExtra("evnova.edition");
                 classicOrOverride="EV Classic for Nova".equals(edition)||"EV Override for Nova".equals(edition);
+                revClassic="EV Classic for Nova".equals(edition)&&isRevPluginEnabled();
             }
-            float targetX=classicOrOverride
-                ?getWidth()*(zoomIn?0.412f:0.392f)
-                :getWidth()*(zoomIn?0.654f:0.635f);
-            float targetY=getHeight()*(classicOrOverride?0.885f:0.834f);
+            float targetX=revClassic
+                ?getWidth()*(zoomIn?0.405f:0.386f)
+                :classicOrOverride
+                    ?getWidth()*(zoomIn?0.412f:0.392f)
+                    :getWidth()*(zoomIn?0.654f:0.635f);
+            float targetY=getHeight()*(revClassic?0.832f:classicOrOverride?0.885f:0.834f);
             SDLActivity.onNativeMouse(android.view.MotionEvent.BUTTON_PRIMARY,
                 android.view.MotionEvent.ACTION_DOWN,targetX,targetY,false);
             SDLActivity.onNativeMouse(0,

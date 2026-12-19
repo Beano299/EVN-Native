@@ -174,7 +174,7 @@ public final class EVNovaActivity extends SDLActivity {
                         .append(" max=").append(range.getMax())
                         .append(" flat=").append(range.getFlat());
             }
-            report.append('\\n');
+            report.append('\n');
         }
         report.append("\nRECENT CONTROLLER EVENTS\n");
         synchronized (EVNovaActivity.class) {

@@ -618,7 +618,9 @@ public final class ImportActivity extends Activity {
         if(coverBitmap==null && title.equals("CLASSIC")) coverBitmap=createClassicCoverBitmap();
         if(coverBitmap!=null){
             cover.setImageBitmap(coverBitmap);
-            cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            // rEVisited's supplied artwork is a wide composition with its title at the
+            // lower centre. Fill the portrait-ish launcher tile so the title remains legible.
+            cover.setScaleType(revActive?ImageView.ScaleType.CENTER_CROP:ImageView.ScaleType.FIT_CENTER);
         }else if(title.equals("CLASSIC")){
             cover.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             cover.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -649,7 +651,7 @@ public final class ImportActivity extends Activity {
         tile.addView(titleRow,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,dp(20)));
         TextView label=new TextView(this);
-        label.setText(title+(title.equals("CLASSIC")&&revActive?"  ·  rEV 1.1":ready?"  ✓":""));
+        label.setText(title.equals("CLASSIC")&&revActive?"rEVisited":title+(ready?"  ✓":""));
         label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);
         label.setTextSize(12);
         label.setMaxLines(1);
@@ -669,7 +671,7 @@ public final class ImportActivity extends Activity {
         titleRow.addView(info,new LinearLayout.LayoutParams(dp(24),LinearLayout.LayoutParams.MATCH_PARENT));
         info.setOnClickListener(v->showModeInfo(title));
         TextView desc=new TextView(this);
-        desc.setText(title.equals("CLASSIC")&&revActive?"rEV 1.1 Revisited · enabled":subtitle);
+        desc.setText(title.equals("CLASSIC")&&revActive?"Escape Velocity Revisited · enabled":subtitle);
         desc.setTextColor(0xFF9EB6C9);
         desc.setTextSize(8);
         desc.setMaxLines(2);

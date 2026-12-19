@@ -19,6 +19,7 @@
 #include "vfile.h"
 
 #if defined(__ANDROID__)
+#include <stdbool.h>
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaExtractor.h>
 #include <media/NdkMediaFormat.h>
@@ -300,11 +301,12 @@ static int SDLCALL decode(void* arg)
             {
                 size_t capacity = 0;
                 uint8_t* p = AMediaCodec_getOutputBuffer(codec, (size_t)out, &capacity);
-                /* info.size is authoritative on API 26-35; decoder buffers normally
-                 * have offset zero. */
-                if (p && info.size > 0 && (size_t)info.size <= capacity)
+                /* On Android API 26-35 info.size is authoritative; the reported
+                 * output-buffer capacity is not reliable on these API levels. */
+                (void)capacity;
+                if (p && info.size > 0)
                 {
-                    SDL_PutAudioStreamData(conv, p + info.offset, info.size);
+                    SDL_PutAudioStreamData(conv, p, info.size);
                     int16_t pcm[8192 * 2];
                     int bytes;
                     while ((bytes = SDL_GetAudioStreamData(conv, pcm, sizeof pcm)) > 0)

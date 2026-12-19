@@ -73,7 +73,9 @@ Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in 
 ### Save system and remaining options
 
 - [ ] Inspect live pilot-save behaviour before implementing Quick Save, Quick Load, multiple slots or autosave. Android currently imports and exports `.plt` pilot files and backs up an existing pilot before import; the native runtime supports file writes and flushes, but the actual in-game save timing and safe capture point still need verification.
-- [x] Inspect audio mixing paths: music and sound effects already have separate playback paths and gain handling; sound effects also expose game volume handling, and a shared player mute is present.
+- [x] Inspect audio mixing paths: music and sound effects have separate playback paths and gain handling; sound effects use SDL-compatible Android playback, and a shared player mute is present.
+- [ ] Add and test an Android-compatible music decoder. `music.c` has no Android decoder selected, so imported `.mp3`/`.m4a` music is skipped even though the music playback path exists on other platforms.
+- [ ] Add and test an Android-compatible video decoder. Android currently links `movie_none.c`, so intro videos and other movies with pictures do not open; the existing video decoders target Apple, Windows and Linux.
 - [ ] Check whether existing music/SFX volume and mute controls are exposed in the Android UI; add UI only if a useful control is missing.
 - [x] Inspect rendering paths: the runtime already applies game-requested gamma ramps, supports colour-filter effects, and carries texture-filter settings. These are rendering capabilities, not user-facing Android graphics controls; no existing Android contrast/sharpness control was found. Do not add a duplicate or speculative graphics menu without a concrete, testable user benefit.
 - [x] Add a built-in Help & Controls guide inside Gamepad Configuration, covering flight, combat, navigation, other actions, default AYN Odin 2 bindings and profile customisation.

@@ -313,16 +313,6 @@ public final class ImportActivity extends Activity {
             else if(hasEdition(OVERRIDE)) launchGame(OVERRIDE);
             else chooseZip(PICK_NOVA);
         });
-        addCommand(commandPanel,"🎮   Controller Configuration",0xFF174D72,()->{
-            showStyledMenu("CONTROLLER CONFIGURATION",
-                new String[]{"Gamepad Settings","Controller Diagnostics","Back"},
-                new Runnable[]{
-                    ()->EVNovaGamepad.showLauncherSettings(this),
-                    ()->EVNovaActivity.showControllerDiagnostics(this),
-                    ()->{}
-                });
-        });
-        addCommand(commandPanel,"✦   EV Maps Library",0xFF126A98,()->showMapMenu());
         addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->{
             showStyledMenu("ANDROID SETTINGS / IMPORT",
                 new String[]{
@@ -342,6 +332,16 @@ public final class ImportActivity extends Activity {
                         catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
                     ()->{}});
         });
+        addCommand(commandPanel,"🎮   Controller Configuration",0xFF174D72,()->{
+            showStyledMenu("CONTROLLER CONFIGURATION",
+                new String[]{"Gamepad Settings","Controller Diagnostics","Back"},
+                new Runnable[]{
+                    ()->EVNovaGamepad.showLauncherSettings(this),
+                    ()->EVNovaActivity.showControllerDiagnostics(this),
+                    ()->{}
+                });
+        });
+        addCommand(commandPanel,"✦   EV Maps Library",0xFF126A98,()->showMapMenu());
         addCommand(commandPanel,"⏻   Quit Application",0xFF6B2935,()->finishAffinity());
 
         LinearLayout footer=new LinearLayout(this);

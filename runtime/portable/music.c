@@ -528,7 +528,7 @@ int music_open(const char* host_path)
     if (g_audio < 0)
     {
         const char* off = getenv("EVN_NOAUDIO");
-        g_audio = !(off && *off && *off != '0') && SDL_InitSubSystem(SDL_INIT_AUDIO);
+        g_audio = !(off && *off && *off != '0') && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0;
     }
     if (g_audio)
     {

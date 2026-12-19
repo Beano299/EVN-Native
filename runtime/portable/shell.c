@@ -16,9 +16,6 @@
  * loads them, so a TC's or a plug-in's own win. The player's settings are in settings.json, beside
  * the game's folder (EVN_SETTINGS: another file). EVN_SIDE_PANEL=0 or 1 overrides the setting. */
 #include <SDL3/SDL.h>
-#if defined(__ANDROID__)
-#include <SDL3/SDL_system.h>
-#endif
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -1413,29 +1410,17 @@ static void ed_setup(const char* game_guest)
     char tc_name[64];
     int asked = tc_asked(ed.tc, sizeof ed.tc, tc_name, sizeof tc_name);
     const char* home = getenv("EVN_HOME");
-    /* Android's importer stores editions under getFilesDir()/evn-user. Use SDL's
-     * Android internal-storage path so the native runtime reads that exact folder. */
-#if defined(__ANDROID__)
-    if ((!home || !*home) && SDL_GetAndroidInternalStoragePath())
-    {
-        snprintf(ed.root, sizeof ed.root, "%s/evn-user", SDL_GetAndroidInternalStoragePath());
-        home = ed.root;
-    }
-#endif
     /* the user's folder: HOME, or on Windows USERPROFILE (as the launcher's editions.rs) */
     const char* user = getenv("HOME") && *getenv("HOME") ? getenv("HOME") : getenv("USERPROFILE");
     if (home && !strcmp(home, "0"))
         home = NULL;
-    else if (home && *home && ed.root[0] == 0)
+    else if (home && *home)
         snprintf(ed.root, sizeof ed.root, "%s", home);
-    else if ((!home || !*home) && user && *user)
+    else if (user && *user)
         snprintf(ed.root, sizeof ed.root, "%s%cEV Nova", user, plat_path_sep), home = ed.root;
     if (home)
     {
         const char* name = getenv("EVN_EDITION");
-        /* EVNovaActivity supplies the selected edition as SDL's first argument. */
-        if ((!name || !*name) && ed.argc > 1)
-            name = ed.argv[1];
         snprintf(ed.name, sizeof ed.name, "%s", name && *name ? name : asked ? tc_name : "EV Nova");
         snprintf(ed.dir, sizeof ed.dir, "%s/%s", ed.root, ed.name);
         plat_mkdir(ed.root);

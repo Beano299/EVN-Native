@@ -103,6 +103,55 @@ public final class ImportActivity extends Activity {
         return false;
     }
     private boolean hasRev(){return new File(editionFolder(CLASSIC),"Plugins/rEV 1.1/rEV Base.rez").isFile();}
+    private File revConfigFile(){return new File(editionFolder(CLASSIC),"edition.json");}
+    private boolean isRevEnabled(){
+        File config=revConfigFile();
+        if(!config.isFile())return false;
+        try(InputStream in=new FileInputStream(config);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+            byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1)bytes.write(buffer,0,n);
+            org.json.JSONArray plugins=new org.json.JSONObject(bytes.toString("UTF-8")).optJSONArray("plugins");
+            if(plugins==null)return false;
+            for(int i=0;i<plugins.length();i++)if("rEV 1.1".equals(plugins.optString(i)))return true;
+        }catch(Exception ignored){}
+        return false;
+    }
+    private void setRevEnabled(boolean enabled)throws Exception{
+        File config=revConfigFile();
+        java.util.LinkedHashSet<String> selected=new java.util.LinkedHashSet<>();
+        if(config.isFile()){
+            try(InputStream in=new FileInputStream(config);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+                byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)bytes.write(buffer,0,n);
+                org.json.JSONArray existing=new org.json.JSONObject(bytes.toString("UTF-8")).optJSONArray("plugins");
+                if(existing!=null)for(int i=0;i<existing.length();i++){
+                    String value=existing.optString(i,null);
+                    if(value!=null&&!"rEV 1.1".equals(value))selected.add(value);
+                }
+            }
+        }else{
+            selected.add("EV AI Rocket Hack.rez");
+            selected.add("EV Manual Flares.rez");
+        }
+        if(enabled)selected.add("rEV 1.1");
+        org.json.JSONArray plugins=new org.json.JSONArray();
+        for(String name:selected)plugins.put(name);
+        org.json.JSONObject json=new org.json.JSONObject();json.put("plugins",plugins);
+        File parent=config.getParentFile();
+        if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create EV Classic settings folder.");
+        try(Writer out=new OutputStreamWriter(new FileOutputStream(config),java.nio.charset.StandardCharsets.UTF_8)){
+            out.write(json.toString(2));out.write("\\n");
+        }
+    }
+    private void toggleRevPlugin(){
+        if(!hasRev()){statusMessage="Install rEV 1.1 before enabling it.";showScreen();return;}
+        try{
+            boolean enable=!isRevEnabled();
+            setRevEnabled(enable);
+            statusMessage=enable
+                ?"rEV 1.1 enabled. The rEV cover and game edition are now active."
+                :"rEV 1.1 disabled. Its files remain installed; standard EV Classic will load.";
+        }catch(Exception e){statusMessage="Could not change rEV setting: "+e.getMessage();}
+        showScreen();
+    }
     private boolean hasRevXData(){return new File(editionFolder(CLASSIC),"Plugins/rEV 1.1/rEV xData.rez").isFile();}
     private boolean hasRevXL(){File p=new File(editionFolder(CLASSIC),"Plugins/rEV 1.1");return new File(p,"rEV XL Ships 1.rez").isFile()&&new File(p,"rEV XL Ships 2.rez").isFile();}
 
@@ -281,12 +330,13 @@ public final class ImportActivity extends Activity {
                     gameMenuLabel("CLASSIC",hasEdition(CLASSIC)),
                     gameMenuLabel("OVERRIDE",hasEdition(OVERRIDE)),
                     (hasRev()?"✓  ":"＋  ")+"EV Classic Revisited (rEV 1.1)"+(hasRev()?"   INSTALLED":"   IMPORT ZIP"),
+                    (hasRev()?(isRevEnabled()?"☑  ":"☐  ")+"Use rEV 1.1"+(isRevEnabled()?"   ON":"   OFF"):"Use rEV 1.1   INSTALL FIRST"),
                     (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
                     (hasRevXL()?"✓  ":"＋  ")+"rEV XL Ships (optional)"+(hasRevXL()?"   INSTALLED":"   IMPORT ZIP"),
                     "Import Pilots","Export Pilots","Open Android Settings","Back"},
                 new Runnable[]{
                     ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
-                    ()->chooseZip(PICK_REV),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
+                    ()->chooseZip(PICK_REV),()->toggleRevPlugin(),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
                     ()->choosePilotEdition(false),()->choosePilotEdition(true),
                     ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
                         catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
@@ -562,7 +612,8 @@ public final class ImportActivity extends Activity {
         card.addView(tile,tileParams);
 
         ImageView cover=new ImageView(this);
-        String coverFile=title.equals("NOVA")?"nova_cover.webp":title.equals("CLASSIC")?"classic_cover.webp":"override_cover.webp";
+        boolean revActive=title.equals("CLASSIC")&&hasRev()&&isRevEnabled();
+        String coverFile=title.equals("NOVA")?"nova_cover.webp":title.equals("CLASSIC")?(revActive?"rev_cover.webp":"classic_cover.webp"):"override_cover.webp";
         Bitmap coverBitmap=loadLauncherBitmap(coverFile);
         if(coverBitmap==null && title.equals("CLASSIC")) coverBitmap=createClassicCoverBitmap();
         if(coverBitmap!=null){
@@ -598,7 +649,7 @@ public final class ImportActivity extends Activity {
         tile.addView(titleRow,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,dp(20)));
         TextView label=new TextView(this);
-        label.setText(title+(ready?"  ✓":""));
+        label.setText(title+(title.equals("CLASSIC")&&revActive?"  ·  rEV 1.1":ready?"  ✓":""));
         label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);
         label.setTextSize(12);
         label.setMaxLines(1);
@@ -618,7 +669,7 @@ public final class ImportActivity extends Activity {
         titleRow.addView(info,new LinearLayout.LayoutParams(dp(24),LinearLayout.LayoutParams.MATCH_PARENT));
         info.setOnClickListener(v->showModeInfo(title));
         TextView desc=new TextView(this);
-        desc.setText(subtitle);
+        desc.setText(title.equals("CLASSIC")&&revActive?"rEV 1.1 Revisited · enabled":subtitle);
         desc.setTextColor(0xFF9EB6C9);
         desc.setTextSize(8);
         desc.setMaxLines(2);
@@ -1050,32 +1101,7 @@ public final class ImportActivity extends Activity {
             }
         }finally{deleteTree(temp);}
     }
-    private void enableRevPlugin()throws Exception{
-        File config=new File(editionFolder(CLASSIC),"edition.json");
-        java.util.LinkedHashSet<String> selected=new java.util.LinkedHashSet<>();
-        if(config.isFile()){
-            String old;
-            try(InputStream in=new FileInputStream(config);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
-                byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)bytes.write(buffer,0,n);
-                old=bytes.toString("UTF-8");
-            }
-            org.json.JSONObject previous=new org.json.JSONObject(old);
-            org.json.JSONArray existing=previous.optJSONArray("plugins");
-            if(existing!=null)for(int i=0;i<existing.length();i++){
-                String value=existing.optString(i,null);if(value!=null)selected.add(value);
-            }
-        }else{
-            selected.add("EV AI Rocket Hack.rez");
-            selected.add("EV Manual Flares.rez");
-        }
-        selected.add("rEV 1.1");
-        org.json.JSONArray plugins=new org.json.JSONArray();
-        for(String name:selected)plugins.put(name);
-        org.json.JSONObject json=new org.json.JSONObject();json.put("plugins",plugins);
-        try(Writer out=new OutputStreamWriter(new FileOutputStream(config),java.nio.charset.StandardCharsets.UTF_8)){
-            out.write(json.toString(2));out.write("\n");
-        }
-    }
+    private void enableRevPlugin()throws Exception{setRevEnabled(true);}
     private void copyFile(File from,File to)throws Exception{
         File parent=to.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create plug-in folder.");
         try(InputStream in=new BufferedInputStream(new FileInputStream(from));OutputStream out=new BufferedOutputStream(new FileOutputStream(to))){

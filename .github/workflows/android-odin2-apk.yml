@@ -20,6 +20,7 @@ on:
       - 'runtime/portable/shell.c'
       - 'runtime/portable/user32.c'
       - 'runtime/portable/input.c'
+      - 'runtime/portable/music.c'
       - 'runtime/portable/dinput.c'
       - 'runtime/portable/pe.c'
 

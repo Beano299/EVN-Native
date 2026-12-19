@@ -464,7 +464,11 @@ public final class ImportActivity extends Activity {
     private void addMode(LinearLayout card,String title,String subtitle,String edition,boolean ready,int requestCode){
         LinearLayout tile=new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setPadding(dp(9),dp(5),dp(9),dp(5));
+        // Let the cover absorb the available height. Fixed-height artwork plus
+        // fixed-height controls overflowed the card on some handheld aspect ratios.
+        tile.setPadding(dp(7),dp(4),dp(7),dp(4));
+        tile.setClipChildren(true);
+        tile.setClipToPadding(true);
         tile.setBackground(panelBackground(edition.equals(selectedEdition)?0xFF174766:0xFF112B43));
         tile.setFocusable(true);
         tile.setClickable(true);
@@ -502,8 +506,8 @@ public final class ImportActivity extends Activity {
         cover.setForeground(panelBackground(Color.TRANSPARENT));
         cover.setClipToOutline(true);
         LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,dp(title.equals("OVERRIDE")?88:82));
-        coverParams.bottomMargin=dp(3);
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
+        coverParams.bottomMargin=dp(2);
         tile.addView(cover,coverParams);
         cover.setOnClickListener(selectTile);
 
@@ -511,7 +515,7 @@ public final class ImportActivity extends Activity {
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         tile.addView(titleRow,new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,dp(22)));
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(20)));
         TextView label=new TextView(this);
         label.setText(title+(ready?"  ✓":""));
         label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);
@@ -538,14 +542,15 @@ public final class ImportActivity extends Activity {
         desc.setTextSize(8);
         desc.setMaxLines(2);
         desc.setGravity(Gravity.CENTER);
-        tile.addView(desc,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(28)));
+        desc.setIncludeFontPadding(false);
+        tile.addView(desc,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(24)));
         desc.setOnClickListener(selectTile);
 
         LinearLayout row=new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,dp(34));
-        rowParams.topMargin=dp(3);
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(30));
+        rowParams.topMargin=dp(2);
         tile.addView(row,rowParams);
         Button launch=new Button(this);
         launch.setText(ready?"PLAY NOW":"NOT INSTALLED");

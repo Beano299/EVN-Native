@@ -1337,6 +1337,14 @@ static int tc_asked(char* out, size_t n, char* name, size_t nn)
  * (a zip of the TC's folder) */
 static int tc_in(const char* d, char* out, size_t n, int depth)
 {
+    /* An imported edition ZIP is normally extracted directly into its own
+     * edition folder. Check that folder itself before searching child folders:
+     * Classic and Override both place Nova Files and their .nplay at this level. */
+    if (is_tc(d))
+    {
+        snprintf(out, n, "%s", d);
+        return 1;
+    }
     VfDir* dir = vf_dir_open(d);
     if (!dir)
         return 0;

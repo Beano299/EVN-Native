@@ -780,7 +780,7 @@ public final class ImportActivity extends Activity {
                         byte[] buffer=new byte[32768];int n;
                         while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
                     }
-                    if(!hasMap())throw new Exception("The selected PDF is empty.");
+                    if(!hasMap(overrideMap))throw new Exception("The selected map file is empty.");
                     statusMessage=overrideMap?"Override galaxy map imported.":"Nova galaxy map imported.";
                 }catch(Exception e){statusMessage="Map import failed: "+e.getMessage();}
                 runOnUiThread(this::showScreen);

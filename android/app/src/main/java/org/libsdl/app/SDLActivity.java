@@ -550,6 +550,28 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         }
     }
 
+    /**
+     * Some Android handhelds apply their final display-inset update after the
+     * Activity lifecycle/focus callback. Retry at short, bounded intervals so
+     * the SDL surface and its touch overlay settle into the same immersive
+     * bounds without continuously polling or changing the game's aspect ratio.
+     */
+    private void scheduleFullscreenSystemUiRestore() {
+        if (getWindow() == null) {
+            return;
+        }
+        final View decor = getWindow().getDecorView();
+        final Runnable restoreIfActive = () -> {
+            if (!isFinishing() && mIsResumedCalled && mHasFocus) {
+                restoreFullscreenSystemUi();
+            }
+        };
+        decor.post(restoreIfActive);
+        decor.postDelayed(restoreIfActive, 250);
+        decor.postDelayed(restoreIfActive, 750);
+        decor.postDelayed(restoreIfActive, 1500);
+    }
+
     // Events
     @Override
     protected void onPause() {
@@ -578,9 +600,8 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
             resumeNativeThread();
         }
 
-        // Restore immersive mode after Android has recalculated display insets.
-        restoreFullscreenSystemUi();
-        getWindow().getDecorView().post(this::restoreFullscreenSystemUi);
+        // Retry after Android's deferred display-inset recalculations.
+        scheduleFullscreenSystemUiRestore();
     }
 
     @Override
@@ -680,8 +701,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
         if (hasFocus) {
             // Some handheld launchers restore navigation/status insets on focus.
-            restoreFullscreenSystemUi();
-            getWindow().getDecorView().post(this::restoreFullscreenSystemUi);
+            scheduleFullscreenSystemUiRestore();
         }
     }
 

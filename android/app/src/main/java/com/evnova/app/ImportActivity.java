@@ -138,7 +138,7 @@ public final class ImportActivity extends Activity {
         File parent=config.getParentFile();
         if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create EV Classic settings folder.");
         try(Writer out=new OutputStreamWriter(new FileOutputStream(config),java.nio.charset.StandardCharsets.UTF_8)){
-            out.write(json.toString(2));out.write("\\n");
+            out.write(json.toString(2));out.write("\n");
         }
     }
     private void toggleRevPlugin(){

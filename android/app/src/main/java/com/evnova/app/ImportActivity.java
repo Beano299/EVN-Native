@@ -195,9 +195,9 @@ public final class ImportActivity extends Activity {
         modesRow.setGravity(Gravity.CENTER);
         universePanel.addView(modesRow,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
-        addMode(modesRow,"NOVA","EV Nova Community Edition",NOVA,hasGameFiles(),PICK_NOVA);
-        addMode(modesRow,"CLASSIC","Original Escape Velocity",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
-        addMode(modesRow,"OVERRIDE","The second EV universe",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
+        addMode(modesRow,"NOVA","Community edition · Updated display",NOVA,hasGameFiles(),PICK_NOVA);
+        addMode(modesRow,"CLASSIC","Original EV · Faithful Nova-engine port",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
+        addMode(modesRow,"OVERRIDE","Second EV game · Faithful Nova-engine port",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
         TextView universeHint=new TextView(this);
         universeHint.setText("Choose a universe, then PLAY. Use IMPORT ZIP to add its game files.");
         universeHint.setTextColor(0xFF9EB6C9);

@@ -39,6 +39,31 @@ static void evn_push_pinch_event(SDL_EventType type, float scale)
 }
 
 JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_onNativeStartTextInput(JNIEnv *env, jclass clazz)
+{
+    (void)env;
+    (void)clazz;
+    SDL_Window *window = SDL_GetKeyboardFocus();
+    if (!window) window = SDL_GetMouseFocus();
+    if (window) {
+        SDL_StartTextInput(window);
+        SDL_Log("EV Nova Android: text input requested from controls panel");
+    } else {
+        SDL_Log("EV Nova Android: cannot start text input without a focused window");
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_onNativeStopTextInput(JNIEnv *env, jclass clazz)
+{
+    (void)env;
+    (void)clazz;
+    SDL_Window *window = SDL_GetKeyboardFocus();
+    if (!window) window = SDL_GetMouseFocus();
+    if (window) SDL_StopTextInput(window);
+}
+
+JNIEXPORT void JNICALL
 Java_org_libsdl_app_SDLActivity_onNativePinchStart(JNIEnv *env, jclass clazz)
 {
     (void)env;

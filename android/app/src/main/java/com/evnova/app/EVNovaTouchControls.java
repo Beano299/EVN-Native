@@ -306,8 +306,8 @@ public final class EVNovaTouchControls extends View {
         float density = context.getResources().getDisplayMetrics().density;
         int width = context.getResources().getDisplayMetrics().widthPixels;
         int height = context.getResources().getDisplayMetrics().heightPixels;
-        int framePad = (int) (14 * density + 0.5f);
-        int headerHeight = (int) (42 * density + 0.5f);
+        int framePad = (int) (10 * density + 0.5f);
+        int headerHeight = (int) (34 * density + 0.5f);
 
         // Detach the settings content from any old ScrollView. Previously the
         // border was part of that scrolling child, so it disappeared while users
@@ -337,8 +337,9 @@ public final class EVNovaTouchControls extends View {
         frame.addView(header, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, headerHeight));
 
-        int maxFrameHeight = Math.min((int) (height * 0.76f), (int) (680 * density));
-        int maxScrollHeight = Math.max((int) (120 * density),
+        // Reserve room for Android's dialog action buttons, especially in landscape.
+        int maxFrameHeight = Math.min((int) (height * 0.58f), (int) (680 * density));
+        int maxScrollHeight = Math.max((int) (20 * density),
                 maxFrameHeight - framePad * 2 - headerHeight);
         int contentWidth = Math.max(1, Math.min(width - (int) (56 * density),
                 (int) (680 * density)) - framePad * 2);
@@ -358,8 +359,8 @@ public final class EVNovaTouchControls extends View {
 
         dialog.setView(frame);
         final int dialogWidth = Math.min(width - (int) (28 * density), (int) (680 * density));
-        final int dialogHeight = Math.min(height - (int) (32 * density),
-                framePad * 2 + headerHeight + scrollHeight + (int) (64 * density));
+        final int dialogHeight = Math.min(height - (int) (12 * density),
+                framePad * 2 + headerHeight + scrollHeight + (int) (48 * density));
         dialog.setOnShowListener(visible -> {
             if (dialog.getWindow() != null) {
                 dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));

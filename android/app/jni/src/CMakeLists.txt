@@ -47,7 +47,8 @@ target_include_directories(evn_runtime PUBLIC
 )
 target_compile_definitions(evn_runtime PUBLIC _GNU_SOURCE RT_GUEST_WINDOW EV_HOOK_NEAREST_MAP)
 target_compile_options(evn_runtime PRIVATE -O2 -fno-strict-aliasing)
-target_link_libraries(evn_runtime PUBLIC SDL3::SDL3 android log m)
+find_library(ANDROID_MEDIA_NDK mediandk REQUIRED)
+target_link_libraries(evn_runtime PUBLIC SDL3::SDL3 android log m ${ANDROID_MEDIA_NDK})
 
 option(EVN_BUILD_GAME "Link the translated EV Nova game into the Android SDL app" ON)
 if(EVN_BUILD_GAME)

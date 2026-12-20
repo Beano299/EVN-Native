@@ -478,6 +478,12 @@ public final class EVNovaTouchControls extends View {
         gamepadButton.setOnClickListener(v->{EVNovaGamepad g=EVNovaGamepad.get();if(g!=null)g.showSettings(getContext());});
         Button diagnosticsButton=new Button(getContext());diagnosticsButton.setText("Controller diagnostics");diagnosticsButton.setAllCaps(false);panel.addView(diagnosticsButton);
         diagnosticsButton.setOnClickListener(v->EVNovaActivity.showControllerDiagnostics(getContext()));
+        Button keyboardButton=new Button(getContext());keyboardButton.setText("Show keyboard");keyboardButton.setAllCaps(false);panel.addView(keyboardButton);
+        final AlertDialog[] settingsDialogRef=new AlertDialog[1];
+        keyboardButton.setOnClickListener(v->{
+            if(settingsDialogRef[0]!=null)settingsDialogRef[0].dismiss();
+            SDLActivity.onNativeStartTextInput();
+        });
         Button titleButton=new Button(getContext());titleButton.setText("Return to launcher");titleButton.setAllCaps(false);panel.addView(titleButton);
         titleButton.setOnClickListener(v->showLauncherConfirmation());
         Button quitButton=new Button(getContext());quitButton.setText("Quit game");quitButton.setAllCaps(false);panel.addView(quitButton);
@@ -497,6 +503,7 @@ public final class EVNovaTouchControls extends View {
                     for(int c=1;c<=18;c++)saveControl(c);
                     invalidate();
                 }).create();
+        settingsDialogRef[0]=dialog;
         dialog.show();
         styleSettingsDialog(dialog, panel, "ANDROID CONTROL SETTINGS");
     }

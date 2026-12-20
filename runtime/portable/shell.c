@@ -522,6 +522,11 @@ static void each_game_rez(const char* game_guest, void (*fn)(const char* path))
 
 static int dark(uint32_t p) { return ((p >> 16) & 255) + ((p >> 8) & 255) + (p & 255) < 60; }
 
+/* Keep the keyboard shortcut through nested title dialogs such as New Pilot. */
+#if defined(__ANDROID__)
+static int title_menu_active;
+#endif
+
 /* the art's last box, found down its middle column from the bottom: the edge (lit), then black inside */
 static void find_stretch(void)
 {
@@ -2053,14 +2058,21 @@ void shell_flip(Guest* g)
                 screen = SCR_OTHER;
             break;
         }
+#if defined(__ANDROID__)
+    /* New Pilot and other title dialogs can look like SCR_OTHER in the stack
+     * trace. Latch title state once reached; only gameplay clears the shortcut. */
+    int was_title_menu_active = title_menu_active;
+    if (screen == SCR_MENU)
+        title_menu_active = 1;
+    else if (screen == SCR_PLAY)
+        title_menu_active = 0;
+    if (title_menu_active != was_title_menu_active)
+        SDL_SendAndroidMessage(0x8001u, title_menu_active ? 1 : 0);
+#endif
     if (screen != sh.screen)
     {
         rt_log("[shell] screen: %s\n", screen == SCR_MENU ? "main menu" : screen == SCR_PLAY ? "the game" : "other");
         sh.hover = sh.press = W_NONE;
-#if defined(__ANDROID__)
-        /* Follow the game's own screen state, not Android touch or keyboard events. */
-        SDL_SendAndroidMessage(0x8001u, screen == SCR_MENU ? 1 : 0);
-#endif
     }
     sh.screen = screen;
 }

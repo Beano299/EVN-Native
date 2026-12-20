@@ -71,7 +71,7 @@ public final class EVNovaActivity extends SDLActivity {
             // title menu is active. Keyboard dismissal never hides the shortcut.
             titleKeyboardButton = new Button(this);
             titleKeyboardButton.setVisibility(View.GONE);
-            titleKeyboardButton.setText("SHOW KEYBOARD");
+            titleKeyboardButton.setText("TOGGLE KEYBOARD");
             titleKeyboardButton.setAllCaps(false);
             titleKeyboardButton.setTextSize(12);
             titleKeyboardButton.setTextColor(0xFF75DDFB);
@@ -91,9 +91,30 @@ public final class EVNovaActivity extends SDLActivity {
             keyboardParams.topMargin = diagDp(this, 12);
             mLayout.addView(titleKeyboardButton, keyboardParams);
             titleKeyboardButton.bringToFront();
-            titleKeyboardButton.setOnClickListener(v -> {
-                onNativeStartTextInput();
-            });
+            titleKeyboardButton.setOnClickListener(v -> toggleTitleKeyboard());
+        }
+    }
+
+    /** Open the Android IME when hidden, or dismiss it when already visible. */
+    private void toggleTitleKeyboard() {
+        boolean imeVisible = false;
+        if (android.os.Build.VERSION.SDK_INT >= 30 && mLayout != null) {
+            android.view.WindowInsets insets = mLayout.getRootWindowInsets();
+            imeVisible = insets != null && insets.isVisible(
+                    android.view.WindowInsets.Type.ime());
+        } else {
+            InputMethodManager imm = (InputMethodManager)
+                    getSystemService(Context.INPUT_METHOD_SERVICE);
+            imeVisible = imm != null && imm.isAcceptingText();
+        }
+
+        if (imeVisible) {
+            InputMethodManager imm = (InputMethodManager)
+                    getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null && mLayout != null)
+                imm.hideSoftInputFromWindow(mLayout.getWindowToken(), 0);
+        } else {
+            onNativeStartTextInput();
         }
     }
 

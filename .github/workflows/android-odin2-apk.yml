@@ -8,6 +8,7 @@ on:
       - android/odin2-native
       - feature/multiple-controller-profiles
       - fix/title-keyboard-screen-state
+      - fix/title-keyboard-stays-through-pilot-dialogs
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
     paths:

@@ -526,7 +526,7 @@ public final class ImportActivity extends Activity {
         int maxHeight=(int)(screenHeight*0.78f);
         int fixedHeight=dp(14+42+14);
         int desiredOptionsHeight=labels.length*(dp(48)+dp(5));
-        int availableOptionsHeight=Math.max(dp(96),maxHeight-fixedHeight);
+        int availableOptionsHeight=Math.max(dp(32),maxHeight-fixedHeight);
         int optionsHeight=Math.min(desiredOptionsHeight,availableOptionsHeight);
         int panelHeight=fixedHeight+optionsHeight;
         scrollParams.height=optionsHeight;

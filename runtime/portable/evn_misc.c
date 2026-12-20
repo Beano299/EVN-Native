@@ -579,13 +579,23 @@ static int open_pilot_select(char *guest_path, size_t guest_cap, uint32_t initia
         return 0;
 
     char dir_guest[1024], dir_host[1400], dest[1800];
-    if (initial_dir)
-        snprintf(dir_guest, sizeof dir_guest, "%s", ARGS(11));
-    else
+    if (initial_dir) {
+        size_t i = 0;
+        while (i + 1 < sizeof dir_guest && rd8(initial_dir + (uint32_t)i)) {
+            dir_guest[i] = (char)rd8(initial_dir + (uint32_t)i);
+            ++i;
+        }
+        dir_guest[i] = 0;
+        if (i + 1 == sizeof dir_guest && rd8(initial_dir + (uint32_t)i))
+            return 0;
+    } else {
         snprintf(dir_guest, sizeof dir_guest, "C:\\Pilots");
-    if (!vfs_full_path(dir_guest, dir_guest, sizeof dir_guest) ||
-        !vfs_host_path(dir_guest, dir_host, sizeof dir_host))
+    }
+    char dir_full[1024];
+    if (!vfs_full_path(dir_guest, dir_full, sizeof dir_full) ||
+        !vfs_host_path(dir_full, dir_host, sizeof dir_host))
         return 0;
+    snprintf(dir_guest, sizeof dir_guest, "%s", dir_full);
     snprintf(dest, sizeof dest, "%s/%s", dir_host, name);
     if (!open_pilot_backup(dest, dir_host, name))
         return 0;
@@ -623,7 +633,7 @@ static void sh_GetOpenFileNameA(Guest* g)
         RET(0, 1);
     }
     put_str(file, cap, selected);
-    const char *base = strrchr(selected, '\\\\');
+    const char *base = strrchr(selected, '\\');
     uint32_t offset = (uint32_t)(base ? base + 1 - selected : 0);
     const char *dot = strrchr(selected, '.');
     wr16(ofn + 56, (uint16_t)offset);

@@ -1082,7 +1082,7 @@ public final class ImportActivity extends Activity {
             StringBuilder report=new StringBuilder();String line;
             while((line=reader.readLine())!=null){
                 if(report.length()>500000)throw new Exception("The diagnostic log is unexpectedly large. Please try again after restarting the game.");
-                report.append(line).append('\\n');
+                report.append(line).append('\n');
             }
             android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
             if(clipboard==null)throw new Exception("Android clipboard is unavailable.");

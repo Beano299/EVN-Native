@@ -75,7 +75,8 @@ public final class EVNovaTouchControls extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseIntArray heldKeys=new SparseIntArray();
     private final SharedPreferences prefs;
-    private boolean controlsVisible,editMode,autoHideForGamepad,autoHiddenForGamepad,speedModeEnabled;
+    private boolean controlsVisible,editMode,autoHideForGamepad,autoHiddenForGamepad,speedModeEnabled,snapToGrid;
+    private int snapGridDp=24;
     private int opacity,mode,selectedControl=FIRE;
     private int togglePointer=-1,settingsPointer=-1,stickPointer=-1,dragPointer=-1,dragControl=NONE;
     private int stickMask=0;
@@ -86,6 +87,8 @@ public final class EVNovaTouchControls extends View {
         instance=this;
         prefs=context.getSharedPreferences("evnova_touch_controls",Context.MODE_PRIVATE);
         speedModeEnabled=false;
+        snapToGrid=prefs.getBoolean("snap_to_grid",false);
+        snapGridDp=prefs.getInt("snap_grid_dp",24);
         controlsVisible=prefs.getBoolean("visible",true);
         extendRouteEnabled=prefs.getBoolean("extend_route_enabled",false);
         autoHideForGamepad=prefs.getBoolean("auto_hide_gamepad",true);
@@ -452,6 +455,13 @@ public final class EVNovaTouchControls extends View {
         TextView editNote=new TextView(getContext());editNote.setText("Layout editor: "+(editMode?"ON":"OFF")+" — when on, drag any button to move it.");editNote.setPadding(0,dpInt(12),0,0);panel.addView(editNote);
         Button editButton=new Button(getContext());editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");editButton.setAllCaps(false);panel.addView(editButton);
         editButton.setOnClickListener(v->{editMode=!editMode;editNote.setText("Layout editor: "+(editMode?"ON":"OFF")+" — when on, drag any button to move it.");editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");});
+        CheckBox snapBox=new CheckBox(getContext());snapBox.setText("Snap dragged buttons to grid");snapBox.setChecked(snapToGrid);panel.addView(snapBox);
+        TextView gridLabel=new TextView(getContext());gridLabel.setText("Grid spacing");panel.addView(gridLabel);
+        Spinner gridPicker=new Spinner(getContext());
+        String[] gridNames={"Fine (12 dp)","Medium (24 dp)","Coarse (40 dp)"};
+        ArrayAdapter<String> gridAdapter=new ArrayAdapter<>(getContext(),android.R.layout.simple_spinner_item,gridNames);
+        gridAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);gridPicker.setAdapter(gridAdapter);
+        gridPicker.setSelection(snapGridDp==12?0:snapGridDp==40?2:1);panel.addView(gridPicker);
         TextView chooseLabel=new TextView(getContext());chooseLabel.setPadding(0,dpInt(10),0,dpInt(3));chooseLabel.setText("Choose a button to position or resize");panel.addView(chooseLabel);
         final int[] editableControls={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
         String[] editableNames={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Afterburner","Primary fire","Secondary fire","Target","Land","Next target","Hyper jump","Escape","2X speed","Map","Info","System","Board ship","Hail ship"};
@@ -498,8 +508,10 @@ public final class EVNovaTouchControls extends View {
                     mode=group.getCheckedRadioButtonId()==1002?MODE_STICK:MODE_DPAD;
                     opacity=opacitySlider.getProgress();
                     autoHideForGamepad=autoHideBox.isChecked();
-                    prefs.edit().putInt("mode",mode).putInt("opacity",opacity)
-                            .putBoolean("auto_hide_gamepad",autoHideForGamepad).apply();
+                    snapToGrid=snapBox.isChecked();
+                    snapGridDp=gridPicker.getSelectedItemPosition()==0?12:gridPicker.getSelectedItemPosition()==2?40:24;
+                    prefs.edit().putInt("mode",mode).putInt("opacity",opacity).putInt("snap_grid_dp",snapGridDp)
+                            .putBoolean("auto_hide_gamepad",autoHideForGamepad).putBoolean("snap_to_grid",snapToGrid).apply();
                     for(int c=1;c<=18;c++)saveControl(c);
                     invalidate();
                 }).create();
@@ -646,7 +658,9 @@ public final class EVNovaTouchControls extends View {
             return false;
         }
         if(action==MotionEvent.ACTION_MOVE){
-            if(dragPointer!=-1){for(int i=0;i<e.getPointerCount();i++)if(e.getPointerId(i)==dragPointer){px[dragControl]=Math.max(.02f,Math.min(.98f,e.getX(i)/Math.max(1,getWidth())));py[dragControl]=Math.max(.04f,Math.min(.96f,e.getY(i)/Math.max(1,getHeight())));invalidate();}return true;}
+            if(dragPointer!=-1){for(int i=0;i<e.getPointerCount();i++)if(e.getPointerId(i)==dragPointer){float dragX=e.getX(i),dragY=e.getY(i);
+                if(snapToGrid){float grid=dp(snapGridDp);dragX=Math.round(dragX/grid)*grid;dragY=Math.round(dragY/grid)*grid;}
+                px[dragControl]=Math.max(.02f,Math.min(.98f,dragX/Math.max(1,getWidth())));py[dragControl]=Math.max(.04f,Math.min(.96f,dragY/Math.max(1,getHeight())));invalidate();}return true;}
             if(stickPointer!=-1){for(int i=0;i<e.getPointerCount();i++)if(e.getPointerId(i)==stickPointer)setStickDirection(e.getX(i),e.getY(i));return true;}
             return heldKeys.size()>0||stickPointer!=-1||dragPointer!=-1;
         }

@@ -11,6 +11,7 @@ on:
       - fix/title-keyboard-stays-through-pilot-dialogs
       - experimental/snap-grid-default-on
       - experimental/rev-cover-title-visible
+      - experimental/fixed-blue-menu-panels
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
     paths:

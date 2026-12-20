@@ -19,9 +19,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
-import android.widget.ArrayAdapter;
-import android.widget.Spinner;
-import android.widget.AdapterView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -502,20 +499,29 @@ public final class EVNovaTouchControls extends View {
     private void showButtonLayoutEditor(){
         LinearLayout panel=new LinearLayout(getContext());panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(8));
-        TextView chooseLabel=new TextView(getContext());chooseLabel.setText("Choose a control");chooseLabel.setTextSize(15);panel.addView(chooseLabel);
         final int[] editableControls={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
-        String[] editableNames={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Afterburner","Primary fire","Secondary fire","Target","Land","Next target","Hyper jump","Escape","2X speed","Map","Info","System","Board ship","Hail ship"};
-        Spinner controlPicker=new Spinner(getContext());
-        ArrayAdapter<String> adapter=new ArrayAdapter<>(getContext(),android.R.layout.simple_spinner_item,editableNames);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);controlPicker.setAdapter(adapter);
-        int selectedIndex=0;for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl)selectedIndex=i;
-        controlPicker.setSelection(selectedIndex);panel.addView(controlPicker);
+        final String[] editableNames={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Afterburner","Primary fire","Secondary fire","Target","Land","Next target","Hyper jump","Escape","2X speed","Map","Info","System","Board ship","Hail ship"};
+        Button controlPicker=new Button(getContext());controlPicker.setAllCaps(false);panel.addView(controlPicker);
         TextView sizeLabel=new TextView(getContext());sizeLabel.setPadding(0,dpInt(12),0,0);panel.addView(sizeLabel);
         SeekBar sizeSlider=new SeekBar(getContext());sizeSlider.setMax(135);panel.addView(sizeSlider);
+        Runnable refreshPicker=()->{String name="Choose a control";for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl){name=editableNames[i];break;}controlPicker.setText(name+"  ›");};
         Runnable refreshSize=()->{String name="button";for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl){name=editableNames[i];break;}
             sizeLabel.setText("Size of "+name+": "+Math.round(scales[selectedControl]*100)+"%");
             sizeSlider.setProgress(Math.round((scales[selectedControl]-.65f)*100));};
-        controlPicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){selectedControl=editableControls[pos];refreshSize.run();invalidate();}public void onNothingSelected(AdapterView<?> p){}});
+        controlPicker.setOnClickListener(v->{
+            LinearLayout choicesPanel=new LinearLayout(getContext());choicesPanel.setOrientation(LinearLayout.VERTICAL);
+            ScrollView choicesScroll=new ScrollView(getContext());choicesScroll.setFillViewport(false);
+            RadioGroup choices=new RadioGroup(getContext());choices.setOrientation(RadioGroup.VERTICAL);
+            for(int i=0;i<editableNames.length;i++){RadioButton choice=new RadioButton(getContext());choice.setId(3000+i);choice.setText(editableNames[i]);choices.addView(choice);}
+            int current=0;for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl)current=i;
+            choices.check(3000+current);choicesScroll.addView(choices);choicesPanel.addView(choicesScroll);
+            AlertDialog pickerDialog=new AlertDialog.Builder(getContext()).setView(choicesPanel)
+                .setNegativeButton("CANCEL",null)
+                .setPositiveButton("SELECT",(d,w)->{int index=choices.getCheckedRadioButtonId()-3000;if(index>=0&&index<editableControls.length){selectedControl=editableControls[index];refreshPicker.run();refreshSize.run();invalidate();}})
+                .create();
+            pickerDialog.show();styleSettingsDialog(pickerDialog,choicesPanel,"CHOOSE A CONTROL");
+        });
+        refreshPicker.run();
         sizeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int v,boolean u){scales[selectedControl]=.65f+v/100f;refreshSize.run();invalidate();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
         Button bring=new Button(getContext());bring.setText("Bring selected button into view");bring.setAllCaps(false);panel.addView(bring);
         bring.setOnClickListener(v->{px[selectedControl]=.5f;py[selectedControl]=.72f;invalidate();});

@@ -2057,6 +2057,10 @@ void shell_flip(Guest* g)
     {
         rt_log("[shell] screen: %s\n", screen == SCR_MENU ? "main menu" : screen == SCR_PLAY ? "the game" : "other");
         sh.hover = sh.press = W_NONE;
+#if defined(__ANDROID__)
+        /* Follow the game's own screen state, not Android touch or keyboard events. */
+        SDL_SendAndroidMessage(0x8001u, screen == SCR_MENU ? 1 : 0);
+#endif
     }
     sh.screen = screen;
 }

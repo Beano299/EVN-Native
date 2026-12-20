@@ -299,19 +299,32 @@ public final class EVNovaTouchControls extends View {
         for(int i=0;i<bits.length;i++)if((stickMask&bits[i])!=0)SDLActivity.onNativeKeyUp(keyFor(controls[i]));
         stickMask=0;stickPointer=-1;
     }
-    /** Shared command-deck styling for every in-game Android settings panel. */
+    /** Shared command-deck frame for in-game Android settings.
+     * The cyan frame and heading stay fixed; only the settings content scrolls. */
     static void styleSettingsDialog(AlertDialog dialog, LinearLayout panel, String heading) {
         Context context = panel.getContext();
         float density = context.getResources().getDisplayMetrics().density;
-        int pad = (int) (18 * density + 0.5f);
+        int width = context.getResources().getDisplayMetrics().widthPixels;
+        int height = context.getResources().getDisplayMetrics().heightPixels;
+        int framePad = (int) (14 * density + 0.5f);
+        int headerHeight = (int) (42 * density + 0.5f);
+
+        // Detach the settings content from any old ScrollView. Previously the
+        // border was part of that scrolling child, so it disappeared while users
+        // moved through long gamepad/control lists.
+        android.view.ViewParent oldParent = panel.getParent();
+        if (oldParent instanceof ViewGroup) ((ViewGroup) oldParent).removeView(panel);
+        panel.setBackgroundColor(Color.TRANSPARENT);
+        styleSettingsViews(panel, density);
+
+        LinearLayout frame = new LinearLayout(context);
+        frame.setOrientation(LinearLayout.VERTICAL);
+        frame.setPadding(framePad, framePad, framePad, framePad);
         GradientDrawable surface = new GradientDrawable();
         surface.setColor(0xFF071A2D);
         surface.setCornerRadius(12 * density);
         surface.setStroke((int) (2 * density + 0.5f), 0xFF20C9F5);
-        panel.setBackground(surface);
-        panel.setPadding(pad, (int) (10 * density), pad, (int) (10 * density));
-
-        styleSettingsViews(panel, density);
+        frame.setBackground(surface);
 
         TextView header = new TextView(context);
         header.setText(heading);
@@ -321,17 +334,35 @@ public final class EVNovaTouchControls extends View {
         header.setLetterSpacing(0.08f);
         header.setGravity(Gravity.CENTER);
         header.setPadding(0, (int) (4 * density), 0, (int) (12 * density));
-        panel.addView(header, 0, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * density)));
+        frame.addView(header, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, headerHeight));
 
-        dialog.getWindow();
+        int maxFrameHeight = Math.min((int) (height * 0.76f), (int) (680 * density));
+        int maxScrollHeight = Math.max((int) (120 * density),
+                maxFrameHeight - framePad * 2 - headerHeight);
+        int contentWidth = Math.max(1, Math.min(width - (int) (56 * density),
+                (int) (680 * density)) - framePad * 2);
+        panel.measure(View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int contentHeight = Math.max((int) (48 * density), panel.getMeasuredHeight());
+
+        ScrollView scroll = new ScrollView(context);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        scroll.addView(panel, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        int scrollHeight = Math.min(contentHeight, maxScrollHeight);
+        frame.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, scrollHeight));
+
+        dialog.setView(frame);
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = context.getResources().getDisplayMetrics().widthPixels;
-            int height = context.getResources().getDisplayMetrics().heightPixels;
-            dialog.getWindow().setLayout(Math.min(width - (int) (28 * density),
-                    (int) (680 * density)), Math.min((int) (height * 0.84f),
-                    (int) (760 * density)));
+            int dialogWidth = Math.min(width - (int) (28 * density), (int) (680 * density));
+            int dialogHeight = Math.min(height - (int) (32 * density),
+                    framePad * 2 + headerHeight + scrollHeight + (int) (64 * density));
+            dialog.getWindow().setLayout(dialogWidth, dialogHeight);
         }
         Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         Button cancel = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
@@ -339,9 +370,7 @@ public final class EVNovaTouchControls extends View {
             save.setTextColor(0xFF75DDFB);
             save.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         }
-        if (cancel != null) {
-            cancel.setTextColor(0xFFB9D5E8);
-        }
+        if (cancel != null) cancel.setTextColor(0xFFB9D5E8);
     }
 
     private static void styleSettingsViews(View view, float density) {

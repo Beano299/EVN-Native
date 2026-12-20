@@ -15,6 +15,7 @@ on:
       - experimental/fixed-settings-frames-rev-title
       - experimental/pilot-dialog-diagnostics
       - experimental/runtime-log-share
+      - experimental/open-pilot-structure-diagnostics
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
     paths:

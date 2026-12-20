@@ -490,6 +490,7 @@ public final class ImportActivity extends Activity {
         // Keep the border/title outside the scroll container. A long submenu
         // can now scroll without moving either horizontal edge of the blue frame
         // off-screen. Short lists retain their natural compact height.
+        AlertDialog dialog=new AlertDialog.Builder(this).create();
         LinearLayout options=new LinearLayout(this);
         options.setOrientation(LinearLayout.VERTICAL);
         for(int i=0;i<labels.length;i++){
@@ -519,7 +520,6 @@ public final class ImportActivity extends Activity {
             LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT);
         panel.addView(scroll,scrollParams);
 
-        AlertDialog dialog=new AlertDialog.Builder(this).create();
         // Measure the full option list so small menus remain compact while long
         // menus get a fixed on-screen frame with an independently scrolling body.
         int screenHeight=getResources().getDisplayMetrics().heightPixels;

@@ -136,14 +136,15 @@ Java_com_evnova_app_EVNovaActivity_nativeConfigurePaths(JNIEnv *env, jclass claz
 
     char diagnostics_dir[1200];
     char log_path[1400];
-    int path_ok = snprintf(diagnostics_dir, sizeof diagnostics_dir, "%s/Diagnostics", home) > 0
-        && mkdir(diagnostics_dir, 0700) == 0;
-    if (!path_ok) {
+    int dir_len = snprintf(diagnostics_dir, sizeof diagnostics_dir, "%s/Diagnostics", home);
+    int path_ok = dir_len > 0 && (size_t)dir_len < sizeof diagnostics_dir;
+    if (path_ok && mkdir(diagnostics_dir, 0700) != 0) {
         struct stat st;
         path_ok = stat(diagnostics_dir, &st) == 0 && S_ISDIR(st.st_mode);
     }
-    int log_path_ok = path_ok && snprintf(log_path, sizeof log_path,
-        "%s/evnova-runtime.log", diagnostics_dir) > 0;
+    int log_len = path_ok ? snprintf(log_path, sizeof log_path,
+        "%s/evnova-runtime.log", diagnostics_dir) : -1;
+    int log_path_ok = log_len > 0 && (size_t)log_len < sizeof log_path;
     int ok = setenv("EVN_HOME", home, 1) == 0 && setenv("EVN_EDITION", name, 1) == 0;
     if (ok && log_path_ok) ok = setenv("EVN_LOG_PATH", log_path, 1) == 0;
     /* An old explicit TC path must not override the edition's own imported .nplay. */

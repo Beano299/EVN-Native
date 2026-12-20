@@ -203,6 +203,9 @@ void* rt_longjmp_regs(Guest* g)
 }
 
 static FILE* g_log;
+#if defined(__ANDROID__)
+static int g_android_log_file_attempted;
+#endif
 static RtFatalHook g_fatal_hook;
 
 void rt_set_log(FILE* f) { g_log = f; }
@@ -220,6 +223,19 @@ void rt_log(const char* fmt, ...)
 #endif
     vfprintf(stderr, fmt, ap);
     va_end(ap);
+    if (!g_log) {
+#if defined(__ANDROID__)
+        /* The launcher and game run in separate processes but share app-private files.
+         * Open the path configured by nativeConfigurePaths so the launcher can copy it. */
+        if (!g_android_log_file_attempted) {
+            g_android_log_file_attempted = 1;
+            const char* path = getenv("EVN_LOG_PATH");
+            if (path && *path) g_log = fopen(path, "w");
+            if (!g_log) __android_log_print(ANDROID_LOG_ERROR, "EVNovaRuntime",
+                "Could not open runtime diagnostic file (EVN_LOG_PATH=%s)", path ? path : "unset");
+        }
+#endif
+    }
     if (g_log)
     {
         va_start(ap, fmt);

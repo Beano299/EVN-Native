@@ -416,10 +416,32 @@ static void sh_SHGetFolderPathA(Guest* g)
     RET(0, 5);
 }
 static void sh_InitCommonControls(Guest* g) { RET(0, 0); }
-/* GetOpenFileNameA(ofn): the file picker is not there yet: as if cancelled */
+/* Temporary instrumentation: capture the caller's OPENFILENAMEA layout before
+ * implementing the Android picker. Keep returning cancel so this diagnostic build
+ * cannot accidentally write into an unverified guest structure. */
 static void sh_GetOpenFileNameA(Guest* g)
 {
-    rt_log("[evn] GetOpenFileNameA: no file picker yet (cancelled)\n");
+    uint32_t ofn = ARG(0);
+    if (!ofn) {
+        rt_log("[evn] GetOpenFileNameA: null OPENFILENAMEA (cancelled)\n");
+        RET(0, 1);
+    }
+
+    uint32_t size = rd32(ofn);
+    rt_log("[evn] GetOpenFileNameA: ofn=%#x size=%u", ofn, size);
+    if (size >= 32) {
+        rt_log(" filter=%#x filterIndex=%u file=%#x fileCap=%u",
+               rd32(ofn + 12), rd32(ofn + 24), rd32(ofn + 28), rd32(ofn + 32));
+    }
+    if (size >= 56) {
+        rt_log(" fileTitle=%#x titleCap=%u initialDir=%#x title=%#x flags=%#x",
+               rd32(ofn + 36), rd32(ofn + 40), rd32(ofn + 44),
+               rd32(ofn + 48), rd32(ofn + 52));
+    }
+    if (size >= 60) {
+        rt_log(" fileOffset=%u fileExtension=%u", rd16(ofn + 56), rd16(ofn + 58));
+    }
+    rt_log(" (diagnostic build: cancelled)\n");
     RET(0, 1);
 }
 static void sh_CommDlgExtendedError(Guest* g) { RET(0, 0); }

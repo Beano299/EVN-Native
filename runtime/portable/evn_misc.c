@@ -596,6 +596,9 @@ static int open_pilot_select(char *guest_path, size_t guest_cap, uint32_t initia
         !vfs_host_path(dir_full, dir_host, sizeof dir_host))
         return 0;
     snprintf(dir_guest, sizeof dir_guest, "%s", dir_full);
+    size_t dir_len = strlen(dir_guest);
+    while (dir_len > 3 && dir_guest[dir_len - 1] == '\\\\')
+        dir_guest[--dir_len] = 0;
     snprintf(dest, sizeof dest, "%s/%s", dir_host, name);
     if (!open_pilot_backup(dest, dir_host, name))
         return 0;
@@ -615,6 +618,7 @@ static int open_pilot_select(char *guest_path, size_t guest_cap, uint32_t initia
 
 static void sh_GetOpenFileNameA(Guest* g)
 {
+    (void)g;
     uint32_t ofn = ARG(0);
     if (!ofn || rd32(ofn) < 60) {
         rt_log("[evn] GetOpenFileNameA: invalid OPENFILENAMEA (cancelled)\\n");

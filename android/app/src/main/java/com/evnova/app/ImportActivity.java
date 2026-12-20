@@ -20,6 +20,7 @@ import android.view.View;
 import android.view.MotionEvent;
 import android.widget.Button;
 import android.widget.ImageView;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -706,8 +707,45 @@ public final class ImportActivity extends Activity {
         LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
         coverParams.bottomMargin=dp(2);
-        tile.addView(cover,coverParams);
-        cover.setOnClickListener(selectTile);
+        if(revActive){
+            // The rEV source cover is an in-game screenshot and contains no
+            // reliable title lettering. Add a permanent title band over the art
+            // rather than trying to crop a logo out of the screenshot.
+            FrameLayout coverFrame=new FrameLayout(this);
+            tile.addView(coverFrame,coverParams);
+            coverFrame.addView(cover,new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT));
+            LinearLayout revTitleBand=new LinearLayout(this);
+            revTitleBand.setOrientation(LinearLayout.VERTICAL);
+            revTitleBand.setGravity(Gravity.CENTER);
+            revTitleBand.setPadding(dp(6),dp(3),dp(6),dp(3));
+            revTitleBand.setBackgroundColor(0xD9000914);
+            TextView revTitle=new TextView(this);
+            revTitle.setText("rEVisited");
+            revTitle.setTextColor(0xFFEAF8FF);
+            revTitle.setTextSize(20);
+            revTitle.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD_ITALIC));
+            revTitle.setShadowLayer(dp(5),0,0,0xFF20C9F5);
+            revTitle.setGravity(Gravity.CENTER);
+            revTitleBand.addView(revTitle,new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,dp(25)));
+            TextView revSubtitle=new TextView(this);
+            revSubtitle.setText("ESCAPE VELOCITY");
+            revSubtitle.setTextColor(0xFF75DDFB);
+            revSubtitle.setTextSize(9);
+            revSubtitle.setTypeface(Typeface.DEFAULT_BOLD);
+            revSubtitle.setLetterSpacing(0.16f);
+            revSubtitle.setGravity(Gravity.CENTER);
+            revTitleBand.addView(revSubtitle,new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,dp(14)));
+            FrameLayout.LayoutParams bandParams=new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,dp(46),Gravity.BOTTOM);
+            coverFrame.addView(revTitleBand,bandParams);
+            coverFrame.setOnClickListener(selectTile);
+        }else{
+            tile.addView(cover,coverParams);
+            cover.setOnClickListener(selectTile);
+        }
 
         LinearLayout titleRow=new LinearLayout(this);
         titleRow.setOrientation(LinearLayout.HORIZONTAL);

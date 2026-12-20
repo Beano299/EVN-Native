@@ -4,6 +4,9 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.os.Bundle;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -43,6 +46,22 @@ public final class EVNovaActivity extends SDLActivity {
 
     /** Configure the native edition manager to use the same private folder as the ZIP importer. */
     private static native boolean nativeConfigurePaths(String userFolder, String edition);
+
+    /** Resolve a SAF document URI to its provider-supplied filename for the native pilot loader. */
+    public String getOpenableDisplayName(String uriString) {
+        if (uriString == null || uriString.isEmpty()) return null;
+        Uri uri = Uri.parse(uriString);
+        try (Cursor cursor = getContentResolver().query(
+                uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (column >= 0) return cursor.getString(column);
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.e("EVNova", "Could not resolve selected pilot filename", e);
+        }
+        return null;
+    }
 
     @Override
     protected void main() {

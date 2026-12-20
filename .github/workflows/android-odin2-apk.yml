@@ -3,6 +3,7 @@ name: Android Odin 2 APK
 
 on:
   workflow_dispatch:
+  pull_request:
   push:
     branches:
       - android/odin2-native

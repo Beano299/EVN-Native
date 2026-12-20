@@ -15,6 +15,8 @@ This file tracks planned work for the EV Nova Android/Odin 2 build. It is a plan
 
 Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in its own directory. Do not overwrite the existing EV Nova installation or mix scenario plug-ins.
 
+- [x] Explain and enforce the shared-engine dependency in the Android launcher: EV Classic and EV Override remain separate selectable games, but require EV Nova Community Edition to be imported once first. Selecting either without Nova now offers to open the Nova ZIP importer; after import, the selected edition can be launched directly. On-device verification is still required.
+
 ### EV Classic for Nova 1.1.6
 
 - [ ] Add as a separate selectable scenario.

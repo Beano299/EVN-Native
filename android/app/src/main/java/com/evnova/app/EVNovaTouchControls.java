@@ -84,7 +84,7 @@ public final class EVNovaTouchControls extends View {
         instance=this;
         prefs=context.getSharedPreferences("evnova_touch_controls",Context.MODE_PRIVATE);
         speedModeEnabled=false;
-        snapToGrid=prefs.getBoolean("snap_to_grid",false);
+        snapToGrid=prefs.getBoolean("snap_to_grid",true);
         snapGridDp=prefs.getInt("snap_grid_dp",24);
         controlsVisible=prefs.getBoolean("visible",true);
         extendRouteEnabled=prefs.getBoolean("extend_route_enabled",false);

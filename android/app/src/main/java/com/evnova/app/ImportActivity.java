@@ -657,8 +657,11 @@ public final class ImportActivity extends Activity {
         if(coverBitmap!=null){
             cover.setImageBitmap(coverBitmap);
             // rEVisited's supplied artwork is a wide composition with its title at the
-            // lower centre. Fill the portrait-ish launcher tile so the title remains legible.
-            cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            // lower centre. Centre-crop only this tile so the logo is enlarged and stays
+            // readable in the portrait-ish cover area; keep the other editions uncropped.
+            cover.setScaleType(revActive
+                ? ImageView.ScaleType.CENTER_CROP
+                : ImageView.ScaleType.FIT_CENTER);
         }else if(title.equals("CLASSIC")){
             cover.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             cover.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,

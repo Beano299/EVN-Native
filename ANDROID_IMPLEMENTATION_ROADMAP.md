@@ -4,10 +4,11 @@ This file tracks planned work for the EV Nova Android/Odin 2 build. It is a plan
 
 ## Priority 1 — Stabilise the current EV Nova Android build
 
-- [ ] Fix AYN Odin 2 built-in physical controls. Current APK #14 has working on-screen controls, but the user reports that physical controls do not work. Diagnose Android input-device detection, key events, joystick axes/buttons, and the game's DirectInput device selection before changing mappings.
+- [x] Verify AYN Odin 2 built-in physical controls on the 20 December 2026 00:30 APK: D-pad/analogue navigation and selection work in the launcher, flight controls steer/move the ship, and Fire, Thrust and Target respond. User also confirmed virtual controls automatically disappear when a physical controller is detected. Preserve this working detection and auto-hide behaviour.
 - [ ] Verify 2ND and Z actions on the Odin 2.
 - [ ] Verify MAP, LAND, TGT, NEXT and HYPER actions with physical controls.
-- [ ] Verify touch controls remain available and do not block physical input.
+- [x] Verify touch controls automatically hide when a physical controller is detected; user confirmed this works as intended.
+- [ ] Fix pilot renaming: selecting Rename Pilot must open the Android virtual keyboard and allow text entry.
 - [ ] Improve title-screen sizing and in-game text readability; verify on both Odin 2 and Samsung XCover 7.
 - [ ] Verify the original EV Nova launcher artwork is used by the installed APK.
 
@@ -52,7 +53,7 @@ Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in 
 - [x] Each scenario launches independently from the in-app selector (user-confirmed on-device).
 - [ ] Switching scenarios does not mix or delete pilots, saves, plug-ins or settings. Code review confirms the native runtime derives a separate `EVN_HOME/<EVN_EDITION>/` directory for each selected game, with its own `Pilots/`, `Plugins/` and `edition.json`; Classic/Override scenario resources are mounted from their own imported edition folders. This is source-level confirmation only; cross-edition save and plug-in isolation still needs on-device testing.
 - [x] Original EV Nova still launches (user-confirmed on-device).
-- [ ] Touch and physical controls work in menus and gameplay.
+- [x] Touch and physical controls work in menus and gameplay on the AYN Odin 2; virtual controls auto-hide when physical controls are detected.
 - [ ] Fonts, graphics, audio and intro media are checked on actual Android hardware.
 - [ ] Only mark a scenario as supported after testing on the Odin 2 and a second Android device.
 

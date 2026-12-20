@@ -5,6 +5,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#if defined(__ANDROID__)
+#include <android/log.h>
+#endif
+
 /* rt_table (table.c, generated): every translated function, sorted by guest address. */
 int rt_index(uint32_t addr)
 {
@@ -208,6 +212,12 @@ void rt_log(const char* fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
+#if defined(__ANDROID__)
+    va_list android_ap;
+    va_copy(android_ap, ap);
+    __android_log_vprint(ANDROID_LOG_INFO, "EVNovaRuntime", fmt, android_ap);
+    va_end(android_ap);
+#endif
     vfprintf(stderr, fmt, ap);
     va_end(ap);
     if (g_log)

@@ -2880,8 +2880,12 @@ static void sh_KillTimer(Guest* g) { RET(1, 2); }
  * -1, Windows' failure, and says where it came from, so the game goes on rather than stopping. */
 static void sh_DialogBoxIndirectParamA(Guest* g)
 {
-    rt_log("[recomp] DialogBoxIndirectParamA from %08x: dialogs from templates aren't shown; answered -1\n",
-           rd32(g->esp));
+    /* Keep this diagnostic explicit: it lets us identify which guest dialog is being
+     * requested (template, owner, procedure and caller) before implementing a dialog
+     * manager or wiring a specific Android document-picker flow. */
+    rt_log("[recomp] DialogBoxIndirectParamA caller=%08x hinst=%08x template=%08x parent=%08x proc=%08x param=%08x; not displayed, returning -1\n",
+           rd32(g->esp), rd32(g->esp + 4), rd32(g->esp + 8), rd32(g->esp + 12),
+           rd32(g->esp + 16), rd32(g->esp + 20));
     RET(0xFFFFFFFFu, 5);
 }
 

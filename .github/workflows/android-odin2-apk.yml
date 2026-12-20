@@ -10,6 +10,7 @@ on:
       - fix/title-keyboard-screen-state
       - fix/title-keyboard-stays-through-pilot-dialogs
       - experimental/snap-grid-default-on
+      - experimental/rev-cover-title-visible
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
     paths:

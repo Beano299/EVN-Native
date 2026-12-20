@@ -31,17 +31,85 @@ import java.util.Locale;
 import java.util.zip.*;
 
 public final class ImportActivity extends Activity {
-    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112, PICK_PILOT_IMPORT=4113, PICK_PILOT_EXPORT=4114;
+    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112, PICK_PILOT_IMPORT=4113, PICK_PILOT_EXPORT=4114, PICK_MAP=4115, PICK_OVERRIDE_MAP=4116, PICK_CLASSIC_MAP=4117, PICK_TRADERS_MAP=4118;
     private static final String NOVA="EV Nova";
     private static final String CLASSIC="EV Classic for Nova";
     private static final String OVERRIDE="EV Override for Nova";
     private String statusMessage="Import your legally obtained game ZIPs to get started.";
     private String pilotEdition=NOVA;
     private String selectedEdition=NOVA;
+    private boolean reopenMapMenuOnReturn=false;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        installBundledMaps();
+        // Earlier importer builds extracted the ZIP's named top-level folder
+        // inside another folder with the same name. Merge those files into the
+        // edition root expected by the native edition manager.
+        try {
+            normalizeEditionFolder(CLASSIC);
+            normalizeEditionFolder(OVERRIDE);
+        } catch (Exception e) {
+            statusMessage = "Edition folder repair needs attention: " + e.getMessage();
+        }
         showScreen();
+    }
+
+    private void normalizeEditionFolder(String edition) throws Exception {
+        File root = editionFolder(edition);
+        File nested = new File(root, edition);
+        if (!nested.isDirectory()) return;
+        mergeEditionContents(nested, root);
+        deleteTree(nested);
+    }
+
+    private void mergeEditionContents(File source, File destination) throws Exception {
+        File[] entries = source.listFiles();
+        if (entries == null) throw new Exception("Cannot read " + source.getName());
+        if (!destination.exists() && !destination.mkdirs())
+            throw new Exception("Cannot create " + destination.getName());
+        for (File entry : entries) {
+            File target = new File(destination, entry.getName());
+            if (entry.isDirectory()) {
+                mergeEditionContents(entry, target);
+            } else if (!target.exists()) {
+                copyFile(entry, target);
+            }
+            // Keep any already-installed top-level file when names conflict.
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if(reopenMapMenuOnReturn) {
+            reopenMapMenuOnReturn=false;
+            showMapMenu();
+        }
+    }
+
+
+
+    /** Copy read-only map assets into private app storage on first launch/update. */
+    private void installBundledMaps(){
+        final String[] maps={
+            "EV Nova Map.pdf",
+            "EV Map.pdf",
+            "EV map overdrive.png",
+            "EVN_Galactic_Trader's_Map.webp.png"
+        };
+        File folder=new File(userFolder(),"Maps");
+        if(!folder.exists()&&!folder.mkdirs())return;
+        for(String name:maps){
+            File target=new File(folder,name);
+            if(target.isFile()&&target.length()>0)continue;
+            try(InputStream in=new BufferedInputStream(getAssets().open("maps/"+name));
+                OutputStream out=new BufferedOutputStream(new FileOutputStream(target))){
+                byte[] buffer=new byte[32768];int n;
+                while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+            }catch(Exception ignored){
+                // Assets not bundled in this development build yet; manual import remains available.
+            }
+        }
     }
 
     private File gameFolder(){return new File(getExternalFilesDir(null),"EV Nova");}
@@ -68,6 +136,55 @@ public final class ImportActivity extends Activity {
         return false;
     }
     private boolean hasRev(){return new File(editionFolder(CLASSIC),"Plugins/rEV 1.1/rEV Base.rez").isFile();}
+    private File revConfigFile(){return new File(editionFolder(CLASSIC),"edition.json");}
+    private boolean isRevEnabled(){
+        File config=revConfigFile();
+        if(!config.isFile())return false;
+        try(InputStream in=new FileInputStream(config);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+            byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1)bytes.write(buffer,0,n);
+            org.json.JSONArray plugins=new org.json.JSONObject(bytes.toString("UTF-8")).optJSONArray("plugins");
+            if(plugins==null)return false;
+            for(int i=0;i<plugins.length();i++)if("rEV 1.1".equals(plugins.optString(i)))return true;
+        }catch(Exception ignored){}
+        return false;
+    }
+    private void setRevEnabled(boolean enabled)throws Exception{
+        File config=revConfigFile();
+        java.util.LinkedHashSet<String> selected=new java.util.LinkedHashSet<>();
+        if(config.isFile()){
+            try(InputStream in=new FileInputStream(config);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+                byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)bytes.write(buffer,0,n);
+                org.json.JSONArray existing=new org.json.JSONObject(bytes.toString("UTF-8")).optJSONArray("plugins");
+                if(existing!=null)for(int i=0;i<existing.length();i++){
+                    String value=existing.optString(i,null);
+                    if(value!=null&&!"rEV 1.1".equals(value))selected.add(value);
+                }
+            }
+        }else{
+            selected.add("EV AI Rocket Hack.rez");
+            selected.add("EV Manual Flares.rez");
+        }
+        if(enabled)selected.add("rEV 1.1");
+        org.json.JSONArray plugins=new org.json.JSONArray();
+        for(String name:selected)plugins.put(name);
+        org.json.JSONObject json=new org.json.JSONObject();json.put("plugins",plugins);
+        File parent=config.getParentFile();
+        if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create EV Classic settings folder.");
+        try(Writer out=new OutputStreamWriter(new FileOutputStream(config),java.nio.charset.StandardCharsets.UTF_8)){
+            out.write(json.toString(2));out.write("\n");
+        }
+    }
+    private void toggleRevPlugin(){
+        if(!hasRev()){statusMessage="Install rEV 1.1 before enabling it.";showScreen();return;}
+        try{
+            boolean enable=!isRevEnabled();
+            setRevEnabled(enable);
+            statusMessage=enable
+                ?"rEV 1.1 enabled. The rEV cover and game edition are now active."
+                :"rEV 1.1 disabled. Its files remain installed; standard EV Classic will load.";
+        }catch(Exception e){statusMessage="Could not change rEV setting: "+e.getMessage();}
+        showScreen();
+    }
     private boolean hasRevXData(){return new File(editionFolder(CLASSIC),"Plugins/rEV 1.1/rEV xData.rez").isFile();}
     private boolean hasRevXL(){File p=new File(editionFolder(CLASSIC),"Plugins/rEV 1.1");return new File(p,"rEV XL Ships 1.rez").isFile()&&new File(p,"rEV XL Ships 2.rez").isFile();}
 
@@ -195,11 +312,11 @@ public final class ImportActivity extends Activity {
         modesRow.setGravity(Gravity.CENTER);
         universePanel.addView(modesRow,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
-        addMode(modesRow,"NOVA","EV Nova Community Edition",NOVA,hasGameFiles(),PICK_NOVA);
-        addMode(modesRow,"CLASSIC","Original Escape Velocity",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
-        addMode(modesRow,"OVERRIDE","The second EV universe",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
+        addMode(modesRow,"NOVA","Community edition · Updated display",NOVA,hasGameFiles(),PICK_NOVA);
+        addMode(modesRow,"CLASSIC","Original EV · Faithful Nova-engine port",CLASSIC,hasEdition(CLASSIC),PICK_CLASSIC);
+        addMode(modesRow,"OVERRIDE","Second EV game · Faithful Nova-engine port",OVERRIDE,hasEdition(OVERRIDE),PICK_OVERRIDE);
         TextView universeHint=new TextView(this);
-        universeHint.setText("Choose a universe, then PLAY. Use IMPORT ZIP to add its game files.");
+        universeHint.setText("Tap a universe artwork panel to launch. Manage game files in Android Settings / Import.");
         universeHint.setTextColor(0xFF9EB6C9);
         universeHint.setTextSize(10);
         universeHint.setGravity(Gravity.CENTER);
@@ -224,10 +341,34 @@ public final class ImportActivity extends Activity {
             LinearLayout.LayoutParams.MATCH_PARENT,dp(38)));
 
         addCommand(commandPanel,"▶   Continue / Launch Game",0xFF126A98,()->{
-            if(hasGameFiles()) launchGame(NOVA);
-            else if(hasEdition(CLASSIC)) launchGame(CLASSIC);
-            else if(hasEdition(OVERRIDE)) launchGame(OVERRIDE);
+            // Continue honours the last selected universe; an installed Nova must
+            // never override a selected Classic or Override edition.
+            if(NOVA.equals(selectedEdition) && hasGameFiles()) launchGame(NOVA);
+            else if(CLASSIC.equals(selectedEdition) && hasEdition(CLASSIC)) launchGame(CLASSIC);
+            else if(OVERRIDE.equals(selectedEdition) && hasEdition(OVERRIDE)) launchGame(OVERRIDE);
+            else if(hasEdition(CLASSIC)) { selectedEdition=CLASSIC; launchGame(CLASSIC); }
+            else if(hasEdition(OVERRIDE)) { selectedEdition=OVERRIDE; launchGame(OVERRIDE); }
+            else if(hasGameFiles()) { selectedEdition=NOVA; launchGame(NOVA); }
             else chooseZip(PICK_NOVA);
+        });
+        addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->{
+            showStyledMenu("ANDROID SETTINGS / IMPORT",
+                new String[]{
+                    gameMenuLabel("NOVA",hasGameFiles()),
+                    gameMenuLabel("CLASSIC",hasEdition(CLASSIC)),
+                    gameMenuLabel("OVERRIDE",hasEdition(OVERRIDE)),
+                    (hasRev()?"✓  ":"＋  ")+"EV Classic Revisited (rEV 1.1)"+(hasRev()?"   INSTALLED":"   IMPORT ZIP"),
+                    (hasRev()?(isRevEnabled()?"☑  ":"☐  ")+"Use rEV 1.1"+(isRevEnabled()?"   ON":"   OFF"):"Use rEV 1.1   INSTALL FIRST"),
+                    (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
+                    (hasRevXL()?"✓  ":"＋  ")+"rEV XL Ships (optional)"+(hasRevXL()?"   INSTALLED":"   IMPORT ZIP"),
+                    "Import Pilots","Export Pilots","Open Android Settings","Back"},
+                new Runnable[]{
+                    ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
+                    ()->chooseZip(PICK_REV),()->toggleRevPlugin(),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
+                    ()->choosePilotEdition(false),()->choosePilotEdition(true),
+                    ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
+                        catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
+                    ()->{}});
         });
         addCommand(commandPanel,"🎮   Controller Configuration",0xFF174D72,()->{
             showStyledMenu("CONTROLLER CONFIGURATION",
@@ -238,26 +379,7 @@ public final class ImportActivity extends Activity {
                     ()->{}
                 });
         });
-        addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->{
-            showStyledMenu("ANDROID SETTINGS / IMPORT",
-                new String[]{
-                    gameMenuLabel("NOVA",hasGameFiles()),
-                    gameMenuLabel("CLASSIC",hasEdition(CLASSIC)),
-                    gameMenuLabel("OVERRIDE",hasEdition(OVERRIDE)),
-                    (hasRev()?"✓  ":"＋  ")+"EV Classic Revisited (rEV 1.1)"+(hasRev()?"   INSTALLED":"   IMPORT ZIP"),
-                    (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
-                    (hasRevXL()?"✓  ":"＋  ")+"rEV XL Ships (optional)"+(hasRevXL()?"   INSTALLED":"   IMPORT ZIP"),
-                    "✦  Escape Velocity Maps   COMING SOON",
-                    "Import Pilots","Export Pilots","Open Android Settings","Back"},
-                new Runnable[]{
-                    ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
-                    ()->chooseZip(PICK_REV),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
-                    ()->{statusMessage="Escape Velocity Maps: map packs can be imported when you upload them.";showScreen();},
-                    ()->choosePilotEdition(false),()->choosePilotEdition(true),
-                    ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
-                        catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
-                    ()->{}});
-        });
+        addCommand(commandPanel,"✦   EV Maps Library",0xFF126A98,()->showMapMenu());
         addCommand(commandPanel,"⏻   Quit Application",0xFF6B2935,()->finishAffinity());
 
         LinearLayout footer=new LinearLayout(this);
@@ -296,6 +418,53 @@ public final class ImportActivity extends Activity {
         root.addView(developerLink,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,dp(22)));
         setContentView(root);
+    }
+
+    private File mapFile(String map){
+        String filename;
+        switch(map){
+            case "classic": filename="EV Map.pdf"; break;
+            case "override": filename="EV map overdrive.png"; break;
+            case "traders": filename="EVN_Galactic_Trader's_Map.webp.png"; break;
+            default: filename="EV Nova Map.pdf"; break;
+        }
+        return new File(new File(userFolder(),"Maps"),filename);
+    }
+    private boolean hasMap(String map){File f=mapFile(map);return f.isFile()&&f.length()>0;}
+    private void showMapMenu(){
+        showStyledMenu("EV MAP LIBRARY",
+            new String[]{
+                (hasMap("nova")?"✓  ":"✦  ")+"EV Nova Galaxy Map"+(hasMap("nova")?"   OPEN":"   IMPORT PDF"),
+                (hasMap("classic")?"✓  ":"✦  ")+"Original EV / Classic Map"+(hasMap("classic")?"   OPEN":"   IMPORT PDF"),
+                (hasMap("override")?"✓  ":"✦  ")+"EV Override Galaxy Map"+(hasMap("override")?"   OPEN":"   IMPORT IMAGE"),
+                (hasMap("traders")?"✓  ":"✦  ")+"Galactic Trader's Map"+(hasMap("traders")?"   OPEN":"   IMPORT IMAGE"),
+                "Back"},
+            new Runnable[]{
+                ()->openOrImportMap("nova"),()->openOrImportMap("classic"),
+                ()->openOrImportMap("override"),()->openOrImportMap("traders"),()->{}});
+    }
+    private int mapRequestCode(String map){
+        if("classic".equals(map))return PICK_CLASSIC_MAP;
+        if("override".equals(map))return PICK_OVERRIDE_MAP;
+        if("traders".equals(map))return PICK_TRADERS_MAP;
+        return PICK_MAP;
+    }
+    private String mapForRequest(int requestCode){
+        if(requestCode==PICK_CLASSIC_MAP)return "classic";
+        if(requestCode==PICK_OVERRIDE_MAP)return "override";
+        if(requestCode==PICK_TRADERS_MAP)return "traders";
+        return "nova";
+    }
+    private void openOrImportMap(String map){
+        if(hasMap(map)){
+            reopenMapMenuOnReturn=true;
+            startActivity(new Intent(this,MapActivity.class).putExtra("map.path",mapFile(map).getAbsolutePath()));
+            return;
+        }
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(("nova".equals(map)||"classic".equals(map))?"application/pdf":"image/*");
+        startActivityForResult(intent,mapRequestCode(map));
     }
 
     private String gameMenuLabel(String title,boolean installed){return (installed?"✓  ":"＋  ")+title+" Game Files"+(installed?"   INSTALLED":"   NOT INSTALLED");}
@@ -407,10 +576,68 @@ public final class ImportActivity extends Activity {
         return bitmap;
     }
 
+    /** Short, source-grounded descriptions shown from each universe tile's info icon. */
+    private void showModeInfo(String title){
+        String heading;
+        String body;
+        if("NOVA".equals(title)){
+            heading="EV NOVA COMMUNITY EDITION";
+            body="EV Nova Community Edition is the community edition build of EV Nova. Its release notes describe compatibility updates and improved display handling, including configurable resolution, experimental interface scaling and improved image scaling.";
+        }else if("CLASSIC".equals(title)){
+            heading="ESCAPE VELOCITY CLASSIC";
+            body="EV Classic for Nova is a port of Ambrosia Software's original Escape Velocity to the EV Nova engine. Import EV Nova Community Edition first; it provides the shared engine. Classic remains a separate game with its own pilots and plug-ins.";
+        }else{
+            heading="EV OVERRIDE";
+            body="EV Override for Nova is a port of Ambrosia Software's EV Override to the EV Nova engine. Import EV Nova Community Edition first; it provides the shared engine. Override remains a separate game with its own pilots and plug-ins.";
+        }
+
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18),dp(16),dp(18),dp(12));
+        panel.setBackground(panelBackground(0xFF071A2D));
+        TextView titleView=new TextView(this);
+        titleView.setText(heading);
+        titleView.setTextColor(0xFF75DDFB);
+        titleView.setTextSize(16);
+        titleView.setTypeface(Typeface.DEFAULT_BOLD);
+        titleView.setGravity(Gravity.CENTER);
+        panel.addView(titleView,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(36)));
+        TextView description=new TextView(this);
+        description.setText(body);
+        description.setTextColor(0xFFEAF3FA);
+        description.setTextSize(14);
+        description.setLineSpacing(dp(3),1f);
+        description.setPadding(0,dp(10),0,dp(12));
+        panel.addView(description,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+        Button close=new Button(this);
+        close.setText("CLOSE");
+        close.setAllCaps(false);
+        close.setTextColor(Color.WHITE);
+        close.setBackground(panelBackground(0xFF174D72));
+        panel.addView(close,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(44)));
+        AlertDialog dialog=new AlertDialog.Builder(this).create();
+        close.setOnClickListener(v->dialog.dismiss());
+        dialog.setView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int maxWidth=Math.min(getResources().getDisplayMetrics().widthPixels-dp(40),dp(520));
+            dialog.getWindow().setLayout(maxWidth,LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
     private void addMode(LinearLayout card,String title,String subtitle,String edition,boolean ready,int requestCode){
         LinearLayout tile=new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setPadding(dp(9),dp(5),dp(9),dp(5));
+        // Let the cover absorb the available height. Fixed-height artwork plus
+        // fixed-height controls overflowed the card on some handheld aspect ratios.
+        tile.setPadding(dp(7),dp(4),dp(7),dp(4));
+        tile.setClipChildren(true);
+        tile.setClipToPadding(true);
         tile.setBackground(panelBackground(edition.equals(selectedEdition)?0xFF174766:0xFF112B43));
         tile.setFocusable(true);
         tile.setClickable(true);
@@ -423,11 +650,14 @@ public final class ImportActivity extends Activity {
         card.addView(tile,tileParams);
 
         ImageView cover=new ImageView(this);
-        String coverFile=title.equals("NOVA")?"nova_cover.webp":title.equals("CLASSIC")?"classic_cover.webp":"override_cover.webp";
+        boolean revActive=title.equals("CLASSIC")&&hasRev()&&isRevEnabled();
+        String coverFile=title.equals("NOVA")?"nova_cover.webp":title.equals("CLASSIC")?(revActive?"rev_cover.webp":"classic_cover.webp"):"override_cover.webp";
         Bitmap coverBitmap=loadLauncherBitmap(coverFile);
         if(coverBitmap==null && title.equals("CLASSIC")) coverBitmap=createClassicCoverBitmap();
         if(coverBitmap!=null){
             cover.setImageBitmap(coverBitmap);
+            // rEVisited's supplied artwork is a wide composition with its title at the
+            // lower centre. Fill the portrait-ish launcher tile so the title remains legible.
             cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
         }else if(title.equals("CLASSIC")){
             cover.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
@@ -448,56 +678,51 @@ public final class ImportActivity extends Activity {
         cover.setForeground(panelBackground(Color.TRANSPARENT));
         cover.setClipToOutline(true);
         LinearLayout.LayoutParams coverParams=new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,dp(title.equals("OVERRIDE")?88:82));
-        coverParams.bottomMargin=dp(3);
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
+        coverParams.bottomMargin=dp(2);
         tile.addView(cover,coverParams);
         cover.setOnClickListener(selectTile);
 
+        LinearLayout titleRow=new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        tile.addView(titleRow,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(20)));
         TextView label=new TextView(this);
-        label.setText(title+(ready?"  ✓":""));
+        String displayTitle=title.equals("CLASSIC")&&revActive?"rEVisited"
+            :title.equals("OVERRIDE")?"Override":title;
+        label.setText(displayTitle+(ready?"  ✓":""));
         label.setTextColor(ready?0xFF8DE0B4:Color.WHITE);
-        label.setTextSize(12);
+        // Use a compact condensed face for the longer rEV name so the final "d"
+        // remains visible beside the information icon on narrow handheld tiles.
+        label.setTextSize((title.equals("CLASSIC")&&revActive)||title.equals("OVERRIDE")?10:12);
         label.setMaxLines(1);
+        label.setSingleLine(true);
         label.setGravity(Gravity.CENTER);
         label.setIncludeFontPadding(false);
-        label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        tile.addView(label,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(22)));
+        label.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
+        titleRow.addView(label,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1f));
         label.setOnClickListener(selectTile);
+        TextView info=new TextView(this);
+        info.setText("ⓘ");
+        info.setTextColor(0xFF75DDFB);
+        info.setTextSize(16);
+        info.setGravity(Gravity.CENTER);
+        info.setContentDescription("About "+title);
+        info.setFocusable(true);
+        info.setClickable(true);
+        titleRow.addView(info,new LinearLayout.LayoutParams(dp(24),LinearLayout.LayoutParams.MATCH_PARENT));
+        info.setOnClickListener(v->showModeInfo(title));
         TextView desc=new TextView(this);
-        desc.setText(subtitle);
+        desc.setText(title.equals("CLASSIC")&&revActive?"Escape Velocity Revisited · enabled":subtitle);
         desc.setTextColor(0xFF9EB6C9);
         desc.setTextSize(8);
         desc.setMaxLines(2);
         desc.setGravity(Gravity.CENTER);
-        tile.addView(desc,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(28)));
+        desc.setIncludeFontPadding(false);
+        tile.addView(desc,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(24)));
         desc.setOnClickListener(selectTile);
 
-        LinearLayout row=new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,dp(34));
-        rowParams.topMargin=dp(3);
-        tile.addView(row,rowParams);
-        Button launch=new Button(this);
-        launch.setText(ready?"PLAY NOW":"NOT INSTALLED");
-        launch.setAllCaps(false);
-        launch.setTextSize(11);
-        launch.setTextColor(Color.WHITE);
-        launch.setEnabled(ready);
-        launch.setBackground(panelBackground(ready?0xFF176A9A:0xFF34485A));
-        row.addView(launch,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,0.8f));
-        launch.setOnClickListener(v->{if(!edition.equals(selectedEdition)){selectedEdition=edition;showScreen();}else launchGame(edition);});
-        Button add=new Button(this);
-        add.setText(ready?"REPLACE ZIP":"IMPORT ZIP");
-        add.setAllCaps(false);
-        add.setTextSize(10);
-        add.setTextColor(Color.WHITE);
-        add.setBackground(panelBackground(0xFF263F57));
-        LinearLayout.LayoutParams addParams=new LinearLayout.LayoutParams(
-            0,LinearLayout.LayoutParams.MATCH_PARENT,1.2f);
-        addParams.leftMargin=dp(5);
-        row.addView(add,addParams);
-        add.setOnClickListener(v->chooseZip(requestCode));
     }
 
 
@@ -704,6 +929,27 @@ public final class ImportActivity extends Activity {
         super.onActivityResult(requestCode,resultCode,data);
         if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();
+        if(requestCode==PICK_MAP||requestCode==PICK_OVERRIDE_MAP||requestCode==PICK_CLASSIC_MAP||requestCode==PICK_TRADERS_MAP){
+            final String map=mapForRequest(requestCode);
+            statusMessage="Importing galaxy map…";showScreen();
+            new Thread(()->{
+                try{
+                    File destination=mapFile(map);
+                    File parent=destination.getParentFile();
+                    if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create the Maps folder.");
+                    try(InputStream in=new BufferedInputStream(getContentResolver().openInputStream(uri));
+                        OutputStream out=new BufferedOutputStream(new FileOutputStream(destination))){
+                        if(in==null)throw new Exception("Cannot read the selected map.");
+                        byte[] buffer=new byte[32768];int n;
+                        while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+                    }
+                    if(!hasMap(map))throw new Exception("The selected map file is empty.");
+                    statusMessage="Map saved: "+destination.getName();
+                }catch(Exception e){statusMessage="Map import failed: "+e.getMessage();}
+                runOnUiThread(this::showScreen);
+            },"EVNova-Map-Import").start();
+            return;
+        }
         if(requestCode==PICK_PILOT_EXPORT){
             statusMessage="Exporting pilot saves…";showScreen();
             new Thread(()->{try{exportPilots(uri);statusMessage="Pilot backup exported successfully.";}
@@ -730,8 +976,12 @@ public final class ImportActivity extends Activity {
                     statusMessage="EV Nova Community Edition imported. You can now play it or install the other games.";
                 }else if(requestCode==PICK_CLASSIC||requestCode==PICK_OVERRIDE){
                     String edition=requestCode==PICK_CLASSIC?CLASSIC:OVERRIDE;
-                    File dest=editionFolder(edition);if(!dest.exists()&&!dest.mkdirs())throw new Exception("Cannot create the game folder.");
-                    extractZip(uri,dest);
+                    File root=userFolder();if(!root.exists()&&!root.mkdirs())throw new Exception("Cannot create the game folder.");
+                    // The supplied Classic and Override archives already contain
+                    // their edition-named root directory; extract beside it, not
+                    // inside a second directory with the same name.
+                    extractZip(uri,root);
+                    normalizeEditionFolder(edition);
                     if(!hasEdition(edition))throw new Exception("The ZIP does not contain a valid .nplay or Nova Files folder.");
                     statusMessage=edition+" imported successfully.";
                 }else if(requestCode==PICK_REV){
@@ -900,32 +1150,7 @@ public final class ImportActivity extends Activity {
             }
         }finally{deleteTree(temp);}
     }
-    private void enableRevPlugin()throws Exception{
-        File config=new File(editionFolder(CLASSIC),"edition.json");
-        java.util.LinkedHashSet<String> selected=new java.util.LinkedHashSet<>();
-        if(config.isFile()){
-            String old;
-            try(InputStream in=new FileInputStream(config);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
-                byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)bytes.write(buffer,0,n);
-                old=bytes.toString("UTF-8");
-            }
-            org.json.JSONObject previous=new org.json.JSONObject(old);
-            org.json.JSONArray existing=previous.optJSONArray("plugins");
-            if(existing!=null)for(int i=0;i<existing.length();i++){
-                String value=existing.optString(i,null);if(value!=null)selected.add(value);
-            }
-        }else{
-            selected.add("EV AI Rocket Hack.rez");
-            selected.add("EV Manual Flares.rez");
-        }
-        selected.add("rEV 1.1");
-        org.json.JSONArray plugins=new org.json.JSONArray();
-        for(String name:selected)plugins.put(name);
-        org.json.JSONObject json=new org.json.JSONObject();json.put("plugins",plugins);
-        try(Writer out=new OutputStreamWriter(new FileOutputStream(config),java.nio.charset.StandardCharsets.UTF_8)){
-            out.write(json.toString(2));out.write("\n");
-        }
-    }
+    private void enableRevPlugin()throws Exception{setRevEnabled(true);}
     private void copyFile(File from,File to)throws Exception{
         File parent=to.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create plug-in folder.");
         try(InputStream in=new BufferedInputStream(new FileInputStream(from));OutputStream out=new BufferedOutputStream(new FileOutputStream(to))){
@@ -939,6 +1164,19 @@ public final class ImportActivity extends Activity {
     }
 
     private void launchGame(String edition){
+        // Classic and Override are separate selectable games, but both use the
+        // imported EV Nova Community Edition as their shared engine.
+        if((CLASSIC.equals(edition)||OVERRIDE.equals(edition))&&!hasGameFiles()){
+            new AlertDialog.Builder(this)
+                .setTitle("EV Nova engine required")
+                .setMessage((CLASSIC.equals(edition)?"EV Classic":"EV Override")
+                    +" uses the EV Nova Community Edition engine. Import EV Nova once; "
+                    +"then you can launch this game directly from its own launcher tile.")
+                .setPositiveButton("IMPORT EV NOVA",(dialog,which)->chooseZip(PICK_NOVA))
+                .setNegativeButton("NOT NOW",(dialog,which)->showScreen())
+                .show();
+            return;
+        }
         Intent intent=new Intent(this,EVNovaActivity.class);
         intent.putExtra("evnova.edition",edition);
         startActivity(intent);

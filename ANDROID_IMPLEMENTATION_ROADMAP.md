@@ -4,16 +4,19 @@ This file tracks planned work for the EV Nova Android/Odin 2 build. It is a plan
 
 ## Priority 1 — Stabilise the current EV Nova Android build
 
-- [ ] Fix AYN Odin 2 built-in physical controls. Current APK #14 has working on-screen controls, but the user reports that physical controls do not work. Diagnose Android input-device detection, key events, joystick axes/buttons, and the game's DirectInput device selection before changing mappings.
+- [x] Verify AYN Odin 2 built-in physical controls on the 20 December 2026 00:30 APK: D-pad/analogue navigation and selection work in the launcher, flight controls steer/move the ship, and Fire, Thrust and Target respond. User also confirmed virtual controls automatically disappear when a physical controller is detected. Preserve this working detection and auto-hide behaviour.
 - [ ] Verify 2ND and Z actions on the Odin 2.
 - [ ] Verify MAP, LAND, TGT, NEXT and HYPER actions with physical controls.
-- [ ] Verify touch controls remain available and do not block physical input.
+- [x] Verify touch controls automatically hide when a physical controller is detected; user confirmed this works as intended.
+- [ ] Fix pilot renaming: selecting Rename Pilot must open the Android virtual keyboard and allow text entry.
 - [ ] Improve title-screen sizing and in-game text readability; verify on both Odin 2 and Samsung XCover 7.
 - [ ] Verify the original EV Nova launcher artwork is used by the installed APK.
 
 ## Priority 2 — Add selectable EV scenarios
 
 Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in its own directory. Do not overwrite the existing EV Nova installation or mix scenario plug-ins.
+
+- [x] Explain and enforce the shared-engine dependency in the Android launcher: EV Classic and EV Override remain separate selectable games, but require EV Nova Community Edition to be imported once first. Selecting either without Nova offers to open the Nova ZIP importer; after import, the selected edition can be launched directly. User has now confirmed that all games launch and the Nova-engine-required message appears correctly when Nova is not installed/imported.
 
 ### EV Classic for Nova 1.1.6
 
@@ -40,16 +43,43 @@ Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in 
 - [ ] Offer rEV as an optional add-on to EV Classic, not as a standalone scenario.
 - [ ] Follow the supplied installation instructions: install the latest EV Classic for Nova first, then place selected .rez files in that scenario's plug-ins folder.
 - [ ] Include `rEV Base.rez`, `rEV Ships.rez`, `rEV Universe.rez`, and `rEV Yards.rez` in the tested base configuration.
-- [ ] Offer optional `rEV Data.rez` and `rEV xData.rez) separately and test compatibility.
+- [ ] Offer optional `rEV Data.rez` and `rEV xData.rez` separately and test compatibility.
 - [ ] Offer `rEV XL Ships 1.rez` and `rEV XL Ships 2.rez` only with the xData configuration, as recommended by the supplied readme.
 - [ ] Retain the included rEV graphics licence and required creator credits in any redistributed package.
 - [ ] Test each add-on combination for resource conflicts, startup stability and gameplay.
 
 ## Acceptance checks
 
-- [ ] Each scenario launches independently from the in-app selector.
-- [ ] Switching scenarios does not mix or delete pilots, saves, plug-ins or settings.
-- [ ] Original EV Nova still launches unchanged.
-- [ ] Touch and physical controls work in menus and gameplay.
+- [x] Each scenario launches independently from the in-app selector (user-confirmed on-device).
+- [ ] Switching scenarios does not mix or delete pilots, saves, plug-ins or settings. Code review confirms the native runtime derives a separate `EVN_HOME/<EVN_EDITION>/` directory for each selected game, with its own `Pilots/`, `Plugins/` and `edition.json`; Classic/Override scenario resources are mounted from their own imported edition folders. This is source-level confirmation only; cross-edition save and plug-in isolation still needs on-device testing.
+- [x] Original EV Nova still launches (user-confirmed on-device).
+- [x] Touch and physical controls work in menus and gameplay on the AYN Odin 2; virtual controls auto-hide when physical controls are detected.
 - [ ] Fonts, graphics, audio and intro media are checked on actual Android hardware.
 - [ ] Only mark a scenario as supported after testing on the Odin 2 and a second Android device.
+
+## Display scaling and aspect ratio
+
+- [x] Confirm Android reports the live surface dimensions and display density to SDL whenever the surface is created or resized.
+- [x] Confirm touch-control positions use screen-relative coordinates; button sizes remain density-based and user-adjustable.
+- [x] Change Android frame presentation from forced stretching to SDL's aspect-preserving letterbox presentation. The game now scales to fit the display without distorting its original proportions; unused space is letterboxed only when the source and device aspect ratios differ.
+- [ ] Verify the title screen and gameplay on AYN Odin 2 and Samsung XCover 7, including readability, touch-control alignment and any letterbox bars.
+
+## Priority 4 — Android quality-of-life features
+
+### App switching and lifecycle pause/resume
+
+- [x] Confirm the Android/SDL lifecycle path pauses the native game when the app is backgrounded: SDLActivity calls `pauseNativeThread()` from `onPause()` on normal single-window devices, and from `onStop()` on multi-window devices.
+- [x] Confirm the EV Nova activity releases held gamepad inputs and closes transient map/route controls in `onPause()`.
+- [ ] Test on AYN Odin 2 and Samsung XCover 7: switch to Home/another app and return; verify gameplay remains paused while backgrounded, resumes cleanly, and no controls remain stuck.
+- [ ] Decide whether an explicit in-game pause overlay is needed in addition to SDL's native pause.
+
+### Save system and remaining options
+
+- [ ] Inspect live pilot-save behaviour before implementing Quick Save, Quick Load, multiple slots or autosave. Android currently imports and exports `.plt` pilot files and backs up an existing pilot before import; the native runtime supports file writes and flushes, but the actual in-game save timing and safe capture point still need verification.
+- [x] Inspect audio mixing paths: music and sound effects have separate playback paths and gain handling; sound effects use SDL-compatible Android playback, and a shared player mute is present.
+- [ ] Add and test an Android-compatible music decoder. `music.c` has no Android decoder selected, so imported `.mp3`/`.m4a` music is skipped even though the music playback path exists on other platforms. Archive inspection confirms all three supplied Nova/Classic/Override music tracks are ordinary MP3 files (stereo, 44.1 kHz); Android's NDK MediaExtractor/MediaCodec APIs are available from API 21 and the app minimum is API 26. `quicktime.c` resolves the guest media path to a host path before calling `music_open`, and the importer extracts the ZIP contents to ordinary files. Candidate implementation: decode with NDK MediaExtractor + MediaCodec, convert the decoder's PCM output with SDL_AudioStream, then append the existing 16-bit stereo 44.1 kHz PCM chunks.
+- [ ] Add and test an Android-compatible video decoder. Android currently links `movie_none.c`, so intro videos and other movies with pictures do not open; the existing video decoders target Apple, Windows and Linux. Supplied Classic/Override intros are MP4 (MPEG-4 video + AAC audio); Nova race clips are MOV containers with MPEG-4 video. Android NDK MediaExtractor + MediaCodec is a candidate, but frame conversion/timing and archive-backed VFS paths still need investigation.
+- [ ] Check whether existing music/SFX volume and mute controls are exposed in the Android UI; add UI only if a useful control is missing.
+- [x] Inspect rendering paths: the runtime already applies game-requested gamma ramps, supports colour-filter effects, and carries texture-filter settings. These are rendering capabilities, not user-facing Android graphics controls; no existing Android contrast/sharpness control was found. Do not add a duplicate or speculative graphics menu without a concrete, testable user benefit.
+- [x] Add a built-in Help & Controls guide inside Gamepad Configuration, covering flight, combat, navigation, other actions, default AYN Odin 2 bindings and profile customisation.
+- [x] Improve the launcher scenario descriptions without changing the Nova, Classic or Override cover artwork: concise two-line subtitles plus an information dialog for each scenario, based on the supplied edition readmes. Device readability still needs to be checked on the Odin 2 and XCover 7.

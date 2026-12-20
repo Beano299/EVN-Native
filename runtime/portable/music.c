@@ -18,7 +18,13 @@
 #include "runtime.h"
 #include "vfile.h"
 
-#if defined(__APPLE__)
+#if defined(__ANDROID__)
+#include <stdbool.h>
+#include <media/NdkMediaCodec.h>
+#include <media/NdkMediaExtractor.h>
+#include <media/NdkMediaFormat.h>
+#define HAVE_DECODER 1
+#elif defined(__APPLE__)
 #include <AudioToolbox/AudioToolbox.h>
 #define HAVE_DECODER 1
 #elif defined(_WIN32)
@@ -163,6 +169,211 @@ static int SDLCALL decode(void* arg)
     t->decoded = 1;
     SDL_UnlockMutex(t->lock);
     rt_log("[music] %s: %.1f s\n", t->path, (double)t->frames / RATE);
+    return 0;
+}
+#elif HAVE_DECODER && defined(__ANDROID__)
+/* Android NDK MediaExtractor + MediaCodec: decode a file path to PCM, then let SDL
+ * resample/channel-convert it to the track format used by the game. */
+static int SDLCALL decode(void* arg)
+{
+    Track* t = (Track*)arg;
+    AMediaExtractor* ex = NULL;
+    AMediaCodec* codec = NULL;
+    AMediaFormat* input_format = NULL;
+    AMediaFormat* output_format = NULL;
+    SDL_AudioStream* conv = NULL;
+    int ok = 0, input_eos = 0, output_eos = 0;
+    int sample_rate = RATE, channels = 2;
+    char why[256] = "media extractor could not open the file";
+
+    ex = AMediaExtractor_new();
+    if (!ex || AMediaExtractor_setDataSource(ex, t->path) != AMEDIA_OK)
+        goto done;
+
+    size_t tracks = AMediaExtractor_getTrackCount(ex);
+    for (size_t i = 0; i < tracks; ++i)
+    {
+        AMediaFormat* f = AMediaExtractor_getTrackFormat(ex, i);
+        const char* mime = NULL;
+        int audio = f && AMediaFormat_getString(f, AMEDIAFORMAT_KEY_MIME, &mime) &&
+                    mime && !strncmp(mime, "audio/", 6);
+        if (audio)
+        {
+            input_format = f;
+            if (!AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_SAMPLE_RATE, &sample_rate))
+                sample_rate = RATE;
+            if (!AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_CHANNEL_COUNT, &channels))
+                channels = 2;
+            if (AMediaExtractor_selectTrack(ex, i) != AMEDIA_OK)
+            {
+                AMediaFormat_delete(input_format);
+                input_format = NULL;
+            }
+            break;
+        }
+        if (f)
+            AMediaFormat_delete(f);
+    }
+    if (!input_format)
+    {
+        SDL_strlcpy(why, "no audio track found", sizeof why);
+        goto done;
+    }
+
+    const char* mime = NULL;
+    if (!AMediaFormat_getString(input_format, AMEDIAFORMAT_KEY_MIME, &mime) || !mime ||
+        !(codec = AMediaCodec_createDecoderByType(mime)))
+    {
+        SDL_strlcpy(why, "no Android decoder for audio track", sizeof why);
+        goto done;
+    }
+    if (AMediaCodec_configure(codec, input_format, NULL, NULL, 0) != AMEDIA_OK ||
+        AMediaCodec_start(codec) != AMEDIA_OK)
+    {
+        SDL_strlcpy(why, "could not start Android audio decoder", sizeof why);
+        goto done;
+    }
+
+    /* Android's default audio decoder output is signed 16-bit PCM. Keep to that
+     * baseline because PCM-encoding metadata is only available from API 28. */
+    output_format = AMediaCodec_getOutputFormat(codec);
+    if (output_format)
+    {
+        int v;
+        if (AMediaFormat_getInt32(output_format, AMEDIAFORMAT_KEY_SAMPLE_RATE, &v) && v > 0)
+            sample_rate = v;
+        if (AMediaFormat_getInt32(output_format, AMEDIAFORMAT_KEY_CHANNEL_COUNT, &v) && v > 0)
+            channels = v;
+        AMediaFormat_delete(output_format);
+        output_format = NULL;
+    }
+    if (sample_rate <= 0 || channels <= 0 || channels > 8)
+    {
+        SDL_strlcpy(why, "unsupported decoded audio format", sizeof why);
+        goto done;
+    }
+    {
+        SDL_AudioSpec from = { SDL_AUDIO_S16, channels, sample_rate };
+        SDL_AudioSpec to = { SDL_AUDIO_S16, 2, RATE };
+        conv = SDL_CreateAudioStream(&from, &to);
+    }
+    if (!conv)
+    {
+        SDL_strlcpy(why, "could not create SDL audio converter", sizeof why);
+        goto done;
+    }
+
+    while (!t->quit && !output_eos)
+    {
+        if (!input_eos)
+        {
+            ssize_t in = AMediaCodec_dequeueInputBuffer(codec, 10000);
+            if (in >= 0)
+            {
+                size_t cap = 0;
+                uint8_t* dst = AMediaCodec_getInputBuffer(codec, (size_t)in, &cap);
+                ssize_t n = dst ? AMediaExtractor_readSampleData(ex, dst, cap) : -1;
+                if (n < 0)
+                {
+                    AMediaCodec_queueInputBuffer(codec, (size_t)in, 0, 0, 0,
+                                                  AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
+                    input_eos = 1;
+                }
+                else
+                {
+                    int64_t pts = AMediaExtractor_getSampleTime(ex);
+                    AMediaCodec_queueInputBuffer(codec, (size_t)in, 0, (size_t)n,
+                                                  pts >= 0 ? (uint64_t)pts : 0, 0);
+                    AMediaExtractor_advance(ex);
+                }
+            }
+        }
+
+        AMediaCodecBufferInfo info;
+        ssize_t out = AMediaCodec_dequeueOutputBuffer(codec, &info, 10000);
+        if (out >= 0)
+        {
+            if (info.size > 0)
+            {
+                size_t capacity = 0;
+                uint8_t* p = AMediaCodec_getOutputBuffer(codec, (size_t)out, &capacity);
+                /* On Android API 26-35 info.size is authoritative; the reported
+                 * output-buffer capacity is not reliable on these API levels. */
+                (void)capacity;
+                if (p && info.size > 0)
+                {
+                    SDL_PutAudioStreamData(conv, p, info.size);
+                    int16_t pcm[8192 * 2];
+                    int bytes;
+                    while ((bytes = SDL_GetAudioStreamData(conv, pcm, sizeof pcm)) > 0)
+                        if (!append(t, pcm, (size_t)bytes / 4))
+                            t->quit = 1;
+                }
+            }
+            if (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM)
+                output_eos = 1;
+            AMediaCodec_releaseOutputBuffer(codec, (size_t)out, false);
+        }
+        else if (out == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED)
+        {
+            AMediaFormat* f = AMediaCodec_getOutputFormat(codec);
+            if (f)
+            {
+                int rate, count;
+                if (AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_SAMPLE_RATE, &rate) &&
+                    AMediaFormat_getInt32(f, AMEDIAFORMAT_KEY_CHANNEL_COUNT, &count) &&
+                    rate > 0 && count > 0 && count <= 8)
+                {
+                    if (rate != sample_rate || count != channels)
+                    {
+                        SDL_DestroyAudioStream(conv);
+                        SDL_AudioSpec from = { SDL_AUDIO_S16, count, rate };
+                        SDL_AudioSpec to = { SDL_AUDIO_S16, 2, RATE };
+                        conv = SDL_CreateAudioStream(&from, &to);
+                        sample_rate = rate;
+                        channels = count;
+                        if (!conv)
+                            t->quit = 1;
+                    }
+                }
+                AMediaFormat_delete(f);
+            }
+        }
+    }
+
+    if (conv && !t->quit)
+    {
+        SDL_FlushAudioStream(conv);
+        int16_t pcm[8192 * 2];
+        int bytes;
+        while ((bytes = SDL_GetAudioStreamData(conv, pcm, sizeof pcm)) > 0)
+            if (!append(t, pcm, (size_t)bytes / 4))
+                break;
+        ok = 1;
+    }
+
+done:
+    if (!ok)
+        rt_log("[music] Android decoder could not read %s: %s\n", t->path, why);
+    if (conv)
+        SDL_DestroyAudioStream(conv);
+    if (codec)
+    {
+        AMediaCodec_stop(codec);
+        AMediaCodec_delete(codec);
+    }
+    if (input_format)
+        AMediaFormat_delete(input_format);
+    if (output_format)
+        AMediaFormat_delete(output_format);
+    if (ex)
+        AMediaExtractor_delete(ex);
+    SDL_LockMutex(t->lock);
+    t->decoded = 1;
+    t->failed = !ok;
+    SDL_UnlockMutex(t->lock);
+    if (ok)
+        rt_log("[music] %s: %.1f s (Android MediaCodec)\n", t->path, (double)t->frames / RATE);
     return 0;
 }
 #elif HAVE_DECODER && defined(_WIN32)
@@ -317,7 +528,10 @@ int music_open(const char* host_path)
     if (g_audio < 0)
     {
         const char* off = getenv("EVN_NOAUDIO");
-        g_audio = !(off && *off && *off != '0') && SDL_InitSubSystem(SDL_INIT_AUDIO);
+        int init = !(off && *off && *off != '0') ? SDL_InitSubSystem(SDL_INIT_AUDIO) : -1;
+        g_audio = init == 0;
+        rt_log("[music] SDL audio init: %s%s\n", g_audio ? "ready" : "unavailable",
+               g_audio ? "" : (off && *off && *off != '0' ? " (EVN_NOAUDIO)" : SDL_GetError()));
     }
     if (g_audio)
     {
@@ -332,7 +546,8 @@ int music_open(const char* host_path)
             rt_log("[music] SDL_OpenAudioDeviceStream: %s (music plays in silence)\n", SDL_GetError());
     }
     t->thread = SDL_CreateThread(decode, "music", t);
-    rt_log("[music] %s opened\n", host_path);
+    rt_log("[music] %s opened (track %d, stream %s, decoder thread %s)\n", host_path, i + 1,
+           t->stream ? "ready" : "none", t->thread ? "started" : "FAILED");
     return i + 1;
 #else
     (void)host_path;
@@ -372,6 +587,8 @@ void music_start(int id)
     SDL_LockMutex(t->lock);
     t->playing = 1;
     g_silent_ns[id - 1] = 0;
+    rt_log("[music] start track %d: %s (decoded=%d, failed=%d, frames=%zu, stream=%s)\n",
+           id, t->path, t->decoded, t->failed, t->frames, t->stream ? "ready" : "none");
     SDL_UnlockMutex(t->lock);
 }
 

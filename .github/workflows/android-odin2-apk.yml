@@ -6,10 +6,14 @@ on:
   push:
     branches:
       - android/odin2-native
+      - feature/multiple-controller-profiles
+      - fix/title-keyboard-screen-state
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
     paths:
       - '.github/workflows/android-odin2-apk.yml'
+      - 'android/app/src/main/assets/maps/**'
+      - 'android/app/src/main/assets/launcher/**'
       - 'android/app/src/main/java/com/evnova/app/**'
       - 'android/app/src/main/java/org/libsdl/app/**'
       - 'android/app/jni/**'
@@ -18,6 +22,8 @@ on:
       - 'runtime/portable/shell.c'
       - 'runtime/portable/user32.c'
       - 'runtime/portable/input.c'
+      - 'runtime/portable/music.c'
+      - 'runtime/portable/quicktime.c'
       - 'runtime/portable/dinput.c'
       - 'runtime/portable/pe.c'
 
@@ -119,17 +125,10 @@ jobs:
           retention-days: 14
 
 # Launcher theme refresh build trigger
-
 # Rebuild trigger: cyan neon launcher panel borders and heading/footer rails.
-
 # Rebuild trigger: installed-state indicators and left panel frame visibility.
-
 # Rebuild trigger: green installed indicators and foreground cyan left-panel frame.
-
 # Rebuild trigger: replace launcher drawings with embedded original artwork resources.
-
 # Rebuild trigger: launcher cover fit, panel foreground frame, Classic Revisited and maps settings.
-
 # Rebuild trigger: fix rounded launcher image clipping, Classic cover fallback, and scrollable settings submenu.
-
 # Rebuild trigger: include corrected supplied Classic cover artwork.

@@ -19,9 +19,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
-import android.widget.ArrayAdapter;
-import android.widget.Spinner;
-import android.widget.AdapterView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -75,7 +72,8 @@ public final class EVNovaTouchControls extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseIntArray heldKeys=new SparseIntArray();
     private final SharedPreferences prefs;
-    private boolean controlsVisible,editMode,autoHideForGamepad,autoHiddenForGamepad,speedModeEnabled;
+    private boolean controlsVisible,editMode,autoHideForGamepad,autoHiddenForGamepad,speedModeEnabled,snapToGrid;
+    private int snapGridDp=24;
     private int opacity,mode,selectedControl=FIRE;
     private int togglePointer=-1,settingsPointer=-1,stickPointer=-1,dragPointer=-1,dragControl=NONE;
     private int stickMask=0;
@@ -86,6 +84,8 @@ public final class EVNovaTouchControls extends View {
         instance=this;
         prefs=context.getSharedPreferences("evnova_touch_controls",Context.MODE_PRIVATE);
         speedModeEnabled=false;
+        snapToGrid=prefs.getBoolean("snap_to_grid",false);
+        snapGridDp=prefs.getInt("snap_grid_dp",24);
         controlsVisible=prefs.getBoolean("visible",true);
         extendRouteEnabled=prefs.getBoolean("extend_route_enabled",false);
         autoHideForGamepad=prefs.getBoolean("auto_hide_gamepad",true);
@@ -413,6 +413,30 @@ public final class EVNovaTouchControls extends View {
         styleSettingsDialog(confirm,confirmPanel,"RETURN TO LAUNCHER?");
     }
 
+    /** Launcher-styled confirmation shown before closing the game. */
+    private void showQuitConfirmation(){
+        LinearLayout confirmPanel=new LinearLayout(getContext());
+        confirmPanel.setOrientation(LinearLayout.VERTICAL);
+        confirmPanel.setPadding(dpInt(18),dpInt(14),dpInt(18),dpInt(14));
+        TextView message=new TextView(getContext());
+        message.setText("Close Escape Velocity and return to Android?");
+        message.setTextColor(0xFFDCECF7);
+        message.setTextSize(15);
+        message.setGravity(Gravity.CENTER);
+        message.setPadding(dpInt(8),dpInt(8),dpInt(8),dpInt(18));
+        confirmPanel.addView(message,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        AlertDialog confirm=new AlertDialog.Builder(getContext())
+            .setView(confirmPanel)
+            .setNegativeButton("CANCEL",null)
+            .setPositiveButton("QUIT", (d,w)->{
+                if(getContext() instanceof android.app.Activity)
+                    ((android.app.Activity)getContext()).finishAffinity();
+            }).create();
+        confirm.show();
+        styleSettingsDialog(confirm,confirmPanel,"QUIT GAME?");
+    }
+
     private void showSettings(){
         LinearLayout panel=new LinearLayout(getContext());panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(4));panel.setOrientation(LinearLayout.VERTICAL);
         TextView modeLabel=new TextView(getContext());modeLabel.setText("Movement control");modeLabel.setTextSize(16);panel.addView(modeLabel);
@@ -428,36 +452,31 @@ public final class EVNovaTouchControls extends View {
         TextView editNote=new TextView(getContext());editNote.setText("Layout editor: "+(editMode?"ON":"OFF")+" — when on, drag any button to move it.");editNote.setPadding(0,dpInt(12),0,0);panel.addView(editNote);
         Button editButton=new Button(getContext());editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");editButton.setAllCaps(false);panel.addView(editButton);
         editButton.setOnClickListener(v->{editMode=!editMode;editNote.setText("Layout editor: "+(editMode?"ON":"OFF")+" — when on, drag any button to move it.");editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");});
-        TextView chooseLabel=new TextView(getContext());chooseLabel.setPadding(0,dpInt(10),0,dpInt(3));chooseLabel.setText("Choose a button to position or resize");panel.addView(chooseLabel);
-        final int[] editableControls={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
-        String[] editableNames={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Afterburner","Primary fire","Secondary fire","Target","Land","Next target","Hyper jump","Escape","2X speed","Map","Info","System","Board ship","Hail ship"};
-        Spinner controlPicker=new Spinner(getContext());
-        ArrayAdapter<String> controlAdapter=new ArrayAdapter<>(getContext(),android.R.layout.simple_spinner_item,editableNames);
-        controlAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);controlPicker.setAdapter(controlAdapter);
-        int selectedIndex=0;for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl)selectedIndex=i;
-        controlPicker.setSelection(selectedIndex);panel.addView(controlPicker);
-        TextView sizeLabel=new TextView(getContext());sizeLabel.setPadding(0,dpInt(8),0,0);panel.addView(sizeLabel);
-        SeekBar sizeSlider=new SeekBar(getContext());sizeSlider.setMax(135);panel.addView(sizeSlider);
-        Runnable refreshSize=()->{String chosenName="button";for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl){chosenName=editableNames[i];break;}sizeLabel.setText("Size of "+chosenName+": "+Math.round(scales[selectedControl]*100)+"%");sizeSlider.setProgress(Math.round((scales[selectedControl]-.65f)*100));};
-        controlPicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
-            public void onItemSelected(AdapterView<?> parent,View view,int position,long rowId){selectedControl=editableControls[position];refreshSize.run();invalidate();}
-            public void onNothingSelected(AdapterView<?> parent){}
-        });
-        sizeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int v,boolean u){scales[selectedControl]=.65f+v/100f;refreshSize.run();invalidate();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
-        Button bringIntoView=new Button(getContext());bringIntoView.setText("Bring selected button into view");bringIntoView.setAllCaps(false);panel.addView(bringIntoView);
-        bringIntoView.setOnClickListener(v->{px[selectedControl]=.5f;py[selectedControl]=.72f;invalidate();});
-        TextView sizeHint=new TextView(getContext());sizeHint.setText("You can select any control here, even if it is off-screen. Turn layout editing on to drag it after bringing it into view.");sizeHint.setTextSize(12);panel.addView(sizeHint);
-        refreshSize.run();
-        Button reset=new Button(getContext());reset.setText("Reset button positions and sizes");reset.setAllCaps(false);panel.addView(reset);
-        reset.setOnClickListener(v->new AlertDialog.Builder(getContext()).setTitle("Reset touch layout?").setMessage("Restore all buttons to their recommended positions and sizes?").setNegativeButton("Cancel",null).setPositiveButton("Reset",(d,w)->{resetLayout();}).show());
+        Button snapButton=new Button(getContext());snapButton.setAllCaps(false);
+        Runnable refreshSnapButton=()->snapButton.setText("Snap to grid: "+(snapToGrid?"ON":"OFF")+"  ›");
+        refreshSnapButton.run();panel.addView(snapButton);
+        snapButton.setOnClickListener(v->showSnapGridSettings(refreshSnapButton));
+        Button editLayoutButton=new Button(getContext());
+        editLayoutButton.setText("Position and resize buttons  ›");
+        editLayoutButton.setAllCaps(false);
+        panel.addView(editLayoutButton);
+        editLayoutButton.setOnClickListener(v->showButtonLayoutEditor());
+        Button reset=new Button(getContext());reset.setText("Reset touch layout");reset.setAllCaps(false);panel.addView(reset);
+        reset.setOnClickListener(v->showResetLayoutConfirmation());
         Button gamepadButton=new Button(getContext());gamepadButton.setText("Gamepad settings");gamepadButton.setAllCaps(false);panel.addView(gamepadButton);
         gamepadButton.setOnClickListener(v->{EVNovaGamepad g=EVNovaGamepad.get();if(g!=null)g.showSettings(getContext());});
         Button diagnosticsButton=new Button(getContext());diagnosticsButton.setText("Controller diagnostics");diagnosticsButton.setAllCaps(false);panel.addView(diagnosticsButton);
         diagnosticsButton.setOnClickListener(v->EVNovaActivity.showControllerDiagnostics(getContext()));
+        Button keyboardButton=new Button(getContext());keyboardButton.setText("Show keyboard");keyboardButton.setAllCaps(false);panel.addView(keyboardButton);
+        final AlertDialog[] settingsDialogRef=new AlertDialog[1];
+        keyboardButton.setOnClickListener(v->{
+            if(settingsDialogRef[0]!=null)settingsDialogRef[0].dismiss();
+            SDLActivity.onNativeStartTextInput();
+        });
         Button titleButton=new Button(getContext());titleButton.setText("Return to launcher");titleButton.setAllCaps(false);panel.addView(titleButton);
         titleButton.setOnClickListener(v->showLauncherConfirmation());
         Button quitButton=new Button(getContext());quitButton.setText("Quit game");quitButton.setAllCaps(false);panel.addView(quitButton);
-        quitButton.setOnClickListener(v->new AlertDialog.Builder(getContext()).setTitle("Quit EV Nova?").setMessage("Close the game and return to Android?").setNegativeButton("Cancel",null).setPositiveButton("Quit",(d,w)->{if(getContext() instanceof android.app.Activity)((android.app.Activity)getContext()).finishAffinity();}).show());
+        quitButton.setOnClickListener(v->showQuitConfirmation());
         TextView note=new TextView(getContext());note.setText("At 0%, controls are invisible but remain active for the Odin 2 button mapper.");note.setTextSize(12);note.setPadding(0,dpInt(8),0,0);panel.addView(note);
         ScrollView settingsScroll=new ScrollView(getContext());settingsScroll.setFillViewport(true);
         settingsScroll.setVerticalScrollBarEnabled(true);settingsScroll.addView(panel);
@@ -473,11 +492,102 @@ public final class EVNovaTouchControls extends View {
                     for(int c=1;c<=18;c++)saveControl(c);
                     invalidate();
                 }).create();
+        settingsDialogRef[0]=dialog;
         dialog.show();
         styleSettingsDialog(dialog, panel, "ANDROID CONTROL SETTINGS");
     }
+    private void showButtonLayoutEditor(){
+        LinearLayout panel=new LinearLayout(getContext());panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(8));
+        final int[] editableControls={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
+        final String[] editableNames={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Afterburner","Primary fire","Secondary fire","Target","Land","Next target","Hyper jump","Escape","2X speed","Map","Info","System","Board ship","Hail ship"};
+        Button controlPicker=new Button(getContext());controlPicker.setAllCaps(false);panel.addView(controlPicker);
+        TextView sizeLabel=new TextView(getContext());sizeLabel.setPadding(0,dpInt(12),0,0);panel.addView(sizeLabel);
+        SeekBar sizeSlider=new SeekBar(getContext());sizeSlider.setMax(135);panel.addView(sizeSlider);
+        Runnable refreshPicker=()->{String name="Choose a control";for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl){name=editableNames[i];break;}controlPicker.setText(name+"  ›");};
+        Runnable refreshSize=()->{String name="button";for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl){name=editableNames[i];break;}
+            sizeLabel.setText("Size of "+name+": "+Math.round(scales[selectedControl]*100)+"%");
+            sizeSlider.setProgress(Math.round((scales[selectedControl]-.65f)*100));};
+        controlPicker.setOnClickListener(v->{
+            LinearLayout choicesPanel=new LinearLayout(getContext());choicesPanel.setOrientation(LinearLayout.VERTICAL);
+            ScrollView choicesScroll=new ScrollView(getContext());choicesScroll.setFillViewport(false);
+            RadioGroup choices=new RadioGroup(getContext());choices.setOrientation(RadioGroup.VERTICAL);
+            for(int i=0;i<editableNames.length;i++){RadioButton choice=new RadioButton(getContext());choice.setId(3000+i);choice.setText(editableNames[i]);choices.addView(choice);}
+            int current=0;for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl)current=i;
+            choices.check(3000+current);choicesScroll.addView(choices);choicesPanel.addView(choicesScroll);
+            AlertDialog pickerDialog=new AlertDialog.Builder(getContext()).setView(choicesPanel)
+                .setNegativeButton("CANCEL",null)
+                .setPositiveButton("SELECT",(d,w)->{int index=choices.getCheckedRadioButtonId()-3000;if(index>=0&&index<editableControls.length){selectedControl=editableControls[index];refreshPicker.run();refreshSize.run();invalidate();}})
+                .create();
+            pickerDialog.show();styleSettingsDialog(pickerDialog,choicesPanel,"CHOOSE A CONTROL");
+        });
+        refreshPicker.run();
+        sizeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int v,boolean u){scales[selectedControl]=.65f+v/100f;refreshSize.run();invalidate();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
+        Button bring=new Button(getContext());bring.setText("Bring selected button into view");bring.setAllCaps(false);panel.addView(bring);
+        bring.setOnClickListener(v->{px[selectedControl]=.5f;py[selectedControl]=.72f;invalidate();});
+        TextView hint=new TextView(getContext());hint.setText("Turn layout editing on, then drag the selected control to reposition it. Bring an off-screen control into view first.");hint.setTextSize(12);hint.setPadding(0,dpInt(8),0,0);panel.addView(hint);
+        refreshSize.run();
+        AlertDialog dialog=new AlertDialog.Builder(getContext()).setView(panel).setNegativeButton("CLOSE",null)
+            .setPositiveButton("SAVE",(d,w)->{for(int c=1;c<=18;c++)saveControl(c);invalidate();}).create();
+        dialog.show();styleSettingsDialog(dialog,panel,"POSITION / RESIZE CONTROLS");
+    }
+
+    private void showResetLayoutConfirmation(){
+        LinearLayout panel=new LinearLayout(getContext());panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dpInt(18),dpInt(14),dpInt(18),dpInt(14));
+        TextView message=new TextView(getContext());message.setText("Restore every touch control to its recommended position and size? This cannot be undone.");
+        message.setTextColor(0xFFDCECF7);message.setTextSize(15);message.setGravity(Gravity.CENTER);
+        message.setPadding(dpInt(8),dpInt(8),dpInt(8),dpInt(18));
+        panel.addView(message,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        AlertDialog dialog=new AlertDialog.Builder(getContext()).setView(panel).setNegativeButton("CANCEL",null)
+            .setPositiveButton("RESET",(d,w)->resetLayout()).create();
+        dialog.show();styleSettingsDialog(dialog,panel,"RESET TOUCH LAYOUT?");
+    }
+
+    private void showSnapGridSettings(Runnable refreshMainButton){
+        LinearLayout panel=new LinearLayout(getContext());panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(8));
+        TextView enabledLabel=new TextView(getContext());enabledLabel.setText("Enable snap-to-grid");enabledLabel.setTextSize(15);panel.addView(enabledLabel);
+        RadioGroup enabledGroup=new RadioGroup(getContext());enabledGroup.setOrientation(RadioGroup.VERTICAL);
+        RadioButton off=new RadioButton(getContext());off.setText("Off");off.setId(2001);
+        RadioButton on=new RadioButton(getContext());on.setText("On");on.setId(2002);
+        enabledGroup.addView(off);enabledGroup.addView(on);enabledGroup.check(snapToGrid?2002:2001);panel.addView(enabledGroup);
+        TextView spacingLabel=new TextView(getContext());spacingLabel.setPadding(0,dpInt(12),0,dpInt(3));spacingLabel.setText("Grid spacing");panel.addView(spacingLabel);
+        RadioGroup spacingGroup=new RadioGroup(getContext());spacingGroup.setOrientation(RadioGroup.VERTICAL);
+        RadioButton fine=new RadioButton(getContext());fine.setText("Fine — 12 dp");fine.setId(2012);
+        RadioButton medium=new RadioButton(getContext());medium.setText("Medium — 24 dp");medium.setId(2024);
+        RadioButton coarse=new RadioButton(getContext());coarse.setText("Coarse — 40 dp");coarse.setId(2040);
+        spacingGroup.addView(fine);spacingGroup.addView(medium);spacingGroup.addView(coarse);
+        spacingGroup.check(snapGridDp==12?2012:snapGridDp==40?2040:2024);panel.addView(spacingGroup);
+        Runnable update=()->{boolean enabled=enabledGroup.getCheckedRadioButtonId()==2002;
+            spacingLabel.setEnabled(enabled);spacingLabel.setAlpha(enabled?1f:.45f);
+            for(int i=0;i<spacingGroup.getChildCount();i++){View choice=spacingGroup.getChildAt(i);choice.setEnabled(enabled);choice.setAlpha(enabled?1f:.45f);}};
+        enabledGroup.setOnCheckedChangeListener((g,id)->update.run());update.run();
+        AlertDialog dialog=new AlertDialog.Builder(getContext()).setView(panel).setNegativeButton("CANCEL",null)
+            .setPositiveButton("SAVE",(d,w)->{snapToGrid=enabledGroup.getCheckedRadioButtonId()==2002;
+                int id=spacingGroup.getCheckedRadioButtonId();snapGridDp=id==2012?12:id==2040?40:24;
+                prefs.edit().putBoolean("snap_to_grid",snapToGrid).putInt("snap_grid_dp",snapGridDp).apply();refreshMainButton.run();invalidate();}).create();
+        dialog.show();styleSettingsDialog(dialog,panel,"TOUCH LAYOUT GRID");
+    }
+
     private float mapToolsRight(){return getWidth()-dp(16);}
     private float mapToolsTop(){return dp(58);}
+    /** rEV 1.1 uses the same compact map width but places its zoom controls
+     * along the bottom edge, unlike the original Classic map layout. */
+    private boolean isRevPluginEnabled(){
+        try{
+            java.io.File config=new java.io.File(getContext().getFilesDir(),
+                "evn-user/EV Classic for Nova/edition.json");
+            if(!config.isFile())return false;
+            byte[] bytes=java.nio.file.Files.readAllBytes(config.toPath());
+            org.json.JSONArray plugins=new org.json.JSONObject(
+                new String(bytes,java.nio.charset.StandardCharsets.UTF_8)).optJSONArray("plugins");
+            if(plugins==null)return false;
+            for(int i=0;i<plugins.length();i++)
+                if("rEV 1.1".equals(plugins.optString(i)))return true;
+        }catch(Exception ignored){}
+        return false;
+    }
     private void drawMapTools(Canvas canvas){
         if(!mapScreenVisible)return;
         float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
@@ -500,15 +610,18 @@ public final class EVNovaTouchControls extends View {
             // Classic and Override use the compact map window shown in the supplied
             // screenshots (minus at ~39.2%, plus at ~41.2%, y at ~88.5%).
             // Keep the verified Nova CE r4 coordinates unchanged.
-            boolean classicOrOverride=false;
+            boolean classicOrOverride=false,revClassic=false;
             if(getContext() instanceof EVNovaActivity){
                 String edition=((EVNovaActivity)getContext()).getIntent().getStringExtra("evnova.edition");
                 classicOrOverride="EV Classic for Nova".equals(edition)||"EV Override for Nova".equals(edition);
+                revClassic="EV Classic for Nova".equals(edition)&&isRevPluginEnabled();
             }
-            float targetX=classicOrOverride
-                ?getWidth()*(zoomIn?0.412f:0.392f)
-                :getWidth()*(zoomIn?0.654f:0.635f);
-            float targetY=getHeight()*(classicOrOverride?0.885f:0.834f);
+            float targetX=revClassic
+                ?getWidth()*(zoomIn?0.405f:0.386f)
+                :classicOrOverride
+                    ?getWidth()*(zoomIn?0.412f:0.392f)
+                    :getWidth()*(zoomIn?0.654f:0.635f);
+            float targetY=getHeight()*(revClassic?0.832f:classicOrOverride?0.885f:0.834f);
             SDLActivity.onNativeMouse(android.view.MotionEvent.BUTTON_PRIMARY,
                 android.view.MotionEvent.ACTION_DOWN,targetX,targetY,false);
             SDLActivity.onNativeMouse(0,
@@ -596,7 +709,9 @@ public final class EVNovaTouchControls extends View {
             return false;
         }
         if(action==MotionEvent.ACTION_MOVE){
-            if(dragPointer!=-1){for(int i=0;i<e.getPointerCount();i++)if(e.getPointerId(i)==dragPointer){px[dragControl]=Math.max(.02f,Math.min(.98f,e.getX(i)/Math.max(1,getWidth())));py[dragControl]=Math.max(.04f,Math.min(.96f,e.getY(i)/Math.max(1,getHeight())));invalidate();}return true;}
+            if(dragPointer!=-1){for(int i=0;i<e.getPointerCount();i++)if(e.getPointerId(i)==dragPointer){float dragX=e.getX(i),dragY=e.getY(i);
+                if(snapToGrid){float grid=dp(snapGridDp);dragX=Math.round(dragX/grid)*grid;dragY=Math.round(dragY/grid)*grid;}
+                px[dragControl]=Math.max(.02f,Math.min(.98f,dragX/Math.max(1,getWidth())));py[dragControl]=Math.max(.04f,Math.min(.96f,dragY/Math.max(1,getHeight())));invalidate();}return true;}
             if(stickPointer!=-1){for(int i=0;i<e.getPointerCount();i++)if(e.getPointerId(i)==stickPointer)setStickDirection(e.getX(i),e.getY(i));return true;}
             return heldKeys.size()>0||stickPointer!=-1||dragPointer!=-1;
         }

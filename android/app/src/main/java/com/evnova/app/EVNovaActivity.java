@@ -8,7 +8,12 @@ import android.os.Bundle;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.Gravity;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
@@ -26,6 +31,7 @@ public final class EVNovaActivity extends SDLActivity {
     private static final int MAX_EVENT_CHARS = 10000;
     private EVNovaGamepad gamepad;
     private EVNovaTouchControls touchControls;
+    private Button titleKeyboardButton;
 
     @Override
     protected String[] getArguments() {
@@ -33,6 +39,21 @@ public final class EVNovaActivity extends SDLActivity {
                 ? getIntent().getStringExtra("evnova.edition") : null;
         if (edition == null || edition.trim().isEmpty()) edition = DEFAULT_EDITION;
         return new String[] { edition };
+    }
+
+    /** Configure the native edition manager to use the same private folder as the ZIP importer. */
+    private static native boolean nativeConfigurePaths(String userFolder, String edition);
+
+    @Override
+    protected void main() {
+        String edition = getIntent() != null
+                ? getIntent().getStringExtra("evnova.edition") : null;
+        if (edition == null || edition.trim().isEmpty()) edition = DEFAULT_EDITION;
+        String userFolder = getFilesDir().getAbsolutePath() + "/evn-user";
+        if (!nativeConfigurePaths(userFolder, edition)) {
+            android.util.Log.e("EVNova", "Could not configure native game edition paths");
+        }
+        super.main();
     }
 
     @Override
@@ -45,7 +66,48 @@ public final class EVNovaActivity extends SDLActivity {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
             touchControls.bringToFront();
+
+            // The native runtime reveals this shortcut only while the actual
+            // title menu is active. Keyboard dismissal never hides the shortcut.
+            titleKeyboardButton = new Button(this);
+            titleKeyboardButton.setVisibility(View.GONE);
+            titleKeyboardButton.setText("SHOW KEYBOARD");
+            titleKeyboardButton.setAllCaps(false);
+            titleKeyboardButton.setTextSize(12);
+            titleKeyboardButton.setTextColor(0xFF75DDFB);
+            titleKeyboardButton.setTypeface(android.graphics.Typeface.DEFAULT,
+                    android.graphics.Typeface.BOLD);
+            titleKeyboardButton.setPadding(diagDp(this, 12), 0, diagDp(this, 12), 0);
+            GradientDrawable keyboardBg = new GradientDrawable();
+            keyboardBg.setColor(0xFF071A2D);
+            keyboardBg.setCornerRadius(diagDp(this, 7));
+            keyboardBg.setStroke(diagDp(this, 2), 0xFF20C9F5);
+            titleKeyboardButton.setBackground(keyboardBg);
+            RelativeLayout.LayoutParams keyboardParams = new RelativeLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, diagDp(this, 42));
+            keyboardParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+            keyboardParams.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
+            keyboardParams.leftMargin = diagDp(this, 12);
+            keyboardParams.topMargin = diagDp(this, 12);
+            mLayout.addView(titleKeyboardButton, keyboardParams);
+            titleKeyboardButton.bringToFront();
+            titleKeyboardButton.setOnClickListener(v -> {
+                onNativeStartTextInput();
+            });
         }
+    }
+
+    @Override
+    protected boolean onUnhandledMessage(int command, Object param) {
+        if (command == 0x8001) {
+            boolean visible = param instanceof Integer && ((Integer) param) != 0;
+            if (titleKeyboardButton != null) {
+                titleKeyboardButton.setVisibility(visible ? View.VISIBLE : View.GONE);
+                if (visible) titleKeyboardButton.bringToFront();
+            }
+            return true;
+        }
+        return super.onUnhandledMessage(command, param);
     }
 
     private static synchronized void addControllerEvent(String line) {

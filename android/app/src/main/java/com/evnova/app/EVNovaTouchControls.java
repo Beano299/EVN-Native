@@ -455,13 +455,10 @@ public final class EVNovaTouchControls extends View {
         TextView editNote=new TextView(getContext());editNote.setText("Layout editor: "+(editMode?"ON":"OFF")+" — when on, drag any button to move it.");editNote.setPadding(0,dpInt(12),0,0);panel.addView(editNote);
         Button editButton=new Button(getContext());editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");editButton.setAllCaps(false);panel.addView(editButton);
         editButton.setOnClickListener(v->{editMode=!editMode;editNote.setText("Layout editor: "+(editMode?"ON":"OFF")+" — when on, drag any button to move it.");editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");});
-        CheckBox snapBox=new CheckBox(getContext());snapBox.setText("Snap dragged buttons to grid");snapBox.setChecked(snapToGrid);panel.addView(snapBox);
-        TextView gridLabel=new TextView(getContext());gridLabel.setText("Grid spacing");panel.addView(gridLabel);
-        Spinner gridPicker=new Spinner(getContext());
-        String[] gridNames={"Fine (12 dp)","Medium (24 dp)","Coarse (40 dp)"};
-        ArrayAdapter<String> gridAdapter=new ArrayAdapter<>(getContext(),android.R.layout.simple_spinner_item,gridNames);
-        gridAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);gridPicker.setAdapter(gridAdapter);
-        gridPicker.setSelection(snapGridDp==12?0:snapGridDp==40?2:1);panel.addView(gridPicker);
+        Button snapButton=new Button(getContext());snapButton.setAllCaps(false);
+        Runnable refreshSnapButton=()->snapButton.setText("Snap to grid: "+(snapToGrid?"ON":"OFF")+"  ›");
+        refreshSnapButton.run();panel.addView(snapButton);
+        snapButton.setOnClickListener(v->showSnapGridSettings(refreshSnapButton));
         TextView chooseLabel=new TextView(getContext());chooseLabel.setPadding(0,dpInt(10),0,dpInt(3));chooseLabel.setText("Choose a button to position or resize");panel.addView(chooseLabel);
         final int[] editableControls={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
         String[] editableNames={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Afterburner","Primary fire","Secondary fire","Target","Land","Next target","Hyper jump","Escape","2X speed","Map","Info","System","Board ship","Hail ship"};
@@ -508,10 +505,8 @@ public final class EVNovaTouchControls extends View {
                     mode=group.getCheckedRadioButtonId()==1002?MODE_STICK:MODE_DPAD;
                     opacity=opacitySlider.getProgress();
                     autoHideForGamepad=autoHideBox.isChecked();
-                    snapToGrid=snapBox.isChecked();
-                    snapGridDp=gridPicker.getSelectedItemPosition()==0?12:gridPicker.getSelectedItemPosition()==2?40:24;
-                    prefs.edit().putInt("mode",mode).putInt("opacity",opacity).putInt("snap_grid_dp",snapGridDp)
-                            .putBoolean("auto_hide_gamepad",autoHideForGamepad).putBoolean("snap_to_grid",snapToGrid).apply();
+                    prefs.edit().putInt("mode",mode).putInt("opacity",opacity)
+                            .putBoolean("auto_hide_gamepad",autoHideForGamepad).apply();
                     for(int c=1;c<=18;c++)saveControl(c);
                     invalidate();
                 }).create();
@@ -519,6 +514,55 @@ public final class EVNovaTouchControls extends View {
         dialog.show();
         styleSettingsDialog(dialog, panel, "ANDROID CONTROL SETTINGS");
     }
+    private void showSnapGridSettings(Runnable refreshMainButton){
+        LinearLayout panel=new LinearLayout(getContext());
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(8));
+        TextView modeLabel=new TextView(getContext());
+        modeLabel.setText("Snap-to-grid");
+        modeLabel.setTextSize(16);
+        panel.addView(modeLabel);
+        RadioGroup enabledGroup=new RadioGroup(getContext());
+        enabledGroup.setOrientation(RadioGroup.VERTICAL);
+        RadioButton off=new RadioButton(getContext());off.setText("Off");off.setId(2001);
+        RadioButton on=new RadioButton(getContext());on.setText("On");on.setId(2002);
+        enabledGroup.addView(off);enabledGroup.addView(on);
+        enabledGroup.check(snapToGrid?2002:2001);
+        panel.addView(enabledGroup);
+        TextView spacingLabel=new TextView(getContext());
+        spacingLabel.setPadding(0,dpInt(12),0,dpInt(3));
+        spacingLabel.setText("Grid spacing");
+        panel.addView(spacingLabel);
+        Spinner spacingPicker=new Spinner(getContext());
+        String[] spacingNames={"Fine (12 dp)","Medium (24 dp)","Coarse (40 dp)"};
+        ArrayAdapter<String> spacingAdapter=new ArrayAdapter<>(getContext(),android.R.layout.simple_spinner_item,spacingNames);
+        spacingAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spacingPicker.setAdapter(spacingAdapter);
+        spacingPicker.setSelection(snapGridDp==12?0:snapGridDp==40?2:1);
+        panel.addView(spacingPicker);
+        Runnable updateSpacingEnabled=()->{
+            boolean enabled=enabledGroup.getCheckedRadioButtonId()==2002;
+            spacingLabel.setEnabled(enabled);spacingPicker.setEnabled(enabled);
+            spacingLabel.setAlpha(enabled?1f:.45f);spacingPicker.setAlpha(enabled?1f:.45f);
+        };
+        enabledGroup.setOnCheckedChangeListener((group,checkedId)->updateSpacingEnabled.run());
+        updateSpacingEnabled.run();
+        AlertDialog dialog=new AlertDialog.Builder(getContext())
+            .setView(panel)
+            .setNegativeButton("CANCEL",null)
+            .setPositiveButton("SAVE",(d,which)->{
+                snapToGrid=enabledGroup.getCheckedRadioButtonId()==2002;
+                snapGridDp=spacingPicker.getSelectedItemPosition()==0?12:
+                    spacingPicker.getSelectedItemPosition()==2?40:24;
+                prefs.edit().putBoolean("snap_to_grid",snapToGrid)
+                    .putInt("snap_grid_dp",snapGridDp).apply();
+                refreshMainButton.run();
+                invalidate();
+            }).create();
+        dialog.show();
+        styleSettingsDialog(dialog,panel,"TOUCH LAYOUT GRID");
+    }
+
     private float mapToolsRight(){return getWidth()-dp(16);}
     private float mapToolsTop(){return dp(58);}
     /** rEV 1.1 uses the same compact map width but places its zoom controls

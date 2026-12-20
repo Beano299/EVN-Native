@@ -8,7 +8,12 @@ import android.os.Bundle;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.Gravity;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
@@ -26,6 +31,8 @@ public final class EVNovaActivity extends SDLActivity {
     private static final int MAX_EVENT_CHARS = 10000;
     private EVNovaGamepad gamepad;
     private EVNovaTouchControls touchControls;
+    private Button titleKeyboardButton;
+    private boolean titleKeyboardShortcutVisible = true;
 
     @Override
     protected String[] getArguments() {
@@ -60,7 +67,57 @@ public final class EVNovaActivity extends SDLActivity {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
             touchControls.bringToFront();
+
+            // A quick title-screen keyboard shortcut. It dismisses as soon as the
+            // user interacts with the game surface to enter the game, so it does
+            // not sit over the flight HUD.
+            titleKeyboardButton = new Button(this);
+            titleKeyboardButton.setText("SHOW KEYBOARD");
+            titleKeyboardButton.setAllCaps(false);
+            titleKeyboardButton.setTextSize(12);
+            titleKeyboardButton.setTextColor(0xFF75DDFB);
+            titleKeyboardButton.setTypeface(android.graphics.Typeface.DEFAULT,
+                    android.graphics.Typeface.BOLD);
+            titleKeyboardButton.setPadding(diagDp(this, 12), 0, diagDp(this, 12), 0);
+            GradientDrawable keyboardBg = new GradientDrawable();
+            keyboardBg.setColor(0xFF071A2D);
+            keyboardBg.setCornerRadius(diagDp(this, 7));
+            keyboardBg.setStroke(diagDp(this, 2), 0xFF20C9F5);
+            titleKeyboardButton.setBackground(keyboardBg);
+            RelativeLayout.LayoutParams keyboardParams = new RelativeLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, diagDp(this, 42));
+            keyboardParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+            keyboardParams.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
+            keyboardParams.leftMargin = diagDp(this, 12);
+            keyboardParams.topMargin = diagDp(this, 12);
+            mLayout.addView(titleKeyboardButton, keyboardParams);
+            titleKeyboardButton.bringToFront();
+            titleKeyboardButton.setOnClickListener(v -> {
+                onNativeStartTextInput();
+            });
         }
+    }
+
+    private void hideTitleKeyboardShortcut() {
+        if (!titleKeyboardShortcutVisible) return;
+        titleKeyboardShortcutVisible = false;
+        if (titleKeyboardButton != null) titleKeyboardButton.setVisibility(View.GONE);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                && titleKeyboardShortcutVisible && titleKeyboardButton != null) {
+            int[] location = new int[2];
+            titleKeyboardButton.getLocationOnScreen(location);
+            float x = event.getRawX(), y = event.getRawY();
+            boolean insideShortcut = x >= location[0]
+                    && x <= location[0] + titleKeyboardButton.getWidth()
+                    && y >= location[1]
+                    && y <= location[1] + titleKeyboardButton.getHeight();
+            if (!insideShortcut) hideTitleKeyboardShortcut();
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     private static synchronized void addControllerEvent(String line) {
@@ -72,6 +129,12 @@ public final class EVNovaActivity extends SDLActivity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
+                && (event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+                || event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER
+                || event.getKeyCode() == KeyEvent.KEYCODE_SPACE)) {
+            hideTitleKeyboardShortcut();
+        }
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             if (event.getKeyCode() == KeyEvent.KEYCODE_M) EVNovaTouchControls.toggleMapScreen();
             else if (event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE) EVNovaTouchControls.closeMapScreen();

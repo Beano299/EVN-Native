@@ -15,7 +15,7 @@ This file tracks planned work for the EV Nova Android/Odin 2 build. It is a plan
 
 Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in its own directory. Do not overwrite the existing EV Nova installation or mix scenario plug-ins.
 
-- [x] Explain and enforce the shared-engine dependency in the Android launcher: EV Classic and EV Override remain separate selectable games, but require EV Nova Community Edition to be imported once first. Selecting either without Nova now offers to open the Nova ZIP importer; after import, the selected edition can be launched directly. On-device verification is still required.
+- [x] Explain and enforce the shared-engine dependency in the Android launcher: EV Classic and EV Override remain separate selectable games, but require EV Nova Community Edition to be imported once first. Selecting either without Nova offers to open the Nova ZIP importer; after import, the selected edition can be launched directly. User has now confirmed that all games launch and the Nova-engine-required message appears correctly when Nova is not installed/imported.
 
 ### EV Classic for Nova 1.1.6
 
@@ -49,9 +49,9 @@ Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in 
 
 ## Acceptance checks
 
-- [ ] Each scenario launches independently from the in-app selector.
+- [x] Each scenario launches independently from the in-app selector (user-confirmed on-device).
 - [ ] Switching scenarios does not mix or delete pilots, saves, plug-ins or settings.
-- [ ] Original EV Nova still launches unchanged.
+- [x] Original EV Nova still launches (user-confirmed on-device).
 - [ ] Touch and physical controls work in menus and gameplay.
 - [ ] Fonts, graphics, audio and intro media are checked on actual Android hardware.
 - [ ] Only mark a scenario as supported after testing on the Odin 2 and a second Android device.

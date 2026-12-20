@@ -50,7 +50,7 @@ Keep each scenario's resource files, plug-ins, pilots/saves, fonts and media in 
 ## Acceptance checks
 
 - [x] Each scenario launches independently from the in-app selector (user-confirmed on-device).
-- [ ] Switching scenarios does not mix or delete pilots, saves, plug-ins or settings.
+- [ ] Switching scenarios does not mix or delete pilots, saves, plug-ins or settings. Code review confirms the native runtime derives a separate `EVN_HOME/<EVN_EDITION>/` directory for each selected game, with its own `Pilots/`, `Plugins/` and `edition.json`; Classic/Override scenario resources are mounted from their own imported edition folders. This is source-level confirmation only; cross-edition save and plug-in isolation still needs on-device testing.
 - [x] Original EV Nova still launches (user-confirmed on-device).
 - [ ] Touch and physical controls work in menus and gameplay.
 - [ ] Fonts, graphics, audio and intro media are checked on actual Android hardware.

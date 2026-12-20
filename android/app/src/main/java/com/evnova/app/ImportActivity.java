@@ -371,6 +371,7 @@ public final class ImportActivity extends Activity {
                         catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
                     ()->{}});
         });
+        addCommand(commandPanel,"🛠   Copy Runtime Diagnostics",0xFF174D72,()->copyRuntimeDiagnostics());
         addCommand(commandPanel,"🎮   Controller Configuration",0xFF174D72,()->{
             showStyledMenu("CONTROLLER CONFIGURATION",
                 new String[]{"Gamepad Settings","Controller Diagnostics","Back"},
@@ -1065,6 +1066,34 @@ public final class ImportActivity extends Activity {
                 statusMessage="Import failed: "+e.getMessage();runOnUiThread(this::showScreen);
             }
         },"EVNova-Game-Import").start();
+    }
+
+
+    /** Copy the native game's diagnostic log from shared app-private storage. */
+    private void copyRuntimeDiagnostics(){
+        File log=new File(userFolder(),"Diagnostics/evnova-runtime.log");
+        if(!log.isFile()||log.length()==0){
+            new AlertDialog.Builder(this).setTitle("Runtime diagnostics")
+                .setMessage("No runtime log is available yet. Launch a game, try Open Pilot, exit to the launcher, then try again.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
+        try(BufferedReader reader=new BufferedReader(new InputStreamReader(new FileInputStream(log),java.nio.charset.StandardCharsets.UTF_8))){
+            StringBuilder report=new StringBuilder();String line;
+            while((line=reader.readLine())!=null){
+                if(report.length()>500000)throw new Exception("The diagnostic log is unexpectedly large. Please try again after restarting the game.");
+                report.append(line).append('\\n');
+            }
+            android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            if(clipboard==null)throw new Exception("Android clipboard is unavailable.");
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("EV Nova runtime diagnostics",report.toString()));
+            new AlertDialog.Builder(this).setTitle("Runtime diagnostics copied")
+                .setMessage("The native runtime log has been copied. Paste it into this ChatGPT conversation.")
+                .setPositiveButton("OK",null).show();
+        }catch(Exception e){
+            new AlertDialog.Builder(this).setTitle("Could not copy diagnostics")
+                .setMessage(e.getMessage()).setPositiveButton("OK",null).show();
+        }
     }
 
     private void choosePilotEdition(boolean exporting){

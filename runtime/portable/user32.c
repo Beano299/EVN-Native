@@ -1703,7 +1703,8 @@ static int show_window(Wnd* w, int show)
             }
 #endif
             SDL_RaiseWindow(w->sdl);
-            SDL_StartTextInput(w->sdl);
+            /* Text entry is activated explicitly from Android controls when needed.
+               Starting it for every visible game window opens the IME at launch. */
         }
         call_wndproc(w, WM_SHOWWINDOW, 1, 0);
         call_wndproc(w, WM_ACTIVATEAPP, 1, 0);

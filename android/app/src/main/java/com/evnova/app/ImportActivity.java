@@ -585,10 +585,10 @@ public final class ImportActivity extends Activity {
             body="EV Nova Community Edition is the community edition build of EV Nova. Its release notes describe compatibility updates and improved display handling, including configurable resolution, experimental interface scaling and improved image scaling.";
         }else if("CLASSIC".equals(title)){
             heading="ESCAPE VELOCITY CLASSIC";
-            body="EV Classic for Nova is a port of Ambrosia Software's original Escape Velocity to the EV Nova engine. It is designed to look and feel as close to the original game as possible.";
+            body="EV Classic for Nova is a port of Ambrosia Software's original Escape Velocity to the EV Nova engine. Import EV Nova Community Edition first; it provides the shared engine. Classic remains a separate game with its own pilots and plug-ins.";
         }else{
             heading="EV OVERRIDE";
-            body="EV Override for Nova is a port of Ambrosia Software's EV Override to the EV Nova engine. EV Override is the second game in the EV series, and this port is designed to look and feel as close to the original as possible.";
+            body="EV Override for Nova is a port of Ambrosia Software's EV Override to the EV Nova engine. Import EV Nova Community Edition first; it provides the shared engine. Override remains a separate game with its own pilots and plug-ins.";
         }
 
         LinearLayout panel=new LinearLayout(this);
@@ -1164,6 +1164,19 @@ public final class ImportActivity extends Activity {
     }
 
     private void launchGame(String edition){
+        // Classic and Override are separate selectable games, but both use the
+        // imported EV Nova Community Edition as their shared engine.
+        if((CLASSIC.equals(edition)||OVERRIDE.equals(edition))&&!hasGameFiles()){
+            new AlertDialog.Builder(this)
+                .setTitle("EV Nova engine required")
+                .setMessage((CLASSIC.equals(edition)?"EV Classic":"EV Override")
+                    +" uses the EV Nova Community Edition engine. Import EV Nova once; "
+                    +"then you can launch this game directly from its own launcher tile.")
+                .setPositiveButton("IMPORT EV NOVA",(dialog,which)->chooseZip(PICK_NOVA))
+                .setNegativeButton("NOT NOW",(dialog,which)->showScreen())
+                .show();
+            return;
+        }
         Intent intent=new Intent(this,EVNovaActivity.class);
         intent.putExtra("evnova.edition",edition);
         startActivity(intent);

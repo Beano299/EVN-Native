@@ -16,6 +16,7 @@ on:
       - experimental/pilot-dialog-diagnostics
       - experimental/runtime-log-share
       - experimental/open-pilot-structure-diagnostics
+      - experimental/open-pilot-android-picker-implementation
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
     paths:
@@ -28,6 +29,7 @@ on:
       - 'android/build-debug.sh'
       - 'meta/EV_Nova.ce-r4.patches.json'
       - 'runtime/portable/shell.c'
+      - 'runtime/portable/evn_misc.c'
       - 'runtime/portable/user32.c'
       - 'runtime/runtime.c'
       - 'runtime/portable/input.c'

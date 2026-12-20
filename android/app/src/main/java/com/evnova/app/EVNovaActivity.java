@@ -32,7 +32,7 @@ public final class EVNovaActivity extends SDLActivity {
     private EVNovaGamepad gamepad;
     private EVNovaTouchControls touchControls;
     private Button titleKeyboardButton;
-    private boolean titleKeyboardShortcutVisible = true;
+    private boolean titleKeyboardShortcutVisible = false;
 
     @Override
     protected String[] getArguments() {
@@ -68,10 +68,10 @@ public final class EVNovaActivity extends SDLActivity {
                     ViewGroup.LayoutParams.MATCH_PARENT));
             touchControls.bringToFront();
 
-            // A quick title-screen keyboard shortcut. It dismisses as soon as the
-            // user interacts with the game surface to enter the game, so it does
-            // not sit over the flight HUD.
+            // The native runtime reveals this shortcut only while the actual
+            // title menu is active. Keyboard dismissal never hides the shortcut.
             titleKeyboardButton = new Button(this);
+            titleKeyboardButton.setVisibility(View.GONE);
             titleKeyboardButton.setText("SHOW KEYBOARD");
             titleKeyboardButton.setAllCaps(false);
             titleKeyboardButton.setTextSize(12);
@@ -98,26 +98,18 @@ public final class EVNovaActivity extends SDLActivity {
         }
     }
 
-    private void hideTitleKeyboardShortcut() {
-        if (!titleKeyboardShortcutVisible) return;
-        titleKeyboardShortcutVisible = false;
-        if (titleKeyboardButton != null) titleKeyboardButton.setVisibility(View.GONE);
-    }
-
     @Override
-    public boolean dispatchTouchEvent(MotionEvent event) {
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN
-                && titleKeyboardShortcutVisible && titleKeyboardButton != null) {
-            int[] location = new int[2];
-            titleKeyboardButton.getLocationOnScreen(location);
-            float x = event.getRawX(), y = event.getRawY();
-            boolean insideShortcut = x >= location[0]
-                    && x <= location[0] + titleKeyboardButton.getWidth()
-                    && y >= location[1]
-                    && y <= location[1] + titleKeyboardButton.getHeight();
-            if (!insideShortcut) hideTitleKeyboardShortcut();
+    protected boolean onUnhandledMessage(int command, Object param) {
+        if (command == 0x8001) {
+            boolean visible = param instanceof Integer && ((Integer) param) != 0;
+            titleKeyboardShortcutVisible = visible;
+            if (titleKeyboardButton != null) {
+                titleKeyboardButton.setVisibility(visible ? View.VISIBLE : View.GONE);
+                if (visible) titleKeyboardButton.bringToFront();
+            }
+            return true;
         }
-        return super.dispatchTouchEvent(event);
+        return super.onUnhandledMessage(command, param);
     }
 
     private static synchronized void addControllerEvent(String line) {
@@ -129,12 +121,6 @@ public final class EVNovaActivity extends SDLActivity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
-                && (event.getKeyCode() == KeyEvent.KEYCODE_ENTER
-                || event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER
-                || event.getKeyCode() == KeyEvent.KEYCODE_SPACE)) {
-            hideTitleKeyboardShortcut();
-        }
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             if (event.getKeyCode() == KeyEvent.KEYCODE_M) EVNovaTouchControls.toggleMapScreen();
             else if (event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE) EVNovaTouchControls.closeMapScreen();

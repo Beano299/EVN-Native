@@ -469,12 +469,14 @@ public final class ImportActivity extends Activity {
 
     private String gameMenuLabel(String title,boolean installed){return (installed?"✓  ":"＋  ")+title+" Game Files"+(installed?"   INSTALLED":"   NOT INSTALLED");}
 
-    /** Dark cyan command-deck dialog shared by launcher submenus. */
+    /** Dark cyan command-deck dialog shared by launcher submenus.
+     * The blue frame and heading stay fixed; only the option list scrolls. */
     private void showStyledMenu(String heading,String[] labels,Runnable[] actions){
         LinearLayout panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(18),dp(14),dp(18),dp(14));
         panel.setBackground(panelBackground(0xFF071A2D));
+
         TextView title=new TextView(this);
         title.setText(heading);
         title.setTextColor(0xFF75DDFB);
@@ -484,7 +486,13 @@ public final class ImportActivity extends Activity {
         title.setPadding(0,0,0,dp(12));
         panel.addView(title,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,dp(42)));
+
+        // Keep the border/title outside the scroll container. A long submenu
+        // can now scroll without moving either horizontal edge of the blue frame
+        // off-screen. Short lists retain their natural compact height.
         AlertDialog dialog=new AlertDialog.Builder(this).create();
+        LinearLayout options=new LinearLayout(this);
+        options.setOrientation(LinearLayout.VERTICAL);
         for(int i=0;i<labels.length;i++){
             final int index=i;
             Button item=new Button(this);
@@ -498,23 +506,38 @@ public final class ImportActivity extends Activity {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,dp(48));
             lp.topMargin=dp(5);
-            panel.addView(item,lp);
+            options.addView(item,lp);
             item.setOnClickListener(v->{dialog.dismiss();if(actions[index]!=null)actions[index].run();});
         }
+
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(false);
         scroll.setVerticalScrollBarEnabled(true);
         scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
-        scroll.addView(panel,new ScrollView.LayoutParams(
+        scroll.addView(options,new ScrollView.LayoutParams(
             ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
-        dialog.setView(scroll);
+        LinearLayout.LayoutParams scrollParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT);
+        panel.addView(scroll,scrollParams);
+
+        // Measure the full option list so small menus remain compact while long
+        // menus get a fixed on-screen frame with an independently scrolling body.
+        int screenHeight=getResources().getDisplayMetrics().heightPixels;
+        int maxHeight=(int)(screenHeight*0.78f);
+        int fixedHeight=dp(14+42+14);
+        int desiredOptionsHeight=labels.length*(dp(48)+dp(5));
+        int availableOptionsHeight=Math.max(dp(32),maxHeight-fixedHeight);
+        int optionsHeight=Math.min(desiredOptionsHeight,availableOptionsHeight);
+        int panelHeight=fixedHeight+optionsHeight;
+        scrollParams.height=optionsHeight;
+        dialog.setView(panel);
         dialog.setCanceledOnTouchOutside(true);
         dialog.show();
         if(dialog.getWindow()!=null){
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            int maxHeight=(int)(getResources().getDisplayMetrics().heightPixels*0.78f);
-            dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(48),dp(560)),
-                Math.min(maxHeight,dp(620)));
+            dialog.getWindow().setLayout(
+                Math.min(getResources().getDisplayMetrics().widthPixels-dp(48),dp(560)),
+                panelHeight);
         }
     }
 

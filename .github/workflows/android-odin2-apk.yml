@@ -11,6 +11,7 @@ on:
       - fix/title-keyboard-stays-through-pilot-dialogs
       - experimental/snap-grid-default-on
       - experimental/rev-cover-title-visible
+      - experimental/fixed-blue-menu-panels
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
     paths:
@@ -135,3 +136,4 @@ jobs:
 # Rebuild trigger: launcher cover fit, panel foreground frame, Classic Revisited and maps settings.
 # Rebuild trigger: fix rounded launcher image clipping, Classic cover fallback, and scrollable settings submenu.
 # Rebuild trigger: include corrected supplied Classic cover artwork.
+# Rebuild trigger: fixed blue-panel inner scrolling and compact landscape sizing.

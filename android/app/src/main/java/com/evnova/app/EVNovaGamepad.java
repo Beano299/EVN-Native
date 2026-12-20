@@ -516,10 +516,8 @@ public final class EVNovaGamepad {
         note.setPadding(0, (int) (8 * d), 0, 0);
         panel.addView(note);
 
-        ScrollView scroll = new ScrollView(ctx);
-        scroll.addView(panel);
         AlertDialog dialog = new AlertDialog.Builder(ctx)
-                .setView(scroll)
+                .setView(panel)
                 .setNegativeButton("CLOSE", null)
                 .setPositiveButton("SAVE", (whichDialog, which) -> {
                     releaseAll();
@@ -545,8 +543,8 @@ public final class EVNovaGamepad {
                     load();
                 })
                 .create();
-        dialog.show();
         EVNovaTouchControls.styleSettingsDialog(dialog, panel, "GAMEPAD CONFIGURATION");
+        dialog.show();
     }
 
     /** A concise guide to the actions and the factory AYN Odin 2 profile. */
@@ -592,8 +590,8 @@ public final class EVNovaGamepad {
                 .setView(scroll)
                 .setPositiveButton("CLOSE", null)
                 .create();
-        dialog.show();
         EVNovaTouchControls.styleSettingsDialog(dialog, guide, "HELP & CONTROLS");
+        dialog.show();
     }
 
     private static void addHelpSection(Context ctx, LinearLayout parent, String heading, String body) {

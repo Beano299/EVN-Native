@@ -13,6 +13,7 @@ on:
       - experimental/rev-cover-title-visible
       - experimental/fixed-blue-menu-panels
       - experimental/fixed-settings-frames-rev-title
+      - experimental/pilot-dialog-diagnostics
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
     paths:
@@ -26,6 +27,7 @@ on:
       - 'meta/EV_Nova.ce-r4.patches.json'
       - 'runtime/portable/shell.c'
       - 'runtime/portable/user32.c'
+      - 'runtime/runtime.c'
       - 'runtime/portable/input.c'
       - 'runtime/portable/music.c'
       - 'runtime/portable/quicktime.c'

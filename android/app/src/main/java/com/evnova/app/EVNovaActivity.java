@@ -32,7 +32,6 @@ public final class EVNovaActivity extends SDLActivity {
     private EVNovaGamepad gamepad;
     private EVNovaTouchControls touchControls;
     private Button titleKeyboardButton;
-    private boolean titleKeyboardShortcutVisible = false;
 
     @Override
     protected String[] getArguments() {
@@ -102,7 +101,6 @@ public final class EVNovaActivity extends SDLActivity {
     protected boolean onUnhandledMessage(int command, Object param) {
         if (command == 0x8001) {
             boolean visible = param instanceof Integer && ((Integer) param) != 0;
-            titleKeyboardShortcutVisible = visible;
             if (titleKeyboardButton != null) {
                 titleKeyboardButton.setVisibility(visible ? View.VISIBLE : View.GONE);
                 if (visible) titleKeyboardButton.bringToFront();

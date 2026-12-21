@@ -647,8 +647,16 @@ static int open_pilot_select(char *guest_path, size_t guest_cap, uint32_t initia
         return 0;
     }
     char dir_full[1024];
-    if (!vfs_full_path(dir_guest, dir_full, sizeof dir_full) ||
-        !vfs_host_path(dir_full, dir_host, sizeof dir_host)) {
+    int mapped = vfs_full_path(dir_guest, dir_full, sizeof dir_full) &&
+        vfs_host_path(dir_full, dir_host, sizeof dir_host);
+#ifdef __ANDROID__
+    /* Some game builds supply the desktop C:\\Pilots default, which is not mounted on Android.
+     * If that initial directory cannot be resolved, use the active edition's mounted Pilots folder. */
+    if (!mapped && shell_pilots_guest_path(dir_guest, sizeof dir_guest))
+        mapped = vfs_full_path(dir_guest, dir_full, sizeof dir_full) &&
+            vfs_host_path(dir_full, dir_host, sizeof dir_host);
+#endif
+    if (!mapped) {
         rt_log("[evn] Open Pilot: Pilots path mapping failed for '%s'\\n", dir_guest);
         return 0;
     }

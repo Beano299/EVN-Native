@@ -2,6 +2,7 @@
  * its frames. The side panel on a wide screen, Settings and Controls, the plug-ins on the main menu. */
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "runtime.h"

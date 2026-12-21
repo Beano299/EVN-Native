@@ -32,6 +32,7 @@ on:
       - 'meta/EV_Nova.ce-r4.patches.json'
       - 'runtime/portable/shell.c'
       - 'runtime/portable/evn_misc.c'
+      - 'runtime/portable/k32_io.c'
       - 'runtime/portable/user32.c'
       - 'runtime/runtime.c'
       - 'runtime/portable/input.c'

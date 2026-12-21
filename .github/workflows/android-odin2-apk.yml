@@ -147,3 +147,5 @@ jobs:
 # Rebuild trigger: include corrected supplied Classic cover artwork.
 # Rebuild trigger: fixed blue-panel inner scrolling and compact landscape sizing.
 # Rebuild trigger: fixed blue frames around gamepad/control settings and visible rEV cover title.
+
+# Rebuild trigger: rerun Open Pilot hand-off diagnostics after cancelled queue attempt.

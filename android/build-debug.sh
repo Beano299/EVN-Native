@@ -43,6 +43,18 @@ target/release/ev-recomp recomp \
     --patches meta/EV_Nova.ce-r4.patches.json \
     --hooks nearest_begin=0x004A43DE,nearest_hit=0x004A4773,nearest_twin=0x004A4A24,nearest_twin=0x004A4A30,nearest_finish=0x004A4424
 
+echo "Extracting original pilot-loading routines for caller addresses 00527BF0, 00527C72 and 00527E89..."
+target/release/ev-recomp recomp \
+    --meta meta/EV_Nova.ce-r4.meta.json \
+    --image generated/images/ce-r4/EV_Nova.exe \
+    --retail generated/images/ce-r4/EV_Nova.exe \
+    --out generated/pilot-trace \
+    --functions 0x00527BD0,0x00527C30,0x00527D40 \
+    --patches meta/EV_Nova.ce-r4.patches.json
+echo "--- Original pilot-loading C translation ---"
+cat generated/pilot-trace/funcs_*.c
+echo "--- End pilot-loading C translation ---"
+
 echo "Building the Android ARM64 debug APK..."
 ./android/gradlew -p android :app:assembleDebug
 

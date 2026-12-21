@@ -460,30 +460,59 @@ static int open_pilot_display_name(const char *uri, char *name, size_t cap)
 {
     JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
     jobject activity = (jobject)SDL_GetAndroidActivity();
-    if (!env || !activity || !uri || !cap)
-        return 0;
-    jclass cls = (*env)->GetObjectClass(env, activity);
-    jmethodID method = cls ? (*env)->GetMethodID(env, cls, "getOpenableDisplayName",
-                                                  "(Ljava/lang/String;)Ljava/lang/String;") : NULL;
-    jstring juri = (*env)->NewStringUTF(env, uri);
-    jstring jname = method && juri ? (jstring)(*env)->CallObjectMethod(env, activity, method, juri) : NULL;
+    jclass cls = NULL;
+    jstring juri = NULL, jname = NULL;
+    jmethodID method = NULL;
+    const char *utf = NULL;
     int ok = 0;
-    if (jname) {
-        const char *utf = (*env)->GetStringUTFChars(env, jname, NULL);
-        if (utf) {
-            SDL_strlcpy(name, utf, cap);
-            (*env)->ReleaseStringUTFChars(env, jname, utf);
-            ok = name[0] != 0;
-        }
-        (*env)->DeleteLocalRef(env, jname);
-    }
-    if (juri) (*env)->DeleteLocalRef(env, juri);
-    if (cls) (*env)->DeleteLocalRef(env, cls);
-    (*env)->DeleteLocalRef(env, activity);
-    if ((*env)->ExceptionCheck(env)) {
-        (*env)->ExceptionClear(env);
+
+    if (!env || !activity || !uri || !name || !cap)
         return 0;
-    }
+    name[0] = 0;
+
+    cls = (*env)->GetObjectClass(env, activity);
+    if ((*env)->ExceptionCheck(env))
+        goto cleanup;
+    if (!cls)
+        goto cleanup;
+
+    method = (*env)->GetMethodID(env, cls, "getOpenableDisplayName",
+                                 "(Ljava/lang/String;)Ljava/lang/String;");
+    if ((*env)->ExceptionCheck(env))
+        goto cleanup;
+    if (!method)
+        goto cleanup;
+
+    juri = (*env)->NewStringUTF(env, uri);
+    if ((*env)->ExceptionCheck(env) || !juri)
+        goto cleanup;
+
+    jname = (jstring)(*env)->CallObjectMethod(env, activity, method, juri);
+    if ((*env)->ExceptionCheck(env))
+        goto cleanup;
+    if (!jname)
+        goto cleanup;
+
+    utf = (*env)->GetStringUTFChars(env, jname, NULL);
+    if ((*env)->ExceptionCheck(env) || !utf)
+        goto cleanup;
+
+    SDL_strlcpy(name, utf, cap);
+    ok = name[0] != 0;
+
+cleanup:
+    /* Do not make further JNI calls while an exception is pending. */
+    if ((*env)->ExceptionCheck(env))
+        (*env)->ExceptionClear(env);
+    if (utf && jname)
+        (*env)->ReleaseStringUTFChars(env, jname, utf);
+    if (jname)
+        (*env)->DeleteLocalRef(env, jname);
+    if (juri)
+        (*env)->DeleteLocalRef(env, juri);
+    if (cls)
+        (*env)->DeleteLocalRef(env, cls);
+    (*env)->DeleteLocalRef(env, activity);
     return ok;
 }
 

@@ -493,16 +493,42 @@ static int open_pilot_copy_uri(const char *uri, const char *dest)
 {
     JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
     jobject activity = (jobject)SDL_GetAndroidActivity();
+    jclass cls = NULL;
+    jstring juri = NULL, jdest = NULL;
+    jmethodID method = NULL;
+    jboolean copied = JNI_FALSE;
+    int ok = 0;
+
     if (!env || !activity || !uri || !dest)
         return 0;
-    jclass cls = (*env)->GetObjectClass(env, activity);
-    jmethodID method = cls ? (*env)->GetMethodID(env, cls, "copyOpenableToPath",
-                                                  "(Ljava/lang/String;Ljava/lang/String;)Z") : NULL;
-    jstring juri = (*env)->NewStringUTF(env, uri);
-    jstring jdest = (*env)->NewStringUTF(env, dest);
-    jboolean copied = method && juri && jdest
-        ? (*env)->CallBooleanMethod(env, activity, method, juri, jdest) : JNI_FALSE;
-    int ok = !(*env)->ExceptionCheck(env) && copied == JNI_TRUE;
+
+    cls = (*env)->GetObjectClass(env, activity);
+    if ((*env)->ExceptionCheck(env))
+        goto cleanup;
+    if (!cls)
+        goto cleanup;
+
+    method = (*env)->GetMethodID(env, cls, "copyOpenableToPath",
+                                 "(Ljava/lang/String;Ljava/lang/String;)Z");
+    if ((*env)->ExceptionCheck(env))
+        goto cleanup;
+    if (!method)
+        goto cleanup;
+
+    juri = (*env)->NewStringUTF(env, uri);
+    if ((*env)->ExceptionCheck(env) || !juri)
+        goto cleanup;
+    jdest = (*env)->NewStringUTF(env, dest);
+    if ((*env)->ExceptionCheck(env) || !jdest)
+        goto cleanup;
+
+    copied = (*env)->CallBooleanMethod(env, activity, method, juri, jdest);
+    if ((*env)->ExceptionCheck(env))
+        goto cleanup;
+    ok = copied == JNI_TRUE;
+
+cleanup:
+    /* Clear a failed lookup/allocation/call before making further JNI calls. */
     if ((*env)->ExceptionCheck(env))
         (*env)->ExceptionClear(env);
     if (jdest) (*env)->DeleteLocalRef(env, jdest);

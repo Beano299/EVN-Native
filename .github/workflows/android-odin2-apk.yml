@@ -150,3 +150,4 @@ jobs:
 # Rebuild trigger: fixed blue frames around gamepad/control settings and visible rEV cover title.
 
 # Rebuild trigger: rerun Open Pilot hand-off diagnostics after cancelled queue attempt.
+# Rebuild trigger: include pilot CreateFileA and ReadFile tracing.

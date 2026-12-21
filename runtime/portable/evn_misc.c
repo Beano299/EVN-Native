@@ -20,6 +20,7 @@
 #include "k32.h"
 #include "kobj.h"
 #include "plat.h"
+#include "shell.h"
 #include "thunk.h"
 #include "vfile.h"
 #include "vfs.h"
@@ -641,13 +642,14 @@ static int open_pilot_select(char *guest_path, size_t guest_cap, uint32_t initia
         dir_guest[i] = 0;
         if (i + 1 == sizeof dir_guest && rd8(initial_dir + (uint32_t)i))
             return 0;
-    } else {
-        snprintf(dir_guest, sizeof dir_guest, "C:\\Pilots");
+    } else if (!shell_pilots_guest_path(dir_guest, sizeof dir_guest)) {
+        rt_log("[evn] Open Pilot: active edition Pilots path is unavailable\\n");
+        return 0;
     }
     char dir_full[1024];
     if (!vfs_full_path(dir_guest, dir_full, sizeof dir_full) ||
         !vfs_host_path(dir_full, dir_host, sizeof dir_host)) {
-        rt_log("[evn] Open Pilot: edition Pilots path mapping failed for '%s'\\n", dir_guest);
+        rt_log("[evn] Open Pilot: Pilots path mapping failed for '%s'\\n", dir_guest);
         return 0;
     }
     rt_log("[evn] Open Pilot: destination directory '%s'\\n", dir_host);

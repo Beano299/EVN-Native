@@ -236,8 +236,8 @@ static void sh_CreateFileA(Guest* g)
     uint32_t h = k_new(K_FILE, f, file_close);
     if (is_pilot_file_path(ARGS(0))) {
         g_open_pilot_file_handle = h;
-        rt_log("[pilot] CreateFile OPENED: %s -> %s (handle %08x, size %lld, access %08x, disposition %u, caller %08x)\n",
-               ARGS(0), host, h, (long long)vf_size(f), access, disp, rd32(g->esp));
+        rt_log("[pilot] CreateFile OPENED: %s -> %s (handle %08x, size %lld, access %08x, disposition %u, caller %08x, outer caller %08x)\n",
+               ARGS(0), host, h, (long long)vf_size(f), access, disp, rd32(g->esp), rd32(g->esp + 56));
     }
     gt_set_error((disp == 2 || disp == 4) && existed ? ERROR_ALREADY_EXISTS : 0);
     {
@@ -274,8 +274,8 @@ static void sh_ReadFile(Guest* g)
     if (out)
         wr32(out, got > 0 ? (uint32_t)got : 0);
     if (is_pilot)
-        rt_log("[pilot] ReadFile handle %08x: offset %lld -> %lld, requested %u, returned %lld, caller %08x\n",
-               ARG(0), (long long)before, (long long)after, n, (long long)got, rd32(g->esp));
+        rt_log("[pilot] ReadFile handle %08x: offset %lld -> %lld, requested %u, returned %lld, caller %08x, outer caller %08x\n",
+               ARG(0), (long long)before, (long long)after, n, (long long)got, rd32(g->esp), rd32(g->esp + 40));
     if (got < 0)
     {
         fail_plat();
@@ -367,7 +367,7 @@ static void sh_GetFileType(Guest* g) { RET(k_data(ARG(0), K_FILE) ? 1u : 0u, 1);
 static void sh_CloseHandle(Guest* g)
 {
     if (ARG(0) == g_open_pilot_file_handle && g_open_pilot_file_handle) {
-        rt_log("[pilot] CloseHandle for selected pilot handle %08x, caller %08x\n", ARG(0), rd32(g->esp));
+        rt_log("[pilot] CloseHandle for selected pilot handle %08x, caller %08x, outer caller %08x\n", ARG(0), rd32(g->esp), rd32(g->esp + 12));
         g_open_pilot_file_handle = 0;
     }
     if (!k_close(ARG(0)))

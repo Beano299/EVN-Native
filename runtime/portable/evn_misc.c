@@ -740,6 +740,15 @@ static void sh_GetOpenFileNameA(Guest* g)
     }
     uint32_t file = rd32(ofn + 28), cap = rd32(ofn + 32);
     uint32_t initial_dir = rd32(ofn + 44);
+    /* Record the guest-side caller so we can compare which editions actually reach
+     * the common Windows pilot dialog API. This is diagnostic only. */
+    rt_log("[evn] GetOpenFileNameA caller=%08x esp=%08x ofn=%08x initialDir=%08x flags=%08x\\n",
+           rd32(g->esp), g->esp, ofn, initial_dir, rd32(ofn + 52));
+    for (unsigned i = 1; i < 12; ++i) {
+        uint32_t frame = rd32(g->esp + i * 4u);
+        if (frame >= 0x00400000u && frame < 0x00600000u)
+            rt_log("[evn] GetOpenFileNameA stack[%u]=%08x\\n", i, frame);
+    }
     if (!file || !cap) {
         rt_log("[evn] GetOpenFileNameA: missing output buffer (cancelled)\\n");
         RET(0, 1);

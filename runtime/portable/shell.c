@@ -1833,17 +1833,21 @@ static void show(void)
                             ((glow / 2u) << 16) | ((glow / 2u) << 8) | (glow / 2u + 4u);
                 }
 
-                /* Fit the complete title screen to the display without
-                 * distorting its artwork; the unused sides show the stars. */
-                float scale_x = (float)sw / (float)sh.cw;
-                float scale_y = (float)shh / (float)sh.ch;
-                float scale = scale_x < scale_y ? scale_x : scale_y;
-                int dw = (int)((float)sh.cw * scale + 0.5f);
-                int dh = (int)((float)sh.ch * scale + 0.5f);
-                if (dw < 1) dw = 1;
-                if (dh < 1) dh = 1;
-                int dx = ((int)sw - dw) / 2;
-                int dy = ((int)shh - dh) / 2;
+                /* Fill the landscape display with the title menu so its options are
+                 * readable on handheld screens. Keep non-title splash screens aspect-fitted. */
+                int dw = (int)sw, dh = (int)shh, dx = 0, dy = 0;
+                if (sh.screen != SCR_MENU && !title_menu_active)
+                {
+                    float scale_x = (float)sw / (float)sh.cw;
+                    float scale_y = (float)shh / (float)sh.ch;
+                    float scale = scale_x < scale_y ? scale_x : scale_y;
+                    dw = (int)((float)sh.cw * scale + 0.5f);
+                    dh = (int)((float)sh.ch * scale + 0.5f);
+                    if (dw < 1) dw = 1;
+                    if (dh < 1) dh = 1;
+                    dx = ((int)sw - dw) / 2;
+                    dy = ((int)shh - dh) / 2;
+                }
                 for (int y = 0; y < dh; ++y)
                 {
                     uint32_t sy = (uint32_t)((uint64_t)y * (uint32_t)sh.ch / (uint32_t)dh);

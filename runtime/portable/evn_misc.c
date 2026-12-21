@@ -569,8 +569,12 @@ static int open_pilot_select(char *guest_path, size_t guest_cap, uint32_t initia
         return 0;
 
     char name[512];
-    if (!open_pilot_display_name(d.uri, name, sizeof name))
+    rt_log("[evn] Open Pilot: URI returned (%u chars)\\n", (unsigned)strlen(d.uri));
+    if (!open_pilot_display_name(d.uri, name, sizeof name)) {
+        rt_log("[evn] Open Pilot: Android display-name lookup failed\\n");
         return 0;
+    }
+    rt_log("[evn] Open Pilot: display name '%s'\\n", name);
     if (strchr(name, '/') || strchr(name, '\\') || strchr(name, ':') ||
         !strcasecmp(name, ".") || !strcasecmp(name, ".."))
         return 0;
@@ -593,25 +597,36 @@ static int open_pilot_select(char *guest_path, size_t guest_cap, uint32_t initia
     }
     char dir_full[1024];
     if (!vfs_full_path(dir_guest, dir_full, sizeof dir_full) ||
-        !vfs_host_path(dir_full, dir_host, sizeof dir_host))
+        !vfs_host_path(dir_full, dir_host, sizeof dir_host)) {
+        rt_log("[evn] Open Pilot: edition Pilots path mapping failed for '%s'\\n", dir_guest);
         return 0;
+    }
+    rt_log("[evn] Open Pilot: destination directory '%s'\\n", dir_host);
     snprintf(dir_guest, sizeof dir_guest, "%s", dir_full);
     size_t dir_len = strlen(dir_guest);
     while (dir_len > 3 && dir_guest[dir_len - 1] == '\\\\')
         dir_guest[--dir_len] = 0;
     snprintf(dest, sizeof dest, "%s/%s", dir_host, name);
-    if (!open_pilot_backup(dest, dir_host, name))
+    if (!open_pilot_backup(dest, dir_host, name)) {
+        rt_log("[evn] Open Pilot: existing pilot backup failed\\n");
         return 0;
+    }
 
     SDL_IOStream *src = SDL_IOFromFile(d.uri, "rb");
-    if (!src)
+    if (!src) {
+        rt_log("[evn] Open Pilot: SDL_IOFromFile failed for selected URI\\n");
         return 0;
+    }
     int copied = open_pilot_copy_stream(src, dest);
     SDL_CloseIO(src);
-    if (!copied)
+    if (!copied) {
+        rt_log("[evn] Open Pilot: copying selected document failed\\n");
         return 0;
+    }
+    rt_log("[evn] Open Pilot: copied selected document to '%s'\\n", dest);
 
     int n = snprintf(guest_path, guest_cap, "%s\\%s", dir_guest, name);
+    rt_log("[evn] Open Pilot: returning guest path '%s' (length %d)\\n", guest_path, n);
     return n > 0 && (size_t)n < guest_cap;
 }
 #endif
@@ -641,8 +656,9 @@ static void sh_GetOpenFileNameA(Guest* g)
     uint32_t offset = (uint32_t)(base ? base + 1 - selected : 0);
     const char *dot = strrchr(selected, '.');
     wr16(ofn + 56, (uint16_t)offset);
-    wr16(ofn + 58, (uint16_t)(dot ? dot - selected : 0));
-    rt_log("[evn] GetOpenFileNameA: selected %s\\n", selected);
+    wr16(ofn + 58, (uint16_t)(dot ? dot - selected + 1 : 0));
+    rt_log("[evn] GetOpenFileNameA: selected %s (capacity %u, file offset %u, extension offset %u)\\n",
+           selected, cap, offset, (unsigned)(dot ? dot - selected + 1 : 0));
     RET(1, 1);
 #else
     (void)g;

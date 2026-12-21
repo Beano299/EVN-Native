@@ -18,7 +18,6 @@ on:
       - experimental/runtime-log-share
       - experimental/open-pilot-structure-diagnostics
       - experimental/open-pilot-android-picker-implementation
-      - experimental/open-pilot-handoff-diagnostics
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
     paths:

@@ -202,7 +202,7 @@ static void sh_CreateFileA(Guest* g)
     if (!host_of(ARG(0), host, sizeof host))
     {
         if (is_pilot_file_path(ARGS(0)))
-            rt_log("[pilot] CreateFile path mapping FAILED: %s\\n", ARGS(0));
+            rt_log("[pilot] CreateFile path mapping FAILED: %s\n", ARGS(0));
         trace_miss("CreateFileA", ARGS(0));
         RET(INVALID_HANDLE, 7);
     }
@@ -228,7 +228,7 @@ static void sh_CreateFileA(Guest* g)
     if (!f)
     {
         if (is_pilot_file_path(ARGS(0)))
-            rt_log("[pilot] CreateFile open FAILED: %s -> %s (error %u)\\n", ARGS(0), host, (unsigned)vf_error());
+            rt_log("[pilot] CreateFile open FAILED: %s -> %s (error %u)\n", ARGS(0), host, (unsigned)vf_error());
         fail_plat();
         trace_miss("CreateFileA", ARGS(0));
         RET(INVALID_HANDLE, 7);
@@ -236,7 +236,7 @@ static void sh_CreateFileA(Guest* g)
     uint32_t h = k_new(K_FILE, f, file_close);
     if (is_pilot_file_path(ARGS(0))) {
         g_open_pilot_file_handle = h;
-        rt_log("[pilot] CreateFile OPENED: %s -> %s (handle %08x, size %lld, access %08x, disposition %u)\\n",
+        rt_log("[pilot] CreateFile OPENED: %s -> %s (handle %08x, size %lld, access %08x, disposition %u)\n",
                ARGS(0), host, h, (long long)vf_size(f), access, disp);
     }
     gt_set_error((disp == 2 || disp == 4) && existed ? ERROR_ALREADY_EXISTS : 0);
@@ -271,7 +271,7 @@ static void sh_ReadFile(Guest* g)
     if (out)
         wr32(out, got > 0 ? (uint32_t)got : 0);
     if (ARG(0) == g_open_pilot_file_handle && g_open_pilot_file_handle)
-        rt_log("[pilot] ReadFile handle %08x: requested %u, returned %lld\\n",
+        rt_log("[pilot] ReadFile handle %08x: requested %u, returned %lld\n",
                ARG(0), n, (long long)got);
     if (got < 0)
     {

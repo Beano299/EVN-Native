@@ -487,35 +487,29 @@ static int open_pilot_display_name(const char *uri, char *name, size_t cap)
     return ok;
 }
 
-static int open_pilot_copy_stream(SDL_IOStream *src, const char *dest)
+/* SAF picker results are content:// URIs, not filesystem paths. SDL_IOFromFile
+ * cannot open those provider URIs; ask Android's ContentResolver to copy them. */
+static int open_pilot_copy_uri(const char *uri, const char *dest)
 {
-    char temp[1600];
-    snprintf(temp, sizeof temp, "%s.open-%llu.tmp", dest, (unsigned long long)plat_wall_ms());
-    PlatFile *out = plat_file_open(temp, PLAT_WRITE | PLAT_CREATE | PLAT_TRUNCATE);
-    if (!out)
+    JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+    jobject activity = (jobject)SDL_GetAndroidActivity();
+    if (!env || !activity || !uri || !dest)
         return 0;
-    unsigned char buf[32768];
-    int ok = 1;
-    for (;;) {
-        size_t n = SDL_ReadIO(src, buf, sizeof buf);
-        if (!n) {
-            if (SDL_GetIOStatus(src) == SDL_IO_STATUS_ERROR)
-                ok = 0;
-            break;
-        }
-        if (plat_file_write(out, buf, (uint32_t)n) != (int64_t)n) {
-            ok = 0;
-            break;
-        }
-    }
-    if (!plat_file_flush(out))
-        ok = 0;
-    plat_file_close(out);
-    if (!ok || !plat_rename(temp, dest)) {
-        plat_unlink(temp);
-        return 0;
-    }
-    return 1;
+    jclass cls = (*env)->GetObjectClass(env, activity);
+    jmethodID method = cls ? (*env)->GetMethodID(env, cls, "copyOpenableToPath",
+                                                  "(Ljava/lang/String;Ljava/lang/String;)Z") : NULL;
+    jstring juri = (*env)->NewStringUTF(env, uri);
+    jstring jdest = (*env)->NewStringUTF(env, dest);
+    jboolean copied = method && juri && jdest
+        ? (*env)->CallBooleanMethod(env, activity, method, juri, jdest) : JNI_FALSE;
+    int ok = !(*env)->ExceptionCheck(env) && copied == JNI_TRUE;
+    if ((*env)->ExceptionCheck(env))
+        (*env)->ExceptionClear(env);
+    if (jdest) (*env)->DeleteLocalRef(env, jdest);
+    if (juri) (*env)->DeleteLocalRef(env, juri);
+    if (cls) (*env)->DeleteLocalRef(env, cls);
+    (*env)->DeleteLocalRef(env, activity);
+    return ok;
 }
 
 static int open_pilot_backup(const char *path, const char *directory, const char *name)
@@ -607,20 +601,27 @@ static int open_pilot_select(char *guest_path, size_t guest_cap, uint32_t initia
     while (dir_len > 3 && dir_guest[dir_len - 1] == '\\\\')
         dir_guest[--dir_len] = 0;
     snprintf(dest, sizeof dest, "%s/%s", dir_host, name);
+    char temp[1800];
+    snprintf(temp, sizeof temp, "%s.open-%llu.tmp", dest, (unsigned long long)plat_wall_ms());
+    if (!open_pilot_copy_uri(d.uri, temp)) {
+        plat_unlink(temp);
+        rt_log("[evn] Open Pilot: Android ContentResolver could not copy selected document\\n");
+        return 0;
+    }
+    PlatStat copied_stat;
+    if (!plat_stat(temp, &copied_stat)) {
+        plat_unlink(temp);
+        rt_log("[evn] Open Pilot: Android copy did not create its temporary file\\n");
+        return 0;
+    }
     if (!open_pilot_backup(dest, dir_host, name)) {
+        plat_unlink(temp);
         rt_log("[evn] Open Pilot: existing pilot backup failed\\n");
         return 0;
     }
-
-    SDL_IOStream *src = SDL_IOFromFile(d.uri, "rb");
-    if (!src) {
-        rt_log("[evn] Open Pilot: SDL_IOFromFile failed for selected URI\\n");
-        return 0;
-    }
-    int copied = open_pilot_copy_stream(src, dest);
-    SDL_CloseIO(src);
-    if (!copied) {
-        rt_log("[evn] Open Pilot: copying selected document failed\\n");
+    if (!plat_rename(temp, dest)) {
+        plat_unlink(temp);
+        rt_log("[evn] Open Pilot: could not move copied pilot into the edition folder\\n");
         return 0;
     }
     rt_log("[evn] Open Pilot: copied selected document to '%s'\\n", dest);

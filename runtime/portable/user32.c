@@ -326,9 +326,17 @@ static uint32_t call_wndproc(Wnd* w, uint32_t msg, uint32_t wp, uint32_t lp)
     static int log = -1;
     if (log < 0)
         log = getenv("EVN_MSGLOG") != NULL;
-    if (log && ((msg >= 0x100 && msg <= 0x109) || (msg >= 0x200 && msg <= 0x20A) || msg == 0x06 || msg == 0x1C || msg == 0x07 ||
-                msg == 0x08))
-        rt_log("[user32] message %04x (%08x, %08x) to %08x through %d subclasses = %08x\n", msg, wp, lp, w->hwnd, w->nsub, r);
+    /* A menu click is the useful starting point for tracing the game's own Open Pilot action.
+     * Always record button down/up with the actual guest procedure addresses; EVN_MSGLOG additionally
+     * records the full keyboard/mouse stream when requested. */
+    if ((msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP) ||
+        (log && ((msg >= 0x100 && msg <= 0x109) || (msg >= 0x200 && msg <= 0x20A) ||
+                 msg == 0x06 || msg == 0x1C || msg == 0x07 || msg == 0x08))) {
+        rt_log("[user32] message %04x (%08x, %08x) hwnd=%08x wndproc=%08x subclasses=%d result=%08x\\n",
+               msg, wp, lp, w->hwnd, w->wndproc, w->nsub, r);
+        for (int i = 0; i < w->nsub; ++i)
+            rt_log("[user32]   subclass[%d] proc=%08x id=%08x\\n", i, w->sub[i].proc, w->sub[i].id);
+    }
     return r;
 }
 

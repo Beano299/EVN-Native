@@ -173,6 +173,19 @@ static void file_close(void* f)
 /* Targeted Open Pilot diagnostics: keep the log quiet for all other game assets. */
 static uint32_t g_open_pilot_file_handle;
 
+static void log_pilot_guest_stack(Guest* g, const char* where)
+{
+    rt_log("[pilot] %s guest stack (esp=%08x ebp=%08x):", where, g->esp, g->ebp);
+    /* Show only values in the translated executable's address range; stack arguments and
+       buffers are otherwise noisy. This helps identify the game routine above the file reader. */
+    for (unsigned i = 0; i < 24; ++i) {
+        uint32_t v = rd32(g->esp + i * 4u);
+        if (v >= 0x00400000u && v < 0x00600000u)
+            rt_log(" [%u]=%08x", i, v);
+    }
+    rt_log("\n");
+}
+
 static int is_pilot_file_path(const char* path)
 {
     size_t n = path ? strlen(path) : 0;
@@ -273,9 +286,12 @@ static void sh_ReadFile(Guest* g)
     int64_t after = is_pilot ? vf_seek(f, 0, 1) : -1;
     if (out)
         wr32(out, got > 0 ? (uint32_t)got : 0);
-    if (is_pilot)
+    if (is_pilot) {
         rt_log("[pilot] ReadFile handle %08x: offset %lld -> %lld, requested %u, returned %lld, caller %08x, outer caller %08x\n",
                ARG(0), (long long)before, (long long)after, n, (long long)got, rd32(g->esp), rd32(g->esp + 40));
+        if (before == 0)
+            log_pilot_guest_stack(g, "first ReadFile");
+    }
     if (got < 0)
     {
         fail_plat();
@@ -368,6 +384,7 @@ static void sh_CloseHandle(Guest* g)
 {
     if (ARG(0) == g_open_pilot_file_handle && g_open_pilot_file_handle) {
         rt_log("[pilot] CloseHandle for selected pilot handle %08x, caller %08x, outer caller %08x\n", ARG(0), rd32(g->esp), rd32(g->esp + 12));
+        log_pilot_guest_stack(g, "CloseHandle");
         g_open_pilot_file_handle = 0;
     }
     if (!k_close(ARG(0)))

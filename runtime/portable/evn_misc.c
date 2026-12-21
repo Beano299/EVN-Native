@@ -653,7 +653,7 @@ static int open_pilot_select(char *guest_path, size_t guest_cap, uint32_t initia
     rt_log("[evn] Open Pilot: destination directory '%s'\\n", dir_host);
     snprintf(dir_guest, sizeof dir_guest, "%s", dir_full);
     size_t dir_len = strlen(dir_guest);
-    while (dir_len > 3 && dir_guest[dir_len - 1] == '\\\\')
+    while (dir_len > 3 && dir_guest[dir_len - 1] == '\\')
         dir_guest[--dir_len] = 0;
     snprintf(dest, sizeof dest, "%s/%s", dir_host, name);
     char temp[1800];

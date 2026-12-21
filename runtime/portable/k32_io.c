@@ -170,6 +170,18 @@ static void file_close(void* f)
     vf_close((VfFile*)f);
 }
 
+/* Targeted Open Pilot diagnostics: keep the log quiet for all other game assets. */
+static uint32_t g_open_pilot_file_handle;
+
+static int is_pilot_file_path(const char* path)
+{
+    size_t n = path ? strlen(path) : 0;
+    return n >= 4 && path[n - 4] == '.' &&
+           (path[n - 3] == 'p' || path[n - 3] == 'P') &&
+           (path[n - 2] == 'l' || path[n - 2] == 'L') &&
+           (path[n - 1] == 't' || path[n - 1] == 'T');
+}
+
 /* EVN_RECOMP_TRACE=1: the guest path of every file open or search that fails */
 static void trace_miss(const char* api, const char* path)
 {
@@ -189,6 +201,8 @@ static void sh_CreateFileA(Guest* g)
     uint32_t access = ARG(1), disp = ARG(4);
     if (!host_of(ARG(0), host, sizeof host))
     {
+        if (is_pilot_file_path(ARGS(0)))
+            rt_log("[pilot] CreateFile path mapping FAILED: %s\\n", ARGS(0));
         trace_miss("CreateFileA", ARGS(0));
         RET(INVALID_HANDLE, 7);
     }
@@ -213,11 +227,18 @@ static void sh_CreateFileA(Guest* g)
     VfFile* f = vf_open(host, flags);
     if (!f)
     {
+        if (is_pilot_file_path(ARGS(0)))
+            rt_log("[pilot] CreateFile open FAILED: %s -> %s (error %u)\\n", ARGS(0), host, (unsigned)vf_error());
         fail_plat();
         trace_miss("CreateFileA", ARGS(0));
         RET(INVALID_HANDLE, 7);
     }
     uint32_t h = k_new(K_FILE, f, file_close);
+    if (is_pilot_file_path(ARGS(0))) {
+        g_open_pilot_file_handle = h;
+        rt_log("[pilot] CreateFile OPENED: %s -> %s (handle %08x, size %lld, access %08x, disposition %u)\\n",
+               ARGS(0), host, h, (long long)vf_size(f), access, disp);
+    }
     gt_set_error((disp == 2 || disp == 4) && existed ? ERROR_ALREADY_EXISTS : 0);
     {
         /* EVN_FILES_TRACE=1: every file the game opens, and its handle */
@@ -249,6 +270,9 @@ static void sh_ReadFile(Guest* g)
     gt_lock();
     if (out)
         wr32(out, got > 0 ? (uint32_t)got : 0);
+    if (ARG(0) == g_open_pilot_file_handle && g_open_pilot_file_handle)
+        rt_log("[pilot] ReadFile handle %08x: requested %u, returned %lld\\n",
+               ARG(0), n, (long long)got);
     if (got < 0)
     {
         fail_plat();

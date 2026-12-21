@@ -15,6 +15,8 @@
 #define SHELL_RESTART_EXIT 75
 
 void shell_init(const char* game_guest, int argc, char** argv);
+/* The active edition's mounted Pilots directory, in the guest's Windows path space. */
+int shell_pilots_guest_path(char* path, size_t capacity);
 /* At each Flip, on the game's thread: which screen is up, from the return addresses on its stack. */
 void shell_flip(Guest* g);
 /* 1 when the screen is one whose loop draws as fast as it can (the menu, space): its flips wait

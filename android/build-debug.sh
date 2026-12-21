@@ -43,13 +43,13 @@ target/release/ev-recomp recomp \
     --patches meta/EV_Nova.ce-r4.patches.json \
     --hooks nearest_begin=0x004A43DE,nearest_hit=0x004A4773,nearest_twin=0x004A4A24,nearest_twin=0x004A4A30,nearest_finish=0x004A4424
 
-echo "Extracting original pilot-loading routines and their outer callers 00527FAA, 00527FEF and 0052807C..."
+echo "Extracting original pilot-loading routines and containing caller functions 00527F10, 00527FD0 and 00528070..."
 target/release/ev-recomp recomp \
     --meta meta/EV_Nova.ce-r4.meta.json \
     --image generated/images/ce-r4/EV_Nova.exe \
     --retail generated/images/ce-r4/EV_Nova.exe \
     --out generated/pilot-trace \
-    --functions 0x00527BD0,0x00527C30,0x00527D40,0x00527FAA,0x00527FEF,0x0052807C \
+    --functions 0x00527BD0,0x00527C30,0x00527D40,0x00527F10,0x00527FD0,0x00528070 \
     --patches meta/EV_Nova.ce-r4.patches.json
 echo "--- Original pilot-loading C translation ---"
 cat generated/pilot-trace/funcs_*.c

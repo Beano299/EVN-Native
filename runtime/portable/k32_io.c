@@ -263,16 +263,19 @@ static void sh_ReadFile(Guest* g)
         gt_set_error(ERROR_INVALID_HANDLE);
         RET(0, 5);
     }
+    int is_pilot = ARG(0) == g_open_pilot_file_handle && g_open_pilot_file_handle;
+    int64_t before = is_pilot ? vf_seek(f, 0, 1) : -1;
     gt_unlock(); /* file I/O may block: other guest threads run meanwhile */
     uint64_t read_t0 = rt_monotonic_ns();
     int64_t got = vf_read(f, GUEST_PTR(ARG(1)), n);
     gt_note_read(rt_monotonic_ns() - read_t0, got > 0 ? (uint64_t)got : 0);
     gt_lock();
+    int64_t after = is_pilot ? vf_seek(f, 0, 1) : -1;
     if (out)
         wr32(out, got > 0 ? (uint32_t)got : 0);
-    if (ARG(0) == g_open_pilot_file_handle && g_open_pilot_file_handle)
-        rt_log("[pilot] ReadFile handle %08x: requested %u, returned %lld\n",
-               ARG(0), n, (long long)got);
+    if (is_pilot)
+        rt_log("[pilot] ReadFile handle %08x: offset %lld -> %lld, requested %u, returned %lld\n",
+               ARG(0), (long long)before, (long long)after, n, (long long)got);
     if (got < 0)
     {
         fail_plat();
@@ -321,6 +324,9 @@ static void sh_SetFilePointer(Guest* g)
         gt_set_error(pos == -1 ? ERROR_INVALID_PARAMETER : win32_error(vf_error()));
         RET(0xFFFFFFFFu, 4);
     }
+    if (ARG(0) == g_open_pilot_file_handle && g_open_pilot_file_handle)
+        rt_log("[pilot] SetFilePointer handle %08x: offset %lld, method %u -> %lld\n",
+               ARG(0), (long long)off, (unsigned)ARG(3), (long long)pos);
     if (hi_p)
         wr32(hi_p, (uint32_t)((uint64_t)pos >> 32));
     gt_set_error(0);
@@ -358,6 +364,10 @@ static void sh_GetFileType(Guest* g) { RET(k_data(ARG(0), K_FILE) ? 1u : 0u, 1);
 
 static void sh_CloseHandle(Guest* g)
 {
+    if (ARG(0) == g_open_pilot_file_handle && g_open_pilot_file_handle) {
+        rt_log("[pilot] CloseHandle for selected pilot handle %08x\n", ARG(0));
+        g_open_pilot_file_handle = 0;
+    }
     if (!k_close(ARG(0)))
     {
         gt_set_error(ERROR_INVALID_HANDLE);

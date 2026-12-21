@@ -98,6 +98,7 @@ public final class EVNovaTouchControls extends View {
         boolean migrateLandBetweenSecondaryJump=prefs.getInt("land_between_secondary_jump_version",0)<1;
         boolean migrateLandscapeZones=prefs.getInt("landscape_zones_version",0)<1;
         boolean migrateReferenceLayout=prefs.getInt("reference_layout_version",0)<1;
+        boolean migrateTopRowLayout=prefs.getInt("top_row_layout_version",0)<1;
         for(int c=1;c<=18;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
             scales[c]=prefs.getFloat("scale_"+c,1f);
@@ -158,6 +159,18 @@ public final class EVNovaTouchControls extends View {
             }
             e.putInt("reference_layout_version",1).apply();
         }
+        if(migrateTopRowLayout){
+            // Match the requested five-button navigation row on existing installs.
+            int[] row={ESC,SPEED,MAP,INFO,BOARD};
+            SharedPreferences.Editor e=prefs.edit();
+            for(int c:row){
+                px[c]=-1f;py[c]=-1f;scales[c]=.65f;
+                e.remove("x_"+c).remove("y_"+c).putFloat("scale_"+c,.65f);
+            }
+            int[] secondary={SYSTEM,HAIL};
+            for(int c:secondary){px[c]=-1f;py[c]=-1f;e.remove("x_"+c).remove("y_"+c);}
+            e.putInt("top_row_layout_version",1).apply();
+        }
         setFocusable(false);setClickable(true);setLayerType(View.LAYER_TYPE_HARDWARE,null);
     }
 
@@ -175,11 +188,11 @@ public final class EVNovaTouchControls extends View {
     }
 
     private boolean isShortcut(int control){
-        return control==ESC||control==SPEED||control==MAP||control==INFO||control==SYSTEM||control==BOARD||control==HAIL;
+        return control==ESC||control==SPEED||control==MAP||control==INFO||control==BOARD;
     }
 
     private int hitShortcuts(float x,float y){
-        int[] shortcuts={ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
+        int[] shortcuts={ESC,SPEED,MAP,INFO,BOARD};
         for(int i=shortcuts.length-1;i>=0;i--)if(hitControl(x,y,shortcuts[i]))return shortcuts[i];
         return NONE;
     }
@@ -195,14 +208,15 @@ public final class EVNovaTouchControls extends View {
             case LEFT:return w*.075f;
             case RIGHT:return w*.225f;
             case AFTERBURNER:return w*.32f;
-            // Top shortcut row follows the supplied reference screenshot.
-            case ESC:return w*.22f;
-            case SPEED:return w*.31f;
-            case MAP:return w*.40f;
-            case INFO:return w*.49f;
-            case SYSTEM:return w*.58f;
-            case BOARD:return w*.67f;
-            case HAIL:return w*.76f;
+            // Five evenly spaced shortcuts across the top, as requested.
+            case ESC:return w*.16f;
+            case SPEED:return w*.33f;
+            case MAP:return w*.50f;
+            case INFO:return w*.67f;
+            case BOARD:return w*.84f;
+            // Less-used SYS and HAIL remain available on a second row.
+            case SYSTEM:return w*.43f;
+            case HAIL:return w*.57f;
             // Lower-right actions grouped inside the playable area, clear of the HUD.
             case LAND:return w*.78f;
             case SECONDARY:return w*.85f;
@@ -222,7 +236,8 @@ public final class EVNovaTouchControls extends View {
             case DOWN:return h*.81f;
             case LEFT:case RIGHT:return h*.70f;
             case AFTERBURNER:return h*.90f;
-            case ESC:case SPEED:case MAP:case INFO:case SYSTEM:case BOARD:case HAIL:return h*.06f;
+            case ESC:case SPEED:case MAP:case INFO:case BOARD:return h*.06f;
+            case SYSTEM:case HAIL:return h*.16f;
             // Match the supplied reference layout: LND/2ND upper, NEXT/TGT middle,
             // JMP/PRI along the bottom. Keep the HUD at the far right unobstructed.
             case LAND:return h*.69f;
@@ -417,13 +432,13 @@ public final class EVNovaTouchControls extends View {
         }
     }
 
-    /** Launcher-styled confirmation shown before leaving the current flight. */
-    private void showLauncherConfirmation(){
+    /** Restart the selected edition at its title menu without leaving the game launcher. */
+    private void showTitleConfirmation(){
         LinearLayout confirmPanel=new LinearLayout(getContext());
         confirmPanel.setOrientation(LinearLayout.VERTICAL);
         confirmPanel.setPadding(dpInt(18),dpInt(14),dpInt(18),dpInt(14));
         TextView message=new TextView(getContext());
-        message.setText("Leave the current flight and return to the game launcher?");
+        message.setText("Leave the current pilot and return to the Escape Velocity title menu?");
         message.setTextColor(0xFFDCECF7);
         message.setTextSize(15);
         message.setGravity(Gravity.CENTER);
@@ -433,15 +448,19 @@ public final class EVNovaTouchControls extends View {
         AlertDialog confirm=new AlertDialog.Builder(getContext())
             .setView(confirmPanel)
             .setNegativeButton("CANCEL",null)
-            .setPositiveButton("RETURN", (d,w)->{
+            .setPositiveButton("RETURN TO TITLE", (d,w)->{
                 if(getContext() instanceof android.app.Activity){
-                    android.app.Activity a=(android.app.Activity)getContext();
-                    Intent i=new Intent(a,ImportActivity.class);
-                    i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                    a.startActivity(i);a.finish();
+                    android.app.Activity activity=(android.app.Activity)getContext();
+                    String edition=activity.getIntent().getStringExtra("evnova.edition");
+                    if(edition==null||edition.trim().isEmpty())edition="EV Nova";
+                    Intent restart=new Intent(activity,EVNovaActivity.class);
+                    restart.putExtra("evnova.edition",edition);
+                    restart.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    activity.startActivity(restart);
+                    activity.finish();
                 }
             }).create();
-        styleSettingsDialog(confirm,confirmPanel,"RETURN TO LAUNCHER?");
+        styleSettingsDialog(confirm,confirmPanel,"RETURN TO TITLE?");
         confirm.show();
     }
 
@@ -505,9 +524,9 @@ public final class EVNovaTouchControls extends View {
             if(settingsDialogRef[0]!=null)settingsDialogRef[0].dismiss();
             SDLActivity.onNativeStartTextInput();
         });
-        Button titleButton=new Button(getContext());titleButton.setText("Return to launcher");titleButton.setAllCaps(false);panel.addView(titleButton);
-        titleButton.setOnClickListener(v->showLauncherConfirmation());
-        Button quitButton=new Button(getContext());quitButton.setText("Quit game");quitButton.setAllCaps(false);panel.addView(quitButton);
+        Button titleButton=new Button(getContext());titleButton.setText("Return to Title");titleButton.setAllCaps(false);panel.addView(titleButton);
+        titleButton.setOnClickListener(v->showTitleConfirmation());
+        Button quitButton=new Button(getContext());quitButton.setText("Quit Application");quitButton.setAllCaps(false);panel.addView(quitButton);
         quitButton.setOnClickListener(v->showQuitConfirmation());
         TextView note=new TextView(getContext());note.setText("At 0%, controls are invisible but remain active for the Odin 2 button mapper.");note.setTextSize(12);note.setPadding(0,dpInt(8),0,0);panel.addView(note);
         ScrollView settingsScroll=new ScrollView(getContext());settingsScroll.setFillViewport(true);
@@ -695,13 +714,13 @@ public final class EVNovaTouchControls extends View {
     }
 
     @Override protected void onDraw(Canvas canvas){
-        super.onDraw(canvas);float w=getWidth();float bw=dp(106),right=w-dp(12),top=dp(12);
-        paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw,top,right,top+dp(38),dp(11),dp(11),paint);
+        super.onDraw(canvas);float bw=dp(106),left=dp(12),top=dp(54);
+        paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA182535);canvas.drawRoundRect(left,top,left+bw,top+dp(38),dp(11),dp(11),paint);
         paint.setColor(0xFFEAF2FA);paint.setTextSize(dp(13));paint.setTextAlign(Paint.Align.CENTER);
         String toggleLabel=autoHiddenForGamepad?"Show flight":(controlsVisible?"Hide overlay":"Show overlay");
-        canvas.drawText(toggleLabel,right-bw/2,top+dp(24),paint);
-        float cogCx=right-bw-dp(28),cogCy=top+dp(19),cogR=dp(8);
-        paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw-dp(48),top,right-bw-dp(8),top+dp(38),dp(11),dp(11),paint);
+        canvas.drawText(toggleLabel,left+bw/2,top+dp(24),paint);
+        float cogCx=left+bw+dp(28),cogCy=top+dp(19),cogR=dp(8);
+        paint.setColor(0xAA182535);canvas.drawRoundRect(left+bw+dp(8),top,left+bw+dp(48),top+dp(38),dp(11),dp(11),paint);
         drawSettingsCog(canvas,cogCx,cogCy,cogR);
         drawMapTools(canvas);
         // Navigation shortcuts are permanent: hiding the flight overlay must
@@ -722,9 +741,9 @@ public final class EVNovaTouchControls extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e){
         int action=e.getActionMasked(),index=e.getActionIndex(),id=e.getPointerId(index);float x=e.getX(index),y=e.getY(index),w=getWidth();
-        float top=dp(12),bottom=top+dp(38),right=w-dp(12),bw=dp(106);
-        boolean toggle=x>=right-bw&&x<=right&&y>=top&&y<=bottom;
-        boolean settings=x>=right-bw-dp(48)&&x<right-bw-dp(8)&&y>=top&&y<=bottom;
+        float top=dp(54),bottom=top+dp(38),left=dp(12),bw=dp(106);
+        boolean toggle=x>=left&&x<=left+bw&&y>=top&&y<=bottom;
+        boolean settings=x>=left+bw+dp(8)&&x<=left+bw+dp(48)&&y>=top&&y<=bottom;
         if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
             if(handleMapToolTouch(x,y)){mapControlPointer=id;return true;}
             if(toggle){togglePointer=id;if(autoHiddenForGamepad){autoHiddenForGamepad=false;}else{controlsVisible=!controlsVisible;}prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}

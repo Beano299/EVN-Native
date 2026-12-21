@@ -23,6 +23,9 @@ import android.widget.RelativeLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.io.FileOutputStream;
+import java.io.InputStream;
+
 import org.libsdl.app.SDLActivity;
 
 import java.util.List;
@@ -61,6 +64,27 @@ public final class EVNovaActivity extends SDLActivity {
             android.util.Log.e("EVNova", "Could not resolve selected pilot filename", e);
         }
         return null;
+    }
+
+    /** Copy a SAF content URI to a private temporary file for the native pilot loader. */
+    public boolean copyOpenableToPath(String uriString, String destinationPath) {
+        if (uriString == null || uriString.isEmpty()
+                || destinationPath == null || destinationPath.isEmpty()) return false;
+        Uri uri = Uri.parse(uriString);
+        try (InputStream input = getContentResolver().openInputStream(uri);
+             FileOutputStream output = new FileOutputStream(destinationPath, false)) {
+            if (input == null) return false;
+            byte[] buffer = new byte[32768];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (count > 0) output.write(buffer, 0, count);
+            }
+            output.flush();
+            return true;
+        } catch (Exception e) {
+            android.util.Log.e("EVNova", "Could not copy selected pilot document", e);
+            return false;
+        }
     }
 
     @Override

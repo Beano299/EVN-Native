@@ -455,9 +455,8 @@ static void SDLCALL open_pilot_show(void *userdata)
     SDL_ShowOpenFileDialog(open_pilot_result, d, NULL, filters, 1, NULL, false);
 }
 
-/* The document provider owns the URI name. Ask Android for DISPLAY_NAME rather
- * than treating the opaque document ID as a pilot filename. */
-static int open_pilot_display_name(const char *uri, char *name, size_t cap)
+/* Calls a String method(String) on the activity; 0 if it failed or returned null. */
+static int open_pilot_call_string(const char *method_name, const char *arg, char *out, size_t cap)
 {
     JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
     jobject activity = (jobject)SDL_GetAndroidActivity();
@@ -467,9 +466,9 @@ static int open_pilot_display_name(const char *uri, char *name, size_t cap)
     const char *utf = NULL;
     int ok = 0;
 
-    if (!env || !activity || !uri || !name || !cap)
+    if (!env || !activity || !arg || !out || !cap)
         return 0;
-    name[0] = 0;
+    out[0] = 0;
 
     cls = (*env)->GetObjectClass(env, activity);
     if ((*env)->ExceptionCheck(env))
@@ -477,14 +476,14 @@ static int open_pilot_display_name(const char *uri, char *name, size_t cap)
     if (!cls)
         goto cleanup;
 
-    method = (*env)->GetMethodID(env, cls, "getOpenableDisplayName",
+    method = (*env)->GetMethodID(env, cls, method_name,
                                  "(Ljava/lang/String;)Ljava/lang/String;");
     if ((*env)->ExceptionCheck(env))
         goto cleanup;
     if (!method)
         goto cleanup;
 
-    juri = (*env)->NewStringUTF(env, uri);
+    juri = (*env)->NewStringUTF(env, arg);
     if ((*env)->ExceptionCheck(env) || !juri)
         goto cleanup;
 
@@ -498,8 +497,7 @@ static int open_pilot_display_name(const char *uri, char *name, size_t cap)
     if ((*env)->ExceptionCheck(env) || !utf)
         goto cleanup;
 
-    SDL_strlcpy(name, utf, cap);
-    ok = name[0] != 0;
+    ok = SDL_strlcpy(out, utf, cap) < cap;
 
 cleanup:
     /* Do not make further JNI calls while an exception is pending. */
@@ -596,66 +594,43 @@ static int open_pilot_backup(const char *path, const char *directory, const char
     return ok;
 }
 
+static void open_pilot_match_case(const char *directory, char *name, size_t cap)
+{
+    PlatStat st;
+    char path[1800];
+    snprintf(path, sizeof path, "%s/%s", directory, name);
+    if (plat_stat(path, &st))
+        return; /* exact name exists */
+    PlatDir *dir = plat_dir_open(directory);
+    for (const char *e; dir && (e = plat_dir_next(dir));)
+        if (!strcasecmp(e, name)) {
+            snprintf(name, cap, "%s", e);
+            break;
+        }
+    if (dir)
+        plat_dir_close(dir);
+}
+
 static int open_pilot_select(char *guest_path, size_t guest_cap, uint32_t initial_dir)
 {
-    if (!g_open_pilot_mutex) g_open_pilot_mutex = SDL_CreateMutex();
-    if (!g_open_pilot_condition) g_open_pilot_condition = SDL_CreateCondition();
-    if (!g_open_pilot_mutex || !g_open_pilot_condition)
-        return 0;
-
-    OpenPilotDialog d = { g_open_pilot_mutex, g_open_pilot_condition, 0, { 0 } };
-    if (!SDL_RunOnMainThread(open_pilot_show, &d, false))
-        return 0;
-
-    /* GetOpenFileNameA runs under the guest lock. Release it while Android's
-     * document UI is open so renderer and other guest threads remain schedulable. */
-    SDL_LockMutex(d.mutex);
-    gt_unlock();
-    while (!d.done)
-        SDL_WaitCondition(d.condition, d.mutex);
-    SDL_UnlockMutex(d.mutex);
-    gt_lock();
-    if (!d.uri[0])
-        return 0;
-
-    char name[512];
-    rt_log("[evn] Open Pilot: URI returned (%u chars)\\n", (unsigned)strlen(d.uri));
-    if (!open_pilot_display_name(d.uri, name, sizeof name)) {
-        rt_log("[evn] Open Pilot: Android display-name lookup failed\\n");
-        return 0;
-    }
-    rt_log("[evn] Open Pilot: display name '%s'\\n", name);
-    if (strchr(name, '/') || strchr(name, '\\') || strchr(name, ':') ||
-        !strcasecmp(name, ".") || !strcasecmp(name, ".."))
-        return 0;
-    size_t name_len = strlen(name);
-    if (name_len < 5 || strcasecmp(name + name_len - 4, ".plt"))
-        return 0;
-
     char dir_guest[1024], dir_host[1400], dest[1800];
-    if (initial_dir) {
+    /* The active edition's Pilots folder is where the launcher imports; the game's
+     * initial directory is only a fallback. */
+    if (!shell_pilots_guest_path(dir_guest, sizeof dir_guest)) {
         size_t i = 0;
-        while (i + 1 < sizeof dir_guest && rd8(initial_dir + (uint32_t)i)) {
+        while (initial_dir && i + 1 < sizeof dir_guest && rd8(initial_dir + (uint32_t)i)) {
             dir_guest[i] = (char)rd8(initial_dir + (uint32_t)i);
             ++i;
         }
         dir_guest[i] = 0;
-        if (i + 1 == sizeof dir_guest && rd8(initial_dir + (uint32_t)i))
+        if (!i) {
+            rt_log("[evn] Open Pilot: no Pilots folder\n");
             return 0;
-    } else if (!shell_pilots_guest_path(dir_guest, sizeof dir_guest)) {
-        rt_log("[evn] Open Pilot: active edition Pilots path is unavailable\\n");
-        return 0;
+        }
     }
     char dir_full[1024];
     int mapped = vfs_full_path(dir_guest, dir_full, sizeof dir_full) &&
         vfs_host_path(dir_full, dir_host, sizeof dir_host);
-#ifdef __ANDROID__
-    /* Some game builds supply the desktop C:\\Pilots default, which is not mounted on Android.
-     * If that initial directory cannot be resolved, use the active edition's mounted Pilots folder. */
-    if (!mapped && shell_pilots_guest_path(dir_guest, sizeof dir_guest))
-        mapped = vfs_full_path(dir_guest, dir_full, sizeof dir_full) &&
-            vfs_host_path(dir_full, dir_host, sizeof dir_host);
-#endif
     if (!mapped) {
         rt_log("[evn] Open Pilot: Pilots path mapping failed for '%s'\\n", dir_guest);
         return 0;
@@ -665,33 +640,91 @@ static int open_pilot_select(char *guest_path, size_t guest_cap, uint32_t initia
     size_t dir_len = strlen(dir_guest);
     while (dir_len > 3 && dir_guest[dir_len - 1] == '\\')
         dir_guest[--dir_len] = 0;
-    snprintf(dest, sizeof dest, "%s/%s", dir_host, name);
-    char temp[1800];
-    snprintf(temp, sizeof temp, "%s.open-%llu.tmp", dest, (unsigned long long)plat_wall_ms());
-    if (!open_pilot_copy_uri(d.uri, temp)) {
-        plat_unlink(temp);
-        rt_log("[evn] Open Pilot: Android ContentResolver could not copy selected document\\n");
+    /* List the installed pilots. The dialog blocks this thread, so release the guest lock.
+     * "" means the player wants to browse for a file; failure means cancel. */
+    char name[512];
+    gt_unlock();
+    int chosen = open_pilot_call_string("choosePilot", dir_host, name, sizeof name);
+    gt_lock();
+    if (!chosen)
         return 0;
-    }
-    PlatStat copied_stat;
-    if (!plat_stat(temp, &copied_stat)) {
-        plat_unlink(temp);
-        rt_log("[evn] Open Pilot: Android copy did not create its temporary file\\n");
-        return 0;
-    }
-    if (!open_pilot_backup(dest, dir_host, name)) {
-        plat_unlink(temp);
-        rt_log("[evn] Open Pilot: existing pilot backup failed\\n");
-        return 0;
-    }
-    if (!plat_rename(temp, dest)) {
-        plat_unlink(temp);
-        rt_log("[evn] Open Pilot: could not move copied pilot into the edition folder\\n");
-        return 0;
-    }
-    rt_log("[evn] Open Pilot: copied selected document to '%s'\\n", dest);
+    int browse = !name[0];
 
-    int n = snprintf(guest_path, guest_cap, "%s\\%s", dir_guest, name);
+    if (browse) {
+        if (!g_open_pilot_mutex) g_open_pilot_mutex = SDL_CreateMutex();
+        if (!g_open_pilot_condition) g_open_pilot_condition = SDL_CreateCondition();
+        if (!g_open_pilot_mutex || !g_open_pilot_condition)
+            return 0;
+
+        OpenPilotDialog d = { g_open_pilot_mutex, g_open_pilot_condition, 0, { 0 } };
+        if (!SDL_RunOnMainThread(open_pilot_show, &d, false))
+            return 0;
+
+        /* GetOpenFileNameA runs under the guest lock. Release it while Android's
+         * document UI is open so renderer and other guest threads remain schedulable. */
+        SDL_LockMutex(d.mutex);
+        gt_unlock();
+        while (!d.done)
+            SDL_WaitCondition(d.condition, d.mutex);
+        SDL_UnlockMutex(d.mutex);
+        gt_lock();
+        if (!d.uri[0])
+            return 0;
+
+        rt_log("[evn] Open Pilot: URI returned (%u chars)\\n", (unsigned)strlen(d.uri));
+        if (!open_pilot_call_string("getOpenableDisplayName", d.uri, name, sizeof name)) {
+            rt_log("[evn] Open Pilot: Android display-name lookup failed\\n");
+            return 0;
+        }
+        rt_log("[evn] Open Pilot: display name '%s'\\n", name);
+        if (strchr(name, '/') || strchr(name, '\\') || strchr(name, ':') ||
+            !strcasecmp(name, ".") || !strcasecmp(name, ".."))
+            return 0;
+        size_t name_len = strlen(name);
+        if (name_len < 5 || strcasecmp(name + name_len - 4, ".plt"))
+            return 0;
+
+        /* The game treats names as Windows does: reuse a save that differs only in case. */
+        open_pilot_match_case(dir_host, name, sizeof name);
+        snprintf(dest, sizeof dest, "%s/%s", dir_host, name);
+        char temp[1800];
+        snprintf(temp, sizeof temp, "%s.open-%llu.tmp", dest, (unsigned long long)plat_wall_ms());
+        if (!open_pilot_copy_uri(d.uri, temp)) {
+            plat_unlink(temp);
+            rt_log("[evn] Open Pilot: Android ContentResolver could not copy selected document\\n");
+            return 0;
+        }
+        PlatStat copied_stat;
+        if (!plat_stat(temp, &copied_stat) || !copied_stat.size) {
+            plat_unlink(temp);
+            rt_log("[evn] Open Pilot: Android copy is missing or empty\\n");
+            return 0;
+        }
+        if (!open_pilot_backup(dest, dir_host, name)) {
+            plat_unlink(temp);
+            rt_log("[evn] Open Pilot: existing pilot backup failed\\n");
+            return 0;
+        }
+        if (!plat_rename(temp, dest)) {
+            plat_unlink(temp);
+            rt_log("[evn] Open Pilot: could not move copied pilot into the edition folder\\n");
+            return 0;
+        }
+        rt_log("[evn] Open Pilot: copied selected document to '%s'\\n", dest);
+
+    }
+
+    size_t len = strlen(name);
+    PlatStat installed;
+    snprintf(dest, sizeof dest, "%s/%s", dir_host, name);
+    if (len < 5 || strcasecmp(name + len - 4, ".plt") || strchr(name, '/') ||
+        !plat_stat(dest, &installed) || installed.is_dir)
+        return 0;
+
+    /* The name from Android is UTF-8; the guest reads code page 1252. */
+    char guest_name[512];
+    vfs_guest_name(name, guest_name, sizeof guest_name);
+    int n = snprintf(guest_path, guest_cap, "%s\\%s", dir_guest, guest_name);
     rt_log("[evn] Open Pilot: returning guest path '%s' (length %d)\\n", guest_path, n);
     return n > 0 && (size_t)n < guest_cap;
 }

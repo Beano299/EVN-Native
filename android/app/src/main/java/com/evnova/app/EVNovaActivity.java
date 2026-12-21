@@ -23,6 +23,10 @@ import android.widget.RelativeLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.io.File;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 
@@ -49,6 +53,45 @@ public final class EVNovaActivity extends SDLActivity {
 
     /** Configure the native edition manager to use the same private folder as the ZIP importer. */
     private static native boolean nativeConfigurePaths(String userFolder, String edition);
+
+    private AlertDialog pilotDialog;
+
+    /**
+     * Lists the installed pilots and waits for a choice. Called from the native game thread.
+     * Returns the file name, "" to browse for a file, or null if cancelled.
+     */
+    public String choosePilot(String directory) {
+        File[] files = new File(directory).listFiles(
+                f -> f.isFile() && f.getName().toLowerCase(Locale.ROOT).endsWith(".plt"));
+        if (files == null || files.length == 0) return "";
+        String[] names = new String[files.length];
+        for (int i = 0; i < files.length; i++) names[i] = files[i].getName();
+        Arrays.sort(names, String.CASE_INSENSITIVE_ORDER);
+
+        final String[] choice = { null };
+        final CountDownLatch done = new CountDownLatch(1);
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) {
+                done.countDown();
+                return;
+            }
+            pilotDialog = new AlertDialog.Builder(this)
+                    .setTitle("Open Pilot")
+                    .setItems(names, (dialog, which) -> choice[0] = names[which])
+                    .setNeutralButton("Browse files\u2026", (dialog, which) -> choice[0] = "")
+                    .setNegativeButton("Cancel", null)
+                    .setOnDismissListener(dialog -> done.countDown())
+                    .create();
+            pilotDialog.show();
+        });
+        try {
+            done.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+        return choice[0];
+    }
 
     /** Resolve a SAF document URI to its provider-supplied filename for the native pilot loader. */
     public String getOpenableDisplayName(String uriString) {
@@ -262,6 +305,8 @@ public final class EVNovaActivity extends SDLActivity {
 
     @Override
     protected void onDestroy() {
+        // Releases the game thread if it is waiting on the pilot list.
+        if (pilotDialog != null) pilotDialog.dismiss();
         if (gamepad != null) gamepad.detach();
         EVNovaTouchControls.closeMapScreen();
         EVNovaTouchControls.releaseRouteModifier();

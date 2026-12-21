@@ -43,6 +43,9 @@ public final class ImportActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        // Android may recreate this activity while the document picker is open;
+        // the result must still go to the game the player chose.
+        if(state!=null)pilotEdition=state.getString("pilotEdition",NOVA);
         installBundledMaps();
         // Earlier importer builds extracted the ZIP's named top-level folder
         // inside another folder with the same name. Merge those files into the
@@ -54,6 +57,11 @@ public final class ImportActivity extends Activity {
             statusMessage = "Edition folder repair needs attention: " + e.getMessage();
         }
         showScreen();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString("pilotEdition",pilotEdition);
     }
 
     private void normalizeEditionFolder(String edition) throws Exception {
@@ -1025,7 +1033,7 @@ public final class ImportActivity extends Activity {
         }
         if(requestCode==PICK_PILOT_IMPORT){
             statusMessage="Importing pilot saves…";showScreen();
-            new Thread(()->{try{importPilots(data);statusMessage="Pilot import completed. Existing saves were backed up before replacement.";}
+            new Thread(()->{try{statusMessage=importPilots(data);}
                 catch(Exception e){statusMessage="Pilot import failed: "+e.getMessage();}
                 runOnUiThread(this::showScreen);
             },"EVNova-Pilot-Import").start();
@@ -1140,42 +1148,62 @@ public final class ImportActivity extends Activity {
         if(copied==0)throw new Exception("No pilot files were exported.");
     }
 
-    private void importPilots(Intent data)throws Exception{
+    /** Copies the selected .plt files into the chosen game and returns a summary. */
+    private String importPilots(Intent data)throws Exception{
         java.util.ArrayList<Uri> selected=new java.util.ArrayList<>();
         if(data.getClipData()!=null){
             android.content.ClipData clip=data.getClipData();
             for(int i=0;i<clip.getItemCount();i++)if(clip.getItemAt(i).getUri()!=null)selected.add(clip.getItemAt(i).getUri());
         }else if(data.getData()!=null)selected.add(data.getData());
         if(selected.isEmpty())throw new Exception("No files were selected.");
-        File pilots=new File(editionFolder(pilotEdition),"Pilots");
-        if(!pilots.exists()&&!pilots.mkdirs())throw new Exception("Cannot create the pilot folder for "+pilotEdition+".");
-        File backups=new File(editionFolder(pilotEdition),"Pilot Backups");
-        int imported=0;StringBuilder rejected=new StringBuilder();
+        final String edition=pilotEdition;
+        File pilots=new File(editionFolder(edition),"Pilots");
+        if(!pilots.exists()&&!pilots.mkdirs())throw new Exception("Cannot create the pilot folder for "+edition+".");
+        File backups=new File(editionFolder(edition),"Pilot Backups");
+        int imported=0;
+        java.util.ArrayList<String> skipped=new java.util.ArrayList<>(), failed=new java.util.ArrayList<>();
         for(Uri source:selected){
             String name=displayName(source);
-            if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".plt")){
-                if(rejected.length()>0)rejected.append(", ");
-                rejected.append(name==null?"unnamed file":name);
+            if(name==null||name.length()<5||!name.toLowerCase(Locale.ROOT).endsWith(".plt")
+                    ||name.contains("/")||name.contains("\\")){
+                skipped.add(name==null?"unnamed file":name);
                 continue;
             }
-            if(name.contains("/")||name.contains("\\")||name.equals(".")||name.equals(".."))
-                throw new Exception("Unsafe pilot filename: "+name);
-            File destination=new File(pilots,name);
-            if(destination.exists()){
-                if(!backups.exists()&&!backups.mkdirs())throw new Exception("Cannot create a safety backup folder.");
-                File backup=new File(backups,name+"."+System.currentTimeMillis()+".bak");
-                copyFile(destination,backup);
-            }
-            try(InputStream in=new BufferedInputStream(getContentResolver().openInputStream(source));
-                OutputStream out=new BufferedOutputStream(new FileOutputStream(destination))){
-                if(in==null)throw new Exception("Cannot read "+name+".");
+            try{importPilot(source,name,pilots,backups);imported++;}
+            catch(Exception e){failed.add(name+" ("+e.getMessage()+")");}
+        }
+        StringBuilder summary=new StringBuilder("Imported "+imported+" pilot(s) into "+edition+".");
+        if(!failed.isEmpty())summary.append(" Failed: ").append(android.text.TextUtils.join(", ",failed)).append(".");
+        if(!skipped.isEmpty())summary.append(" Skipped non-.plt files: ").append(android.text.TextUtils.join(", ",skipped)).append(".");
+        if(imported==0)throw new Exception(summary.toString());
+        return summary.toString();
+    }
+
+    /** Stages one pilot first, so a failed read never damages the existing save. */
+    private void importPilot(Uri source,String name,File pilots,File backups)throws Exception{
+        // The game treats names as Windows does: reuse a save that differs only in case.
+        File destination=new File(pilots,name);
+        if(!destination.exists()){
+            File[] existing=pilots.listFiles();
+            if(existing!=null)for(File f:existing)if(f.getName().equalsIgnoreCase(name)){destination=f;break;}
+        }
+        File staged=File.createTempFile(".import-",".tmp",pilots);
+        try{
+            InputStream raw=getContentResolver().openInputStream(source);
+            if(raw==null)throw new Exception("cannot read the file");
+            try(InputStream in=new BufferedInputStream(raw);
+                OutputStream out=new BufferedOutputStream(new FileOutputStream(staged))){
                 copyStream(in,out);
             }
-            imported++;
+            if(staged.length()==0)throw new Exception("the file is empty");
+            if(destination.exists()){
+                if(!backups.exists()&&!backups.mkdirs())throw new Exception("cannot create a safety backup folder");
+                copyFile(destination,new File(backups,destination.getName()+"."+System.currentTimeMillis()+".bak"));
+            }
+            if(!staged.renameTo(destination))throw new Exception("cannot save the pilot");
+        }finally{
+            if(staged.exists())staged.delete();
         }
-        if(imported==0)throw new Exception("No .plt files were imported. Select one or more pilot files.");
-        if(rejected.length()>0)statusMessage="Imported "+imported+" pilot(s). Skipped non-.plt files: "+rejected+".";
-        else statusMessage="Imported "+imported+" pilot(s) into "+pilotEdition+".";
     }
 
     private String displayName(Uri uri){

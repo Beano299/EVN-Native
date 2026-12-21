@@ -507,6 +507,7 @@ static void pict_from(const char* path)
 
 /* the status bar's art, mirrored, for the side panel: PICT ïntf names, at ui_scale */
 static char g_files_guest[300], g_plugins_guest[300];
+static char g_pilots_guest[512];
 /* the game's data files, then the plug-ins chosen (a TC's: g_files_guest and g_plugins_guest) */
 static void each_game_rez(const char* game_guest, void (*fn)(const char* path))
 {
@@ -1417,6 +1418,7 @@ static void seed_pilots(const char* pilots)
 static void ed_setup(const char* game_guest)
 {
     char d[1100], g[300];
+    snprintf(g_pilots_guest, sizeof g_pilots_guest, "%s\\Pilots", game_guest);
     snprintf(g, sizeof g, "%s\\Nova Plug-ins", game_guest);
     snprintf(g_files_guest, sizeof g_files_guest, "%s", game_guest);
     snprintf(g_plugins_guest, sizeof g_plugins_guest, "%s", game_guest);
@@ -1467,7 +1469,8 @@ static void ed_setup(const char* game_guest)
             for (int i = 0; i < ed.navail; ++i) /* a new TC edition: its own plug-ins, as CE loads them */
                 ed.chosen[i] = !strcmp(ed.src[i], ed.tc_plugins);
         ed_mount(g);
-        snprintf(g, sizeof g, "%s\\Pilots", root);
+        snprintf(g_pilots_guest, sizeof g_pilots_guest, "%s\\Pilots", root);
+        snprintf(g, sizeof g, "%s", g_pilots_guest);
         snprintf(d, sizeof d, "%s/Pilots", ed.dir);
         vfs_mount(g, d);
         ed.on = 1;
@@ -1481,6 +1484,14 @@ static void ed_setup(const char* game_guest)
         ed_scan_add(d);
     for (int i = 0; i < ed.navail; ++i)
         ed.chosen[i] = 1;
+}
+
+int shell_pilots_guest_path(char* path, size_t capacity)
+{
+    if (!path || !capacity || !g_pilots_guest[0])
+        return 0;
+    int n = snprintf(path, capacity, "%s", g_pilots_guest);
+    return n > 0 && (size_t)n < capacity;
 }
 
 static void ed_restart(void)

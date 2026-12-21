@@ -49,7 +49,7 @@ target/release/ev-recomp recomp \
     --image generated/images/ce-r4/EV_Nova.exe \
     --retail generated/images/ce-r4/EV_Nova.exe \
     --out generated/pilot-trace \
-    --functions 0x00500180,0x005278D0,0x00527930,0x00527BD0,0x00527C30,0x00527D40,0x00527F10,0x00527FD0,0x00528070,0x00528120,0x00528130,0x00528160 \
+    --functions 0x004CB260,0x004F1000,0x00500180,0x005072A0,0x005278D0,0x00527930,0x00527BD0,0x00527C30,0x00527D40,0x00527F10,0x00527FD0,0x00528070,0x00528120,0x00528130,0x00528160 \
     --patches meta/EV_Nova.ce-r4.patches.json
 echo "--- Original pilot-loading C translation ---"
 cat generated/pilot-trace/funcs_*.c

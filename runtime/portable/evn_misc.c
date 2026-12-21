@@ -614,19 +614,25 @@ static void open_pilot_match_case(const char *directory, char *name, size_t cap)
 static int open_pilot_select(char *guest_path, size_t guest_cap, uint32_t initial_dir)
 {
     char dir_guest[1024], dir_host[1400], dest[1800];
-    /* The active edition's Pilots folder is where the launcher imports; the game's
-     * initial directory is only a fallback. */
-    if (!shell_pilots_guest_path(dir_guest, sizeof dir_guest)) {
+    /* The Android picker must always operate on the active edition's Pilots
+     * folder. Override can supply a valid-looking desktop initial directory
+     * which would otherwise send imported pilots to the wrong edition. */
+    if (shell_pilots_guest_path(dir_guest, sizeof dir_guest)) {
+        rt_log("[evn] Open Pilot: active edition Pilots folder '%s' (game initialDir=%08x)\\n",
+               dir_guest, initial_dir);
+    } else if (initial_dir) {
         size_t i = 0;
-        while (initial_dir && i + 1 < sizeof dir_guest && rd8(initial_dir + (uint32_t)i)) {
+        while (i + 1 < sizeof dir_guest && rd8(initial_dir + (uint32_t)i)) {
             dir_guest[i] = (char)rd8(initial_dir + (uint32_t)i);
             ++i;
         }
         dir_guest[i] = 0;
-        if (!i) {
-            rt_log("[evn] Open Pilot: no Pilots folder\n");
+        if (i + 1 == sizeof dir_guest && rd8(initial_dir + (uint32_t)i))
             return 0;
-        }
+        rt_log("[evn] Open Pilot: using game initial directory '%s'\\n", dir_guest);
+    } else {
+        rt_log("[evn] Open Pilot: active edition Pilots path unavailable\\n");
+        return 0;
     }
     char dir_full[1024];
     int mapped = vfs_full_path(dir_guest, dir_full, sizeof dir_full) &&

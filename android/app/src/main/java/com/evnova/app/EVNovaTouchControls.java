@@ -344,7 +344,7 @@ public final class EVNovaTouchControls extends View {
         TextView header = new TextView(context);
         header.setText(heading);
         header.setTextColor(0xFF75DDFB);
-        header.setTextSize(17);
+        header.setTextSize(20);
         header.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         header.setLetterSpacing(0.08f);
         header.setGravity(Gravity.CENTER);
@@ -353,11 +353,11 @@ public final class EVNovaTouchControls extends View {
                 ViewGroup.LayoutParams.MATCH_PARENT, headerHeight));
 
         // Reserve room for Android's dialog action buttons, especially in landscape.
-        int maxFrameHeight = Math.min((int) (height * 0.58f), (int) (680 * density));
+        int maxFrameHeight = Math.min((int) (height * 0.84f), (int) (900 * density));
         int maxScrollHeight = Math.max((int) (20 * density),
-                maxFrameHeight - framePad * 2 - headerHeight);
-        int contentWidth = Math.max(1, Math.min(width - (int) (56 * density),
-                (int) (680 * density)) - framePad * 2);
+                maxFrameHeight - framePad * 2 - headerHeight - (int) (48 * density));
+        int contentWidth = Math.max(1, Math.min(width - (int) (20 * density),
+                (int) (1000 * density)) - framePad * 2);
         panel.measure(View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int contentHeight = Math.max((int) (48 * density), panel.getMeasuredHeight());
@@ -373,8 +373,8 @@ public final class EVNovaTouchControls extends View {
                 ViewGroup.LayoutParams.MATCH_PARENT, scrollHeight));
 
         dialog.setView(frame);
-        final int dialogWidth = Math.min(width - (int) (28 * density), (int) (680 * density));
-        final int dialogHeight = Math.min(height - (int) (12 * density),
+        final int dialogWidth = Math.min(width - (int) (12 * density), (int) (1000 * density));
+        final int dialogHeight = Math.min(height - (int) (8 * density),
                 framePad * 2 + headerHeight + scrollHeight + (int) (48 * density));
         dialog.setOnShowListener(visible -> {
             if (dialog.getWindow() != null) {
@@ -395,11 +395,15 @@ public final class EVNovaTouchControls extends View {
         if (view instanceof android.widget.CompoundButton) {
             android.widget.CompoundButton choice = (android.widget.CompoundButton) view;
             choice.setTextColor(0xFFDCECF7);
+            choice.setTextSize(18);
+            choice.setMinHeight((int) (48 * density + 0.5f));
             choice.setButtonTintList(ColorStateList.valueOf(0xFF42CFFF));
         } else if (view instanceof Button) {
             Button button = (Button) view;
             button.setAllCaps(false);
             button.setTextColor(0xFFEAF8FF);
+            button.setTextSize(17);
+            button.setMinHeight((int) (48 * density + 0.5f));
             GradientDrawable background = new GradientDrawable();
             background.setColor(0xFF103653);
             background.setCornerRadius(8 * density);
@@ -418,9 +422,11 @@ public final class EVNovaTouchControls extends View {
             }
         } else if (view instanceof TextView) {
             ((TextView) view).setTextColor(0xFFDCECF7);
+            ((TextView) view).setTextSize(18);
         }
         if (view instanceof SeekBar) {
             SeekBar seek = (SeekBar) view;
+            seek.setMinimumHeight((int) (44 * density + 0.5f));
             seek.setProgressTintList(ColorStateList.valueOf(0xFF20C9F5));
             seek.setThumbTintList(ColorStateList.valueOf(0xFF75DDFB));
         }

@@ -588,8 +588,43 @@ public final class ImportActivity extends Activity {
             labels.add("Move later in load order");
             actions.add(()->movePluginOrder(edition,plugin,1));
         }
+        labels.add("View plug-in information");
+        actions.add(()->showPluginInfo(edition,plugin));
         labels.add("Back to plug-in list");actions.add(()->showPluginManager(edition));
         showStyledMenu("PLUG-IN DETAILS",labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
+    }
+
+    private void showPluginInfo(String edition,String plugin){
+        File root=new File(new File(editionFolder(edition),"Plugins"),plugin);
+        long[] stats={0,0,0};StringBuilder docs=new StringBuilder();
+        collectPluginInfo(root,stats,docs);
+        String message="Game: "+edition+"\\nPlug-in: "+plugin
+            +"\\nStatus: "+(readPluginOrder(edition).contains(plugin)?"Enabled":"Disabled")
+            +"\\nFiles: "+stats[0]+"\\n.REZ resources: "+stats[1]
+            +"\\nTotal size: "+android.text.format.Formatter.formatShortFileSize(this,stats[2])
+            +"\\n\\nCompatibility: stored under this edition only. Resource-level compatibility and dependencies have not yet been verified automatically."
+            +(docs.length()>0?"\\n\\nDocumentation excerpt:\\n"+docs:"");
+        new AlertDialog.Builder(this).setTitle("PLUG-IN INFORMATION")
+            .setMessage(message).setPositiveButton("OK",(d,w)->showPluginActions(edition,plugin)).show();
+    }
+
+    private void collectPluginInfo(File file,long[] stats,StringBuilder docs){
+        if(file==null||!file.exists())return;
+        if(file.isDirectory()){
+            File[] children=file.listFiles();if(children!=null)for(File child:children)collectPluginInfo(child,stats,docs);
+            return;
+        }
+        stats[0]++;stats[2]+=file.length();
+        if(file.getName().toLowerCase(Locale.ROOT).endsWith(".rez"))stats[1]++;
+        String lower=file.getName().toLowerCase(Locale.ROOT);
+        if(docs.length()<1600&&(lower.startsWith("readme")||lower.endsWith(".txt")||lower.endsWith(".md")||lower.endsWith(".rtf")||lower.endsWith(".nfo"))){
+            try{
+                byte[] bytes=readAllBytes(file);
+                int take=Math.min(bytes.length,8192);
+                String content=new String(bytes,0,take,"UTF-8").replaceAll("\\\\[a-zA-Z]+-?\\d* ?"," ").replaceAll("[{}]"," ").replaceAll("\\s+"," ").trim();
+                if(!content.isEmpty())docs.append(content.substring(0,Math.min(content.length(),1600-docs.length())));
+            }catch(Exception ignored){}
+        }
     }
 
     private void movePluginOrder(String edition,String plugin,int delta){

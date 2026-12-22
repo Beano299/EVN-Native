@@ -367,7 +367,6 @@ public final class ImportActivity extends Activity {
                     gameMenuLabel("NOVA",hasGameFiles()),
                     gameMenuLabel("CLASSIC",hasEdition(CLASSIC)),
                     gameMenuLabel("OVERRIDE",hasEdition(OVERRIDE)),
-                    "Inspect / Install Plug-in ZIP","Manage Installed Plug-ins",
                     (hasRev()?"✓  ":"＋  ")+"EV Classic Revisited (rEV 1.1)"+(hasRev()?"   INSTALLED":"   IMPORT ZIP"),
                     (hasRev()?(isRevEnabled()?"☑  ":"☐  ")+"Use rEV 1.1"+(isRevEnabled()?"   ON":"   OFF"):"Use rEV 1.1   INSTALL FIRST"),
                     (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
@@ -375,7 +374,7 @@ public final class ImportActivity extends Activity {
                     "Import Pilots","Export Pilots","Open Android Settings","Back"},
                 new Runnable[]{
                     ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
-                    ()->chooseZip(PICK_PLUGIN),()->showPluginEditionMenu(),()->chooseZip(PICK_REV),()->toggleRevPlugin(),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
+                    ()->chooseZip(PICK_REV),()->toggleRevPlugin(),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
                     ()->choosePilotEdition(false),()->choosePilotEdition(true),
                     ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
                         catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},

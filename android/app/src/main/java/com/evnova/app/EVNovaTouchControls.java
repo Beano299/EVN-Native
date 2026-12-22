@@ -228,14 +228,10 @@ public final class EVNovaTouchControls extends View {
             case LEFT:return w*.075f;
             case RIGHT:return w*.225f;
             case AFTERBURNER:return w*.32f;
-            // Seven evenly spaced shortcuts across the top, matching the reference.
-            case ESC:return w*.22f;
-            case SPEED:return w*.31f;
-            case MAP:return w*.40f;
-            case INFO:return w*.49f;
-            case SYSTEM:return w*.58f;
-            case BOARD:return w*.67f;
-            case HAIL:return w*.76f;
+            // Seven shortcuts use the available strip immediately left of the
+            // settings/overlay controls, so they remain evenly spaced on phones too.
+            case ESC:case SPEED:case MAP:case INFO:case SYSTEM:case BOARD:case HAIL:
+                return shortcutCenterX(c);
             // Lower-right actions grouped inside the playable area, clear of the HUD.
             case LAND:return w*.78f;
             case SECONDARY:return w*.85f;
@@ -284,9 +280,30 @@ public final class EVNovaTouchControls extends View {
         if(rectangular(c))return Math.abs(x-cx)<=r*1.45f&&Math.abs(y-cy)<=r*.78f;
         return inside(x,y,cx,cy,r);
     }
+    private int shortcutIndex(int c){
+        switch(c){case ESC:return 0;case SPEED:return 1;case MAP:return 2;case INFO:return 3;
+            case SYSTEM:return 4;case BOARD:return 5;case HAIL:return 6;default:return -1;}
+    }
+    private float shortcutRightEdge(){
+        float toggleWidth=Math.max(dp(72),getWidth()*.17f);
+        float cogWidth=Math.max(dp(30),getWidth()*.065f);
+        float toggleLeft=getWidth()-dp(10)-toggleWidth;
+        return toggleLeft-dp(5)-cogWidth;
+    }
+    private float shortcutCenterX(int c){
+        int index=shortcutIndex(c);
+        float r=baseRadius(c)*Math.max(.30f,Math.min(2.0f,scales[c]));
+        float left=getWidth()*.22f;
+        float right=shortcutRightEdge();
+        float step=Math.max(dp(8),(right-left)/6f);
+        return left+step*index;
+    }
     private float radius(int c){
         float r=baseRadius(c)*Math.max(.30f,Math.min(2.0f,scales[c]));
-        if(isShortcut(c)) r=Math.min(r,getWidth()*.09f/2.9f*.92f);
+        if(isShortcut(c)){
+            float step=Math.max(dp(8),(shortcutRightEdge()-getWidth()*.22f)/6f);
+            r=Math.min(r,step/2.9f*.92f);
+        }
         return r;
     }
     private void saveControl(int c){prefs.edit().putFloat("x_"+c,px[c]).putFloat("y_"+c,py[c]).putFloat("scale_"+c,scales[c]).apply();}

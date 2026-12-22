@@ -366,7 +366,7 @@ public final class ImportActivity extends Activity {
                     gameMenuLabel("NOVA",hasGameFiles()),
                     gameMenuLabel("CLASSIC",hasEdition(CLASSIC)),
                     gameMenuLabel("OVERRIDE",hasEdition(OVERRIDE)),
-                    "Inspect / Install Plug-in ZIP",
+                    "Inspect / Install Plug-in ZIP","Manage Installed Plug-ins",
                     (hasRev()?"✓  ":"＋  ")+"EV Classic Revisited (rEV 1.1)"+(hasRev()?"   INSTALLED":"   IMPORT ZIP"),
                     (hasRev()?(isRevEnabled()?"☑  ":"☐  ")+"Use rEV 1.1"+(isRevEnabled()?"   ON":"   OFF"):"Use rEV 1.1   INSTALL FIRST"),
                     (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
@@ -374,7 +374,7 @@ public final class ImportActivity extends Activity {
                     "Import Pilots","Export Pilots","Open Android Settings","Back"},
                 new Runnable[]{
                     ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
-                    ()->chooseZip(PICK_PLUGIN),()->chooseZip(PICK_REV),()->toggleRevPlugin(),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
+                    ()->chooseZip(PICK_PLUGIN),()->showPluginEditionMenu(),()->chooseZip(PICK_REV),()->toggleRevPlugin(),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
                     ()->choosePilotEdition(false),()->choosePilotEdition(true),
                     ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
                         catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
@@ -481,6 +481,121 @@ public final class ImportActivity extends Activity {
 
     /** Dark cyan command-deck dialog shared by launcher submenus.
      * The blue frame and heading stay fixed; only the option list scrolls. */
+    private void showPluginEditionMenu(){
+        showStyledMenu("MANAGE PLUG-INS — CHOOSE GAME",
+            new String[]{"EV Nova","EV Classic (including rEV)","EV Override","Back"},
+            new Runnable[]{()->showPluginManager(NOVA),()->showPluginManager(CLASSIC),()->showPluginManager(OVERRIDE),()->{}});
+    }
+
+    private java.util.ArrayList<String> readPluginOrder(String edition){
+        java.util.ArrayList<String> order=new java.util.ArrayList<>();
+        File config=new File(editionFolder(edition),"edition.json");
+        if(config.isFile())try(InputStream in=new FileInputStream(config);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+            byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)bytes.write(b,0,n);
+            org.json.JSONArray array=new org.json.JSONObject(bytes.toString("UTF-8")).optJSONArray("plugins");
+            if(array!=null)for(int i=0;i<array.length();i++){
+                String name=array.optString(i,"");
+                if(!name.isEmpty()&&!order.contains(name))order.add(name);
+            }
+        }catch(Exception ignored){}
+        return order;
+    }
+
+    private void writePluginOrder(String edition,java.util.List<String> order)throws Exception{
+        File config=new File(editionFolder(edition),"edition.json");
+        File parent=config.getParentFile();
+        if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create the edition settings folder.");
+        org.json.JSONArray array=new org.json.JSONArray();
+        for(String name:order)array.put(name);
+        org.json.JSONObject json=new org.json.JSONObject();json.put("plugins",array);
+        File temp=new File(parent,"edition.json.tmp");
+        try(Writer out=new OutputStreamWriter(new FileOutputStream(temp),java.nio.charset.StandardCharsets.UTF_8)){
+            out.write(json.toString(2));out.write("\n");
+        }
+        if(config.exists()&&!config.delete()){temp.delete();throw new Exception("Cannot replace the plug-in settings file.");}
+        if(!temp.renameTo(config)){temp.delete();throw new Exception("Cannot save the plug-in settings file.");}
+    }
+
+    private java.util.ArrayList<String> installedPluginNames(String edition){
+        java.util.ArrayList<String> names=new java.util.ArrayList<>();
+        File folder=new File(editionFolder(edition),"Plugins");
+        File[] files=folder.listFiles();
+        if(files!=null)for(File f:files){
+            if(f.isDirectory()||f.isFile()&&f.getName().toLowerCase(Locale.ROOT).endsWith(".rez"))names.add(f.getName());
+        }
+        java.util.Collections.sort(names,String.CASE_INSENSITIVE_ORDER);
+        return names;
+    }
+
+    private void showPluginManager(String edition){
+        java.util.ArrayList<String> installed=installedPluginNames(edition);
+        java.util.ArrayList<String> enabled=readPluginOrder(edition);
+        if(installed.isEmpty()){
+            new AlertDialog.Builder(this).setTitle("PLUG-IN MANAGER")
+                .setMessage("No plug-ins are installed for "+edition+". Use “Inspect / Install Plug-in ZIP” to add one.")
+                .setPositiveButton("OK",(d,w)->showScreen()).show();
+            return;
+        }
+        String[] labels=new String[installed.size()+2];
+        Runnable[] actions=new Runnable[labels.length];
+        for(int i=0;i<installed.size();i++){
+            final String name=installed.get(i);
+            boolean on=enabled.contains(name);
+            labels[i]=(on?"☑  ":"☐  ")+name+(on?"   ENABLED":"   DISABLED");
+            actions[i]=()->showPluginActions(edition,name);
+        }
+        labels[installed.size()]="Reset enabled plug-in order";
+        actions[installed.size()]=()->{
+            java.util.ArrayList<String> sorted=new java.util.ArrayList<>();
+            for(String name:installed)if(enabled.contains(name))sorted.add(name);
+            try{writePluginOrder(edition,sorted);showPluginManager(edition);}
+            catch(Exception e){pluginManagerError(e);}
+        };
+        labels[installed.size()+1]="Back";
+        actions[installed.size()+1]=()->showPluginEditionMenu();
+        showStyledMenu("PLUG-INS — "+edition.toUpperCase(Locale.ROOT),labels,actions);
+    }
+
+    private void showPluginActions(String edition,String plugin){
+        java.util.ArrayList<String> order=readPluginOrder(edition);
+        boolean on=order.contains(plugin);
+        int at=order.indexOf(plugin);
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
+        labels.add((on?"Disable ":"Enable ")+plugin);
+        actions.add(()->{
+            java.util.ArrayList<String> next=readPluginOrder(edition);
+            if(next.contains(plugin))next.remove(plugin);else next.add(plugin);
+            try{writePluginOrder(edition,next);showPluginManager(edition);}
+            catch(Exception e){pluginManagerError(e);}
+        });
+        if(on&&at>0){
+            labels.add("Move earlier in load order");
+            actions.add(()->movePluginOrder(edition,plugin,-1));
+        }
+        if(on&&at>=0&&at<order.size()-1){
+            labels.add("Move later in load order");
+            actions.add(()->movePluginOrder(edition,plugin,1));
+        }
+        labels.add("Back to plug-in list");actions.add(()->showPluginManager(edition));
+        showStyledMenu("PLUG-IN DETAILS",labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
+    }
+
+    private void movePluginOrder(String edition,String plugin,int delta){
+        java.util.ArrayList<String> order=readPluginOrder(edition);
+        int at=order.indexOf(plugin),to=at+delta;
+        if(at<0||to<0||to>=order.size()){showPluginManager(edition);return;}
+        java.util.Collections.swap(order,at,to);
+        try{writePluginOrder(edition,order);showPluginManager(edition);}
+        catch(Exception e){pluginManagerError(e);}
+    }
+
+    private void pluginManagerError(Exception e){
+        new AlertDialog.Builder(this).setTitle("PLUG-IN SETTINGS")
+            .setMessage("Could not save the plug-in change: "+e.getMessage())
+            .setPositiveButton("OK",(d,w)->showScreen()).show();
+    }
+
     private void showStyledMenu(String heading,String[] labels,Runnable[] actions){
         LinearLayout panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);

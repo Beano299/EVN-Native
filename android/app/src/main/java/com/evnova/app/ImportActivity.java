@@ -492,7 +492,8 @@ public final class ImportActivity extends Activity {
         File config=new File(editionFolder(edition),"edition.json");
         if(config.isFile())try(InputStream in=new FileInputStream(config);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
             byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)bytes.write(b,0,n);
-            org.json.JSONArray array=new org.json.JSONObject(bytes.toString("UTF-8")).optJSONArray("plugins");
+            org.json.JSONObject json=new org.json.JSONObject(bytes.toString("UTF-8"));
+            org.json.JSONArray array=json.optJSONArray("plugins");
             if(array!=null)for(int i=0;i<array.length();i++){
                 String name=array.optString(i,"");
                 if(!name.isEmpty()&&!order.contains(name))order.add(name);
@@ -501,13 +502,23 @@ public final class ImportActivity extends Activity {
         return order;
     }
 
+    private byte[] readAllBytes(File file)throws Exception{
+        try(InputStream in=new FileInputStream(file);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+            return out.toByteArray();
+        }
+    }
+
     private void writePluginOrder(String edition,java.util.List<String> order)throws Exception{
         File config=new File(editionFolder(edition),"edition.json");
         File parent=config.getParentFile();
         if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create the edition settings folder.");
         org.json.JSONArray array=new org.json.JSONArray();
         for(String name:order)array.put(name);
-        org.json.JSONObject json=new org.json.JSONObject();json.put("plugins",array);
+        org.json.JSONObject json=config.isFile()
+            ?new org.json.JSONObject(new String(readAllBytes(config),"UTF-8"))
+            :new org.json.JSONObject();
+        json.put("plugins",array);
         File temp=new File(parent,"edition.json.tmp");
         try(Writer out=new OutputStreamWriter(new FileOutputStream(temp),java.nio.charset.StandardCharsets.UTF_8)){
             out.write(json.toString(2));out.write("\n");
@@ -1111,6 +1122,13 @@ public final class ImportActivity extends Activity {
 
 
     private void showPluginInspection(Uri uri,PluginZipInspector.Result result){
+        if(result.scenarioPackage){
+            String name=result.scenarioName==null||result.scenarioName.isEmpty()?"This archive":result.scenarioName;
+            new AlertDialog.Builder(this).setTitle("Complete game scenario detected")
+                .setMessage(name+" is a complete EV Nova-engine scenario package, not an ordinary plug-in. It should be imported as an edition using the EV Classic or EV Override import option, rather than placed inside a Plug-ins folder.\\n\\n"+result.evidence)
+                .setPositiveButton("OK",(d,w)->showScreen()).show();
+            return;
+        }
         if(result.rezFiles==0){
             new AlertDialog.Builder(this).setTitle("Not a recognised plug-in")
                 .setMessage("This ZIP contains no .rez resource files, so it cannot be installed as an Escape Velocity plug-in.\n\n"+result.evidence)
@@ -1189,7 +1207,10 @@ public final class ImportActivity extends Activity {
         }
         selected.add(pluginName);
         org.json.JSONArray array=new org.json.JSONArray();for(String name:selected)array.put(name);
-        org.json.JSONObject json=new org.json.JSONObject();json.put("plugins",array);
+        org.json.JSONObject json=config.isFile()
+            ?new org.json.JSONObject(new String(readAllBytes(config),"UTF-8"))
+            :new org.json.JSONObject();
+        json.put("plugins",array);
         File parent=config.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create game settings folder.");
         try(Writer out=new OutputStreamWriter(new FileOutputStream(config),java.nio.charset.StandardCharsets.UTF_8)){out.write(json.toString(2));out.write("\n");}
     }

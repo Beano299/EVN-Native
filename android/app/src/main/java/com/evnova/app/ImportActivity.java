@@ -706,16 +706,46 @@ public final class ImportActivity extends Activity {
         long[] stats={0,0,0};StringBuilder docs=new StringBuilder();
         collectPluginInfo(root,stats,docs);
         String hints=pluginDependencyHints(docs.toString());
-        String message="Game: "+edition+"\\nPlug-in: "+plugin
-            +"\\nStatus: "+(readPluginOrder(edition).contains(plugin)?"Enabled":"Disabled")
-            +"\\nFiles: "+stats[0]+"\\n.REZ resources: "+stats[1]
-            +"\\nTotal size: "+android.text.format.Formatter.formatShortFileSize(this,stats[2])
-            +"\\n\\nCompatibility: stored under this edition only. Resource-level compatibility is not verified."
-            +(hints.isEmpty()?"\\n\\nNo clear dependency or conflict statements found in the scanned documentation."
-                :"\\n\\nDocumentation hints (unverified):\\n"+hints)
-            +(docs.length()>0?"\\n\\nDocumentation excerpt:\\n"+docs:"");
-        new AlertDialog.Builder(this).setTitle("PLUG-IN INFORMATION")
-            .setMessage(message).setPositiveButton("OK",(d,w)->showPluginActions(edition,plugin)).show();
+        boolean enabled=readPluginOrder(edition).contains(plugin);
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
+
+        labels.add("1. PLUG-IN OVERVIEW"); actions.add(null);
+        labels.add("Game edition: "+edition); actions.add(null);
+        labels.add("Plug-in name: "+plugin); actions.add(null);
+        labels.add("Current status: "+(enabled?"ENABLED":"DISABLED")); actions.add(null);
+
+        labels.add("2. INSTALLED CONTENT"); actions.add(null);
+        labels.add("Files and folders: "+stats[0]); actions.add(null);
+        labels.add(".REZ resource files: "+stats[1]); actions.add(null);
+        labels.add("Total installed size: "+android.text.format.Formatter.formatShortFileSize(this,stats[2])); actions.add(null);
+
+        labels.add("3. COMPATIBILITY"); actions.add(null);
+        labels.add("Installed in the "+edition+" plug-ins folder."); actions.add(null);
+        labels.add("Resource-level compatibility has not been verified."); actions.add(null);
+
+        labels.add("4. DEPENDENCIES AND CONFLICTS"); actions.add(null);
+        if(hints.isEmpty()){
+            labels.add("No clear dependency or conflict statements were found in the scanned documentation.");
+            actions.add(null);
+        }else{
+            String[] entries=hints.split("\\n");
+            for(String entry:entries){labels.add(entry.trim());actions.add(null);}
+            labels.add("These are documentation hints only, not verified compatibility results.");actions.add(null);
+        }
+
+        if(docs.length()>0){
+            labels.add("5. DOCUMENTATION EXCERPT"); actions.add(null);
+            String excerpt=docs.toString().trim();
+            int max=900;
+            for(int offset=0;offset<excerpt.length()&&offset<1800;offset+=max){
+                int finish=Math.min(excerpt.length(),Math.min(offset+max,1800));
+                labels.add(excerpt.substring(offset,finish).trim());actions.add(null);
+            }
+        }
+        labels.add("Back to plug-in details");actions.add(()->showPluginActions(edition,plugin));
+        showStyledMenu("PLUG-IN INFORMATION — "+edition.toUpperCase(Locale.ROOT),
+            labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
     }
 
     /** Read only a bounded documentation prefix; plug-in folders may contain very large files. */

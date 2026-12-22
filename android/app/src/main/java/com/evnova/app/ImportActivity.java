@@ -817,7 +817,7 @@ public final class ImportActivity extends Activity {
     private String pluginDependencyHints(String documentation){
         if(documentation==null||documentation.trim().isEmpty())return "";
         java.util.regex.Pattern pattern=java.util.regex.Pattern.compile(
-            "(?i)(?:\\\\b(?:requires?|required by|depends on|dependency|dependencies)\\\\b|\\\\b(?:incompatible with|conflicts? with|do not use with|must not be used with)\\\\b)[^.!?]{0,110}[.!?]?");
+            "(?i)(?:\\b(?:requires?|required by|depends on|dependency|dependencies)\\b|\\b(?:incompatible with|conflicts? with|do not use with|must not be used with)\\b)[^.!?]{0,110}[.!?]?");
         java.util.regex.Matcher matcher=pattern.matcher(documentation);
         StringBuilder result=new StringBuilder();
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();
@@ -827,7 +827,7 @@ public final class ImportActivity extends Activity {
             unique.add(hint);
         }
         for(String hint:unique){
-            if(result.length()>0)result.append("\\n");
+            if(result.length()>0)result.append("\n");
             result.append("• ").append(hint);
         }
         return result.toString();
@@ -845,7 +845,7 @@ public final class ImportActivity extends Activity {
         if(docs.length()<1600&&(lower.startsWith("readme")||lower.endsWith(".txt")||lower.endsWith(".md")||lower.endsWith(".rtf")||lower.endsWith(".nfo"))){
             try{
                 byte[] bytes=readFilePrefix(file,8192);
-                String content=new String(bytes,"UTF-8").replaceAll("\\\\[a-zA-Z]+-?\\d* ?"," ").replaceAll("[{}]"," ").replaceAll("\\s+"," ").trim();
+                String content=new String(bytes,"UTF-8").replaceAll("\\[a-zA-Z]+-?\\d* ?"," ").replaceAll("[{}]"," ").replaceAll("\\s+"," ").trim();
                 if(!content.isEmpty())docs.append(content.substring(0,Math.min(content.length(),1600-docs.length())));
             }catch(Exception ignored){}
         }

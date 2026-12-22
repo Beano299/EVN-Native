@@ -520,11 +520,28 @@ public final class ImportActivity extends Activity {
             :new org.json.JSONObject();
         json.put("plugins",array);
         File temp=new File(parent,"edition.json.tmp");
-        try(Writer out=new OutputStreamWriter(new FileOutputStream(temp),java.nio.charset.StandardCharsets.UTF_8)){
-            out.write(json.toString(2));out.write("\n");
+        try(FileOutputStream stream=new FileOutputStream(temp);
+            Writer out=new OutputStreamWriter(stream,java.nio.charset.StandardCharsets.UTF_8)){
+            out.write(json.toString(2));out.write("\n");out.flush();stream.getFD().sync();
         }
-        if(config.exists()&&!config.delete()){temp.delete();throw new Exception("Cannot replace the plug-in settings file.");}
-        if(!temp.renameTo(config)){temp.delete();throw new Exception("Cannot save the plug-in settings file.");}
+        try{
+            java.nio.file.Files.move(temp.toPath(),config.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }catch(java.nio.file.AtomicMoveNotSupportedException unsupported){
+            File backup=new File(parent,"edition.json.bak");
+            if(backup.exists()&&!backup.delete()){temp.delete();throw new Exception("Cannot prepare the edition settings backup.");}
+            boolean hadConfig=config.isFile();
+            if(hadConfig&&!config.renameTo(backup)){temp.delete();throw new Exception("Cannot protect the existing edition settings file.");}
+            if(!temp.renameTo(config)){
+                if(hadConfig&&!backup.renameTo(config))throw new Exception("Could not save plug-in settings or restore the previous settings file.");
+                temp.delete();throw new Exception("Cannot save the plug-in settings file.");
+            }
+            if(hadConfig)backup.delete();
+        }catch(Exception failure){
+            temp.delete();
+            throw failure;
+        }
     }
 
     private java.util.ArrayList<String> installedPluginNames(String edition){

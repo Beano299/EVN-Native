@@ -598,14 +598,48 @@ public final class ImportActivity extends Activity {
         File root=new File(new File(editionFolder(edition),"Plugins"),plugin);
         long[] stats={0,0,0};StringBuilder docs=new StringBuilder();
         collectPluginInfo(root,stats,docs);
+        String hints=pluginDependencyHints(docs.toString());
         String message="Game: "+edition+"\\nPlug-in: "+plugin
             +"\\nStatus: "+(readPluginOrder(edition).contains(plugin)?"Enabled":"Disabled")
             +"\\nFiles: "+stats[0]+"\\n.REZ resources: "+stats[1]
             +"\\nTotal size: "+android.text.format.Formatter.formatShortFileSize(this,stats[2])
-            +"\\n\\nCompatibility: stored under this edition only. Resource-level compatibility and dependencies have not yet been verified automatically."
+            +"\\n\\nCompatibility: stored under this edition only. Resource-level compatibility is not verified."
+            +(hints.isEmpty()?"\\n\\nNo clear dependency or conflict statements found in the scanned documentation."
+                :"\\n\\nDocumentation hints (unverified):\\n"+hints)
             +(docs.length()>0?"\\n\\nDocumentation excerpt:\\n"+docs:"");
         new AlertDialog.Builder(this).setTitle("PLUG-IN INFORMATION")
             .setMessage(message).setPositiveButton("OK",(d,w)->showPluginActions(edition,plugin)).show();
+    }
+
+    /** Read only a bounded documentation prefix; plug-in folders may contain very large files. */
+    private byte[] readFilePrefix(File file,int limit)throws Exception{
+        try(InputStream in=new FileInputStream(file);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] buffer=new byte[2048];int remaining=limit,n;
+            while(remaining>0&&(n=in.read(buffer,0,Math.min(buffer.length,remaining)))!=-1){
+                out.write(buffer,0,n);remaining-=n;
+            }
+            return out.toByteArray();
+        }
+    }
+
+    /** Extract explicit wording from documentation only; these are hints, never compatibility verdicts. */
+    private String pluginDependencyHints(String documentation){
+        if(documentation==null||documentation.trim().isEmpty())return "";
+        java.util.regex.Pattern pattern=java.util.regex.Pattern.compile(
+            "(?i)(?:\\\\b(?:requires?|required by|depends on|dependency|dependencies)\\\\b|\\\\b(?:incompatible with|conflicts? with|do not use with|must not be used with)\\\\b)[^.!?]{0,110}[.!?]?");
+        java.util.regex.Matcher matcher=pattern.matcher(documentation);
+        StringBuilder result=new StringBuilder();
+        java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();
+        while(matcher.find()&&unique.size()<5){
+            String hint=matcher.group().trim();
+            if(hint.length()>140)hint=hint.substring(0,140)+"…";
+            unique.add(hint);
+        }
+        for(String hint:unique){
+            if(result.length()>0)result.append("\\n");
+            result.append("• ").append(hint);
+        }
+        return result.toString();
     }
 
     private void collectPluginInfo(File file,long[] stats,StringBuilder docs){
@@ -619,9 +653,8 @@ public final class ImportActivity extends Activity {
         String lower=file.getName().toLowerCase(Locale.ROOT);
         if(docs.length()<1600&&(lower.startsWith("readme")||lower.endsWith(".txt")||lower.endsWith(".md")||lower.endsWith(".rtf")||lower.endsWith(".nfo"))){
             try{
-                byte[] bytes=readAllBytes(file);
-                int take=Math.min(bytes.length,8192);
-                String content=new String(bytes,0,take,"UTF-8").replaceAll("\\\\[a-zA-Z]+-?\\d* ?"," ").replaceAll("[{}]"," ").replaceAll("\\s+"," ").trim();
+                byte[] bytes=readFilePrefix(file,8192);
+                String content=new String(bytes,"UTF-8").replaceAll("\\\\[a-zA-Z]+-?\\d* ?"," ").replaceAll("[{}]"," ").replaceAll("\\s+"," ").trim();
                 if(!content.isEmpty())docs.append(content.substring(0,Math.min(content.length(),1600-docs.length())));
             }catch(Exception ignored){}
         }

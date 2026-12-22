@@ -285,10 +285,10 @@ public final class EVNovaTouchControls extends View {
             case SYSTEM:return 4;case BOARD:return 5;case HAIL:return 6;default:return -1;}
     }
     private float shortcutRightEdge(){
-        float toggleWidth=Math.max(dp(58),getWidth()*.14f);
-        float cogWidth=Math.max(dp(23),getWidth()*.05f);
+        float toggleWidth=Math.max(dp(48),getWidth()*.12f);
+        float cogWidth=Math.max(dp(18),getWidth()*.042f);
         float toggleLeft=getWidth()-dp(10)-toggleWidth;
-        return toggleLeft-dp(5)-cogWidth-dp(14);
+        return toggleLeft-dp(8)-cogWidth-dp(22);
     }
     private float shortcutCenterX(int c){
         int index=shortcutIndex(c);
@@ -769,16 +769,16 @@ public final class EVNovaTouchControls extends View {
         super.onDraw(canvas);
         // Keep settings and overlay controls to the right of the seven-button row.
         float top=dp(8), margin=dp(10), gap=dp(5);
-        float toggleWidth=Math.max(dp(58),getWidth()*.14f), toggleHeight=dp(30);
-        float cogWidth=Math.max(dp(23),getWidth()*.05f);
+        float toggleWidth=Math.max(dp(48),getWidth()*.12f), toggleHeight=dp(27);
+        float cogWidth=Math.max(dp(18),getWidth()*.042f);
         float toggleLeft=getWidth()-margin-toggleWidth;
         float cogLeft=toggleLeft-gap-cogWidth;
         paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA182535);
         canvas.drawRoundRect(toggleLeft,top,toggleLeft+toggleWidth,top+toggleHeight,dp(11),dp(11),paint);
         paint.setColor(0xFFEAF2FA);paint.setTextSize(Math.min(dp(13),toggleWidth*.105f));paint.setTextAlign(Paint.Align.CENTER);
         String toggleLabel=autoHiddenForGamepad?"Show flight":(controlsVisible?"Hide overlay":"Show overlay");
-        canvas.drawText(toggleLabel,toggleLeft+toggleWidth/2,top+dp(20),paint);
-        float cogCx=cogLeft+cogWidth/2,cogCy=top+toggleHeight/2,cogR=Math.min(dp(6.5f),cogWidth*.22f);
+        canvas.drawText(toggleLabel,toggleLeft+toggleWidth/2,top+dp(18),paint);
+        float cogCx=cogLeft+cogWidth/2,cogCy=top+toggleHeight/2,cogR=Math.min(dp(5),cogWidth*.22f);
         paint.setColor(0xAA182535);canvas.drawRoundRect(cogLeft,top,cogLeft+cogWidth,top+toggleHeight,dp(11),dp(11),paint);
         drawSettingsCog(canvas,cogCx,cogCy,cogR);
         drawMapTools(canvas);
@@ -800,10 +800,10 @@ public final class EVNovaTouchControls extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e){
         int action=e.getActionMasked(),index=e.getActionIndex(),id=e.getPointerId(index);float x=e.getX(index),y=e.getY(index),w=getWidth();
-        float top=dp(8),bottom=top+dp(30),margin=dp(10),gap=dp(5);
-        float toggleWidth=Math.max(dp(58),getWidth()*.14f);
+        float top=dp(8),bottom=top+dp(27),margin=dp(10),gap=dp(8);
+        float toggleWidth=Math.max(dp(48),getWidth()*.12f);
         float toggleLeft=getWidth()-margin-toggleWidth;
-        float cogWidth=Math.max(dp(23),getWidth()*.05f);
+        float cogWidth=Math.max(dp(18),getWidth()*.042f);
         float cogLeft=toggleLeft-gap-cogWidth;
         boolean toggle=x>=toggleLeft&&x<=toggleLeft+toggleWidth&&y>=top&&y<=bottom;
         boolean settings=x>=cogLeft&&x<=cogLeft+cogWidth&&y>=top&&y<=bottom;

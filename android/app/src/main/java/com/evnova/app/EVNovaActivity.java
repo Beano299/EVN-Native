@@ -75,14 +75,111 @@ public final class EVNovaActivity extends SDLActivity {
                 done.countDown();
                 return;
             }
-            pilotDialog = new AlertDialog.Builder(this)
-                    .setTitle("Open Pilot")
-                    .setItems(names, (dialog, which) -> choice[0] = names[which])
-                    .setNeutralButton("Browse files\u2026", (dialog, which) -> choice[0] = "")
-                    .setNegativeButton("Cancel", null)
-                    .setOnDismissListener(dialog -> done.countDown())
-                    .create();
+
+            // Escape Velocity-styled command panel instead of a stock Android list.
+            LinearLayout panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setPadding(diagDp(this, 18), diagDp(this, 14),
+                    diagDp(this, 18), diagDp(this, 14));
+            GradientDrawable panelBg = new GradientDrawable();
+            panelBg.setColor(0xFF071A2D);
+            panelBg.setCornerRadius(diagDp(this, 8));
+            panelBg.setStroke(diagDp(this, 2), 0xFF20C9F5);
+            panel.setBackground(panelBg);
+
+            TextView heading = new TextView(this);
+            heading.setText("OPEN PILOT");
+            heading.setTextColor(0xFF75DDFB);
+            heading.setTextSize(19);
+            heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            heading.setGravity(Gravity.CENTER);
+            heading.setLetterSpacing(0.12f);
+            panel.addView(heading, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, diagDp(this, 38)));
+
+            TextView subtitle = new TextView(this);
+            subtitle.setText("SELECT A PILOT");
+            subtitle.setTextColor(0xFFB8D7E9);
+            subtitle.setTextSize(12);
+            subtitle.setGravity(Gravity.CENTER);
+            subtitle.setLetterSpacing(0.08f);
+            panel.addView(subtitle, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, diagDp(this, 26)));
+
+            View topRule = new View(this);
+            topRule.setBackgroundColor(0xFF20C9F5);
+            LinearLayout.LayoutParams ruleParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, diagDp(this, 2));
+            ruleParams.topMargin = diagDp(this, 5);
+            ruleParams.bottomMargin = diagDp(this, 9);
+            panel.addView(topRule, ruleParams);
+
+            ScrollView pilotScroll = new ScrollView(this);
+            pilotScroll.setFillViewport(false);
+            pilotScroll.setVerticalScrollBarEnabled(true);
+            LinearLayout pilotRows = new LinearLayout(this);
+            pilotRows.setOrientation(LinearLayout.VERTICAL);
+            for (int i = 0; i < names.length; i++) {
+                final String pilotName = names[i];
+                TextView row = new TextView(this);
+                row.setText(pilotName);
+                row.setTextColor(0xFFEAF8FF);
+                row.setTextSize(16);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setSingleLine(true);
+                row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                row.setPadding(diagDp(this, 14), 0, diagDp(this, 12), 0);
+                GradientDrawable rowBg = new GradientDrawable();
+                rowBg.setColor(i % 2 == 0 ? 0xFF0A263D : 0xFF0D3049);
+                rowBg.setCornerRadius(diagDp(this, 3));
+                rowBg.setStroke(diagDp(this, 1), 0xFF24536D);
+                row.setBackground(rowBg);
+                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, diagDp(this, 46));
+                rowParams.bottomMargin = diagDp(this, 4);
+                pilotRows.addView(row, rowParams);
+                row.setOnClickListener(v -> {
+                    choice[0] = pilotName;
+                    pilotDialog.dismiss();
+                });
+            }
+            pilotScroll.addView(pilotRows);
+            panel.addView(pilotScroll, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+            View bottomRule = new View(this);
+            bottomRule.setBackgroundColor(0xFF20C9F5);
+            LinearLayout.LayoutParams bottomRuleParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, diagDp(this, 2));
+            bottomRuleParams.topMargin = diagDp(this, 8);
+            bottomRuleParams.bottomMargin = diagDp(this, 9);
+            panel.addView(bottomRule, bottomRuleParams);
+
+            LinearLayout actions = new LinearLayout(this);
+            actions.setOrientation(LinearLayout.HORIZONTAL);
+            actions.setGravity(Gravity.CENTER);
+            Button browse = pilotActionButton("BROWSE FILES…", true);
+            Button cancel = pilotActionButton("CANCEL", false);
+            LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(
+                    0, diagDp(this, 46), 1f);
+            actionParams.leftMargin = diagDp(this, 4);
+            actionParams.rightMargin = diagDp(this, 4);
+            actions.addView(browse, actionParams);
+            actions.addView(cancel, new LinearLayout.LayoutParams(actionParams));
+            panel.addView(actions);
+
+            pilotDialog = new AlertDialog.Builder(this).setView(panel).create();
+            pilotDialog.setOnDismissListener(dialog -> done.countDown());
+            browse.setOnClickListener(v -> {
+                choice[0] = "";
+                pilotDialog.dismiss();
+            });
+            cancel.setOnClickListener(v -> pilotDialog.dismiss());
             pilotDialog.show();
+            int screenWidth = getResources().getDisplayMetrics().widthPixels;
+            int dialogWidth = Math.min(diagDp(this, 720), screenWidth - diagDp(this, 40));
+            pilotDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            pilotDialog.getWindow().setLayout(dialogWidth, diagDp(this, 440));
         });
         try {
             done.await();
@@ -91,6 +188,22 @@ public final class EVNovaActivity extends SDLActivity {
             return null;
         }
         return choice[0];
+    }
+
+    private Button pilotActionButton(String label, boolean primary) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(12);
+        button.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        button.setTextColor(primary ? 0xFF071A2D : 0xFF75DDFB);
+        button.setPadding(diagDp(this, 6), 0, diagDp(this, 6), 0);
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(primary ? 0xFF75DDFB : 0xFF0A263D);
+        background.setCornerRadius(diagDp(this, 4));
+        background.setStroke(diagDp(this, 1), 0xFF20C9F5);
+        button.setBackground(background);
+        return button;
     }
 
     /** Resolve a SAF document URI to its provider-supplied filename for the native pilot loader. */

@@ -29,7 +29,6 @@ public final class PluginZipInspector {
                 if(++entries>12000)throw new Exception("The ZIP contains too many entries to inspect safely.");
                 String name=entry.getName().replace('\\','/').toLowerCase(Locale.ROOT);
                 if(name.endsWith(".rez"))rez++;
-                score(name,false,new int[]{0});
                 String text="";
                 String ext=name.substring(name.lastIndexOf('/')+1);
                 if(!entry.isDirectory()&&(ext.endsWith(".txt")||ext.endsWith(".md")||ext.endsWith(".nfo")||ext.endsWith(".rtf")||ext.endsWith(".html")||ext.endsWith(".htm")||ext.endsWith(".json")||ext.startsWith("readme")||ext.startsWith("license"))){
@@ -66,7 +65,8 @@ public final class PluginZipInspector {
         String s=value.toLowerCase(Locale.ROOT);
         if(s.contains("ev override")||s.contains("escape velocity override")||s.contains("override for nova"))scores[2]+=includeText?8:5;
         if(s.contains("ev classic")||s.contains("escape velocity classic")||s.contains("classic for nova")||s.contains("rev 1.1")||s.contains("revisited"))scores[1]+=includeText?8:5;
-        if(s.contains("ev nova community")||s.contains("escape velocity nova")||s.contains("nova plug-ins")||s.contains("nova plugins"))scores[0]+=includeText?8:5;
+        if(s.contains("ev nova")||s.contains("escape velocity nova")||s.contains("nova plug-ins")||s.contains("nova plugins"))scores[0]+=includeText?8:5;
+        if(s.contains("rev base.rez")||s.contains("rev ships.rez")||s.contains("rev universe.rez"))scores[1]+=includeText?8:5;
         return scores;
     }
 }

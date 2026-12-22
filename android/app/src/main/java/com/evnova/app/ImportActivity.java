@@ -495,15 +495,61 @@ public final class ImportActivity extends Activity {
     private void showPluginGuide(){
         showStyledMenu("PLUG-IN GUIDE",
             new String[]{
-                "1. Import Plug-in ZIP — choose the archive from your device.",
-                "2. Automatic inspection — checks the ZIP for game-edition clues and .rez resources.",
-                "3. Choose the game — if detection is uncertain, select Nova, Classic (including rEV), or Override.",
-                "4. Review and install — check the target game before confirming. Files go into that game's own Plug-ins folder; existing files are not overwritten.",
-                "5. Manage plug-ins — open Installed Plug-ins, choose the game, then select a plug-in to enable, disable, or change its load order.",
-                "6. Restart the game — changes take effect when the game is restarted. Check the archive documentation for requirements and pilot restrictions.",
-                "7. Important — rEV is an optional EV Classic plug-in, not a separate game edition. Complete .nplay scenario packages are imported as game editions, not ordinary plug-ins. Compatibility hints are not a guarantee.",
+                "1. Import a plug-in ZIP",
+                "2. Automatic ZIP inspection",
+                "3. Choose the compatible game",
+                "4. Review and install safely",
+                "5. Manage installed plug-ins",
+                "6. Restart and check requirements",
+                "7. EV Classic, rEV and scenario packages",
                 "Back to Plug-in Manager"},
-            new Runnable[]{null,null,null,null,null,null,null,()->showPluginHome()});
+            new Runnable[]{
+                ()->showPluginGuideStep(1),
+                ()->showPluginGuideStep(2),
+                ()->showPluginGuideStep(3),
+                ()->showPluginGuideStep(4),
+                ()->showPluginGuideStep(5),
+                ()->showPluginGuideStep(6),
+                ()->showPluginGuideStep(7),
+                ()->showPluginHome()});
+    }
+
+    private void showPluginGuideStep(int step){
+        String heading;
+        String detail;
+        switch(step){
+            case 1:
+                heading="1. IMPORT A PLUG-IN ZIP";
+                detail="Choose Import Plug-in ZIP and select the archive from your device. The manager will inspect it before anything is installed.";
+                break;
+            case 2:
+                heading="2. AUTOMATIC ZIP INSPECTION";
+                detail="The manager checks the archive contents for game-edition clues and .rez resource files. Inspection does not install or modify anything.";
+                break;
+            case 3:
+                heading="3. CHOOSE THE COMPATIBLE GAME";
+                detail="If the archive does not clearly identify its edition, choose EV Nova, EV Classic (including optional rEV), or EV Override yourself. Do not guess if the archive documentation specifies a different target.";
+                break;
+            case 4:
+                heading="4. REVIEW AND INSTALL SAFELY";
+                detail="Review the detected game, confidence and archive contents. Confirm only when the target is correct. Files are placed in that game's own Plug-ins folder. Existing files are not overwritten.";
+                break;
+            case 5:
+                heading="5. MANAGE INSTALLED PLUG-INS";
+                detail="Open Installed Plug-ins, select the game edition, then choose a plug-in. You can enable or disable it and move enabled plug-ins earlier or later in load order.";
+                break;
+            case 6:
+                heading="6. RESTART AND CHECK REQUIREMENTS";
+                detail="Restart the game after changing plug-ins. Read the archive's documentation for dependencies, conflicts, installation notes and pilot restrictions. Edition detection is a guide, not a compatibility guarantee.";
+                break;
+            default:
+                heading="7. EV CLASSIC, rEV AND SCENARIO PACKAGES";
+                detail="rEV is an optional plug-in for EV Classic for Nova, not a separate game edition. Complete .nplay scenario packages are imported as game editions, not installed as ordinary plug-ins.";
+                break;
+        }
+        showStyledMenu(heading,
+            new String[]{detail,"Back to Plug-in Guide","Plug-in Manager home"},
+            new Runnable[]{null,()->showPluginGuide(),()->showPluginHome()});
     }
 
     private void showPluginResources(){

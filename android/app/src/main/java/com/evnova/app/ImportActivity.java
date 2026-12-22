@@ -480,12 +480,46 @@ public final class ImportActivity extends Activity {
 
     private String gameMenuLabel(String title,boolean installed){return (installed?"✓  ":"＋  ")+title+" Game Files"+(installed?"   INSTALLED":"   NOT INSTALLED");}
 
-    /** Dark cyan command-deck dialog shared by launcher submenus.
-     * The blue frame and heading stay fixed; only the option list scrolls. */
+    /** Dedicated plug-in hub, kept separate from general Android import/settings. */
+    private void showPluginHome(){
+        showStyledMenu("PLUG-IN MANAGER",
+            new String[]{"Import Plug-in ZIP","Installed Plug-ins","Plug-in Guide","Resources & Community Links","Back"},
+            new Runnable[]{()->chooseZip(PICK_PLUGIN),()->showPluginEditionMenu(),()->showPluginGuide(),()->showPluginResources(),()->showScreen()});
+    }
+
     private void showPluginEditionMenu(){
-        showStyledMenu("MANAGE PLUG-INS — CHOOSE GAME",
+        showStyledMenu("INSTALLED PLUG-INS — CHOOSE GAME",
             new String[]{"EV Nova","EV Classic (including rEV)","EV Override","Back"},
-            new Runnable[]{()->showPluginManager(NOVA),()->showPluginManager(CLASSIC),()->showPluginManager(OVERRIDE),()->{}});
+            new Runnable[]{()->showPluginManager(NOVA),()->showPluginManager(CLASSIC),()->showPluginManager(OVERRIDE),()->showPluginHome()});
+    }
+
+    private void showPluginGuide(){
+        String guide="1. Choose Import Plug-in ZIP and select the archive from your device.\\n\\n"
+            +"2. The manager inspects the ZIP for game-edition clues and .rez resources. It asks you to choose Nova, Classic (including rEV), or Override if it cannot identify the edition confidently.\\n\\n"
+            +"3. Review the detected game and confirm installation. Files are kept in that game's own Plugins folder; existing files are not overwritten.\\n\\n"
+            +"4. Open Installed Plug-ins, choose the game, then select a plug-in to enable/disable it or change its load order.\\n\\n"
+            +"5. Restart the game after changing plug-ins. Some plug-ins require other plug-ins, a particular edition, or a new pilot. Read the archive's documentation.\\n\\n"
+            +"rEV is an optional EV Classic plug-in, not a separate game edition. Complete .nplay scenario packages are imported as game editions, not ordinary plug-ins. Compatibility hints are not a guarantee.";
+        new AlertDialog.Builder(this).setTitle("PLUG-IN GUIDE").setMessage(guide)
+            .setPositiveButton("OK",(d,w)->showPluginHome()).show();
+    }
+
+    private void showPluginResources(){
+        showStyledMenu("PLUG-IN RESOURCES",
+            new String[]{"Escape Velocity Community & Downloads","Guy's EV Stuff — ports and plug-ins","Ambrosia Garden — community resources","Cythera Guides — EV Nova archive","Back"},
+            new Runnable[]{
+                ()->openPluginResource("https://escape-velocity.games/"),
+                ()->openPluginResource("https://andrews05.github.io/evstuff/"),
+                ()->openPluginResource("https://community.ambrosia.garden/d/5-resources"),
+                ()->openPluginResource("https://www.cytheraguides.com/archives/ambrosia_addons/evn/"),
+                ()->showPluginHome()});
+    }
+
+    private void openPluginResource(String address){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(address)));}
+        catch(Exception e){new AlertDialog.Builder(this).setTitle("Could not open link")
+            .setMessage("No browser is available to open this resource.\\n\\n"+address)
+            .setPositiveButton("OK",(d,w)->showPluginResources()).show();}
     }
 
     private java.util.ArrayList<String> readPluginOrder(String edition){

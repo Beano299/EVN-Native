@@ -602,8 +602,8 @@ public final class ImportActivity extends Activity {
             actions.add(()->showPluginActions(edition,name));
         }
         if(installed.isEmpty()){
-            labels.add("No plug-ins installed yet — import a ZIP");
-            actions.add(()->chooseZip(PICK_PLUGIN));
+            labels.add("No plug-ins installed");
+            actions.add(null);
         }else{
             labels.add("Reset enabled plug-in order");
             actions.add(()->{
@@ -1250,15 +1250,15 @@ public final class ImportActivity extends Activity {
     private void showPluginInspection(Uri uri,PluginZipInspector.Result result){
         if(result.scenarioPackage){
             String name=result.scenarioName==null||result.scenarioName.isEmpty()?"This archive":result.scenarioName;
-            showStyledMenu("COMPLETE GAME SCENARIO DETECTED",
-                new String[]{name+" is a complete EV Nova-engine scenario package, not an ordinary plug-in. Import it using the EV Classic or EV Override edition option.\\n\\n"+result.evidence,"OK"},
-                new Runnable[]{null,()->showPluginHome()});
+            showPluginNotice("COMPLETE GAME SCENARIO DETECTED",
+                name+" is a complete EV Nova-engine scenario package, not an ordinary plug-in. Import it using the EV Classic or EV Override edition option.\\n\\n"+result.evidence,
+                "OK",()->showPluginHome());
             return;
         }
         if(result.rezFiles==0){
-            showStyledMenu("NOT A RECOGNISED PLUG-IN",
-                new String[]{"This ZIP contains no .rez resource files, so it cannot be installed as an Escape Velocity plug-in.\\n\\n"+result.evidence,"OK"},
-                new Runnable[]{null,()->showPluginHome()});
+            showPluginNotice("NOT A RECOGNISED PLUG-IN",
+                "This ZIP contains no .rez resource files, so it cannot be installed as an Escape Velocity plug-in.\\n\\n"+result.evidence,
+                "OK",()->showPluginHome());
             return;
         }
         String target=result.isKnown()?result.edition:"Not identified — choose manually";
@@ -1266,12 +1266,25 @@ public final class ImportActivity extends Activity {
             +"\\nZIP entries: "+result.entries+"\\nResource files: "+result.rezFiles
             +"\\n\\n"+result.evidence
             +"\\nThe detector is cautious: older plug-ins may not contain edition metadata. Nothing will be installed until you confirm the target game.";
-        showStyledMenu("PLUG-IN ZIP INSPECTION",
-            new String[]{message,result.isKnown()?"CONTINUE TO INSTALL":"CHOOSE GAME","CANCEL"},
-            new Runnable[]{null,()->{
-                if(result.isKnown())confirmPluginInstall(uri,result.edition,result.confidence);
-                else choosePluginTarget(uri);
-            },()->showPluginHome()});
+        showPluginNotice("PLUG-IN ZIP INSPECTION",message,
+            result.isKnown()?"CONTINUE TO INSTALL":"CHOOSE GAME",
+            ()->{if(result.isKnown())confirmPluginInstall(uri,result.edition,result.confidence);else choosePluginTarget(uri);});
+    }
+
+    /** Keep longer inspection explanations readable while matching the launcher's dark cyan theme. */
+    private void showPluginNotice(String title,String message,String positive,Runnable action){
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setMessage(message)
+            .setPositiveButton(positive,(d,w)->{if(action!=null)action.run();})
+            .setNegativeButton("CANCEL",(d,w)->showPluginHome()).create();
+        dialog.setOnShowListener(d->{
+            int cyan=0xFF75DDFB;
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(cyan);
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(0xFFB8D9E8);
+            android.widget.TextView messageView=dialog.findViewById(android.R.id.message);
+            if(messageView!=null){messageView.setTextColor(Color.WHITE);messageView.setTextSize(16);}
+        });
+        dialog.show();
+        dialog.getWindow().setBackgroundDrawable(panelBackground(0xFF071B2B));
     }
     private void choosePluginTarget(Uri uri){
         String[] editions={NOVA,CLASSIC,OVERRIDE};

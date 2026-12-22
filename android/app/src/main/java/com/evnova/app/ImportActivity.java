@@ -379,7 +379,6 @@ public final class ImportActivity extends Activity {
                         catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
                     ()->{}});
         });
-        addCommand(commandPanel,"🛠   Copy Runtime Diagnostics",0xFF174D72,()->copyRuntimeDiagnostics());
         addCommand(commandPanel,"🎮   Controller Configuration",0xFF174D72,()->{
             showStyledMenu("CONTROLLER CONFIGURATION",
                 new String[]{"Gamepad Settings","Controller Diagnostics","Back"},

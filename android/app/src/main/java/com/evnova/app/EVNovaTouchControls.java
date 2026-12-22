@@ -295,8 +295,9 @@ public final class EVNovaTouchControls extends View {
         float r=baseRadius(c)*Math.max(.30f,Math.min(2.0f,scales[c]));
         float left=getWidth()*.22f;
         float right=shortcutRightEdge();
-        float step=Math.max(dp(8),(right-left)/6f);
-        return left+step*index;
+        float step=Math.max(dp(8),(right-left)/6f)*.92f;
+        float inset=((right-left)-step*6f)/2f;
+        return left+inset+step*index;
     }
     private float radius(int c){
         float r=baseRadius(c)*Math.max(.30f,Math.min(2.0f,scales[c]));
@@ -746,7 +747,11 @@ public final class EVNovaTouchControls extends View {
         paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);
         float labelSize=rect?Math.min(dp(labelFor(control).length()>4?13:21),Math.max(dp(8),r*1.08f)):dp(21);
         paint.setTextSize(labelSize);paint.setColor(active?0xFFE9FFF2:0xFFEAF8FF);paint.setAlpha(active?255:alpha);
-        c.drawText(labelFor(control),x,y+Math.min(dp(7),r*.38f),paint);
+        // Centre shortcut labels vertically using the active font metrics, not
+        // a fixed baseline offset (which made BOARD appear low in its blue box).
+        Paint.FontMetrics fm=paint.getFontMetrics();
+        float textBaseline=y-(fm.ascent+fm.descent)/2f;
+        c.drawText(labelFor(control),x,textBaseline,paint);
         if(editMode&&selectedControl==control){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(3));paint.setColor(0xFFFFC857);paint.setAlpha(255);if(rect)c.drawRoundRect(left-dp(5),top-dp(5),right+dp(5),bottom+dp(5),dp(9),dp(9),paint);else c.drawCircle(x,y,r+dp(5),paint);}
     }
     private void drawSettingsCog(Canvas canvas,float cx,float cy,float radius){

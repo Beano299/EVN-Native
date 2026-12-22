@@ -3,21 +3,41 @@ name: Android Odin 2 APK
 
 on:
   workflow_dispatch:
+  pull_request:
   push:
     branches:
       - android/odin2-native
+      - feature/multiple-controller-profiles
+      - fix/title-keyboard-screen-state
+      - fix/title-keyboard-stays-through-pilot-dialogs
+      - experimental/snap-grid-default-on
+      - experimental/rev-cover-title-visible
+      - experimental/fixed-blue-menu-panels
+      - experimental/fixed-settings-frames-rev-title
+      - experimental/pilot-dialog-diagnostics
+      - experimental/runtime-log-share
+      - experimental/open-pilot-structure-diagnostics
+      - experimental/open-pilot-android-picker-implementation
+      - experimental/open-pilot-handoff-diagnostics
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
     paths:
       - '.github/workflows/android-odin2-apk.yml'
+      - 'android/app/src/main/assets/maps/**'
+      - 'android/app/src/main/assets/launcher/**'
       - 'android/app/src/main/java/com/evnova/app/**'
       - 'android/app/src/main/java/org/libsdl/app/**'
       - 'android/app/jni/**'
       - 'android/build-debug.sh'
       - 'meta/EV_Nova.ce-r4.patches.json'
       - 'runtime/portable/shell.c'
+      - 'runtime/portable/evn_misc.c'
+      - 'runtime/portable/k32_io.c'
       - 'runtime/portable/user32.c'
+      - 'runtime/runtime.c'
       - 'runtime/portable/input.c'
+      - 'runtime/portable/music.c'
+      - 'runtime/portable/quicktime.c'
       - 'runtime/portable/dinput.c'
       - 'runtime/portable/pe.c'
 
@@ -119,17 +139,15 @@ jobs:
           retention-days: 14
 
 # Launcher theme refresh build trigger
-
 # Rebuild trigger: cyan neon launcher panel borders and heading/footer rails.
-
 # Rebuild trigger: installed-state indicators and left panel frame visibility.
-
 # Rebuild trigger: green installed indicators and foreground cyan left-panel frame.
-
 # Rebuild trigger: replace launcher drawings with embedded original artwork resources.
-
 # Rebuild trigger: launcher cover fit, panel foreground frame, Classic Revisited and maps settings.
-
 # Rebuild trigger: fix rounded launcher image clipping, Classic cover fallback, and scrollable settings submenu.
-
 # Rebuild trigger: include corrected supplied Classic cover artwork.
+# Rebuild trigger: fixed blue-panel inner scrolling and compact landscape sizing.
+# Rebuild trigger: fixed blue frames around gamepad/control settings and visible rEV cover title.
+
+# Rebuild trigger: rerun Open Pilot hand-off diagnostics after cancelled queue attempt.
+# Rebuild trigger: include pilot CreateFileA and ReadFile tracing.

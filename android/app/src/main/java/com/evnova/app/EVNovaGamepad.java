@@ -118,8 +118,37 @@ public final class EVNovaGamepad {
     private final SparseIntArray inputAction = new SparseIntArray(); // pressed input id -> action
     private final SparseIntArray keyRefs = new SparseIntArray();     // game key -> press count
 
+    private static final String[] PROFILE_NAMES = {
+            "AYN Odin 2", "Bluetooth Controller", "Generic Gamepad", "Custom 1"
+    };
+    private String activeProfile = PROFILE_NAMES[0];
     private boolean enabled, pointerMode;
     private float deadzone, pointerSpeed;
+
+    private String profileKey(String suffix) {
+        return "profile_" + PROFILE_NAMES[profileIndex(activeProfile)].replace(' ', '_') + "_" + suffix;
+    }
+
+    private static int profileIndex(String name) {
+        for (int i = 0; i < PROFILE_NAMES.length; i++)
+            if (PROFILE_NAMES[i].equals(name)) return i;
+        return 0;
+    }
+
+    private void loadProfile(String profile) {
+        activeProfile = PROFILE_NAMES[profileIndex(profile)];
+        String prefix = "profile_" + activeProfile.replace(' ', '_') + "_";
+        boolean configured = prefs.getBoolean(prefix + "configured", false);
+        enabled = prefs.getBoolean(prefix + "enabled", configured ? true : prefs.getBoolean("enabled", true));
+        pointerMode = prefs.getBoolean(prefix + "pointer", configured ? true : prefs.getBoolean("pointer", true));
+        deadzone = prefs.getFloat(prefix + "deadzone", configured ? 0.15f : prefs.getFloat("deadzone", 0.15f));
+        pointerSpeed = prefs.getFloat(prefix + "pointer_speed", configured ? 1.0f : prefs.getFloat("pointer_speed", 1.0f));
+        bindings.clear();
+        for (int slot : SLOTS) {
+            int fallback = configured ? defaultAction(slot) : prefs.getInt("bind_" + slot, defaultAction(slot));
+            bindings.put(slot, prefs.getInt(prefix + "bind_" + slot, fallback));
+        }
+    }
 
     // pointer (right stick as mouse)
     private float pointerX = -1, pointerY = -1, pvx, pvy;
@@ -142,12 +171,8 @@ public final class EVNovaGamepad {
     }
 
     private void load() {
-        enabled = prefs.getBoolean("enabled", true);
-        pointerMode = prefs.getBoolean("pointer", true);
-        deadzone = prefs.getFloat("deadzone", 0.15f);
-        pointerSpeed = prefs.getFloat("pointer_speed", 1.0f);
-        bindings.clear();
-        for (int slot : SLOTS) bindings.put(slot, prefs.getInt("bind_" + slot, defaultAction(slot)));
+        activeProfile = prefs.getString("active_profile", PROFILE_NAMES[0]);
+        loadProfile(activeProfile);
     }
 
     // ---- event entry points ------------------------------------------------------------
@@ -372,6 +397,18 @@ public final class EVNovaGamepad {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(pad, (int) (8 * d), pad, (int) (4 * d));
 
+        TextView profileLabel = new TextView(ctx);
+        profileLabel.setText("Controller profile");
+        profileLabel.setTextSize(15);
+        panel.addView(profileLabel);
+        final Spinner profilePicker = new Spinner(ctx);
+        ArrayAdapter<String> profileAdapter = new ArrayAdapter<>(ctx,
+                android.R.layout.simple_spinner_item, PROFILE_NAMES);
+        profileAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        profilePicker.setAdapter(profileAdapter);
+        profilePicker.setSelection(profileIndex(activeProfile));
+        panel.addView(profilePicker);
+
         final Switch enable = new Switch(ctx);
         enable.setText("Enable gamepad");
         enable.setChecked(enabled);
@@ -433,6 +470,22 @@ public final class EVNovaGamepad {
             spinners[i] = s;
         }
 
+        profilePicker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            private boolean initial = true;
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view,
+                                                 int position, long id) {
+                if (initial) { initial = false; return; }
+                loadProfile(PROFILE_NAMES[position]);
+                enable.setChecked(enabled);
+                pointer.setChecked(pointerMode);
+                dz.setProgress(Math.max(0, Math.min(45, Math.round(deadzone * 100) - 5)));
+                sp.setProgress(Math.max(0, Math.min(150, Math.round(pointerSpeed * 100) - 50)));
+                for (int j = 0; j < SLOTS.length; j++)
+                    spinners[j].setSelection(bindings.get(SLOTS[j], defaultAction(SLOTS[j])));
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
+        });
+
         Button reset = new Button(ctx);
         reset.setText("Reset bindings to defaults");
         reset.setAllCaps(false);
@@ -443,6 +496,12 @@ public final class EVNovaGamepad {
             sp.setProgress(50);
         });
         panel.addView(reset);
+
+        Button help = new Button(ctx);
+        help.setText("Help & controls guide");
+        help.setAllCaps(false);
+        help.setOnClickListener(v -> showControlsHelp(ctx));
+        panel.addView(help);
 
         Button diag = new Button(ctx);
         diag.setText("Controller diagnostics");
@@ -457,14 +516,23 @@ public final class EVNovaGamepad {
         note.setPadding(0, (int) (8 * d), 0, 0);
         panel.addView(note);
 
-        ScrollView scroll = new ScrollView(ctx);
-        scroll.addView(panel);
         AlertDialog dialog = new AlertDialog.Builder(ctx)
-                .setView(scroll)
+                .setView(panel)
                 .setNegativeButton("CLOSE", null)
                 .setPositiveButton("SAVE", (whichDialog, which) -> {
                     releaseAll();
+                    activeProfile = PROFILE_NAMES[profilePicker.getSelectedItemPosition()];
+                    String prefix = "profile_" + activeProfile.replace(' ', '_') + "_";
                     SharedPreferences.Editor ed = prefs.edit();
+                    ed.putString("active_profile", activeProfile);
+                    ed.putBoolean(prefix + "configured", true);
+                    ed.putBoolean(prefix + "enabled", enable.isChecked());
+                    ed.putBoolean(prefix + "pointer", pointer.isChecked());
+                    ed.putFloat(prefix + "deadzone", (dz.getProgress() + 5) / 100f);
+                    ed.putFloat(prefix + "pointer_speed", (sp.getProgress() + 50) / 100f);
+                    for (int i = 0; i < SLOTS.length; i++)
+                        ed.putInt(prefix + "bind_" + SLOTS[i], spinners[i].getSelectedItemPosition());
+                    // Keep legacy values in sync for compatibility with older app builds.
                     ed.putBoolean("enabled", enable.isChecked());
                     ed.putBoolean("pointer", pointer.isChecked());
                     ed.putFloat("deadzone", (dz.getProgress() + 5) / 100f);
@@ -475,8 +543,70 @@ public final class EVNovaGamepad {
                     load();
                 })
                 .create();
-        dialog.show();
         EVNovaTouchControls.styleSettingsDialog(dialog, panel, "GAMEPAD CONFIGURATION");
+        dialog.show();
+    }
+
+    /** A concise guide to the actions and the factory AYN Odin 2 profile. */
+    private static void showControlsHelp(Context ctx) {
+        final float d = ctx.getResources().getDisplayMetrics().density;
+        LinearLayout guide = new LinearLayout(ctx);
+        guide.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * d);
+        guide.setPadding(pad, (int) (10 * d), pad, (int) (10 * d));
+
+        addHelpSection(ctx, guide, "FLIGHT",
+                "Left stick or D-pad: thrust, reverse and turn.\n"
+                + "Right stick: move the mouse pointer in menus when pointer mode is enabled.");
+        addHelpSection(ctx, guide, "COMBAT",
+                "Primary fire: fire your main weapon.\n"
+                + "Secondary fire: use your secondary weapon.\n"
+                + "Afterburner: engage afterburners.\n"
+                + "Target: select a target.  Next target: cycle to the next target.");
+        addHelpSection(ctx, guide, "NAVIGATION",
+                "Land: attempt to land when a suitable planet or station is targeted.\n"
+                + "Hyper jump: initiate a jump when the system and destination allow it.\n"
+                + "Map: open or close the map.");
+        addHelpSection(ctx, guide, "OTHER ACTIONS",
+                "Escape: close the map or back out of a screen.\n"
+                + "2X speed: toggle the game clock speed.\n"
+                + "Info, System, Board and Hail: access the corresponding in-game actions.");
+        addHelpSection(ctx, guide, "DEFAULT AYN ODIN 2 BUTTONS",
+                "A / R2: Primary fire\n"
+                + "B / L2: Secondary fire\n"
+                + "X: Target   •   Y: Next target\n"
+                + "L1: Afterburner   •   R1: Hyper jump\n"
+                + "L3: Land   •   R3: Mouse click\n"
+                + "Start: Escape   •   Select: Map   •   Mode: Info\n"
+                + "D-pad and left stick: fly the ship");
+        addHelpSection(ctx, guide, "SETTINGS",
+                "Hold Start + Select together to open controller settings. "
+                + "Choose a controller profile and change any button binding there. "
+                + "The guide shows the factory Odin 2 defaults; your saved profile may differ.");
+
+        ScrollView scroll = new ScrollView(ctx);
+        scroll.addView(guide);
+        AlertDialog dialog = new AlertDialog.Builder(ctx)
+                .setView(scroll)
+                .setPositiveButton("CLOSE", null)
+                .create();
+        EVNovaTouchControls.styleSettingsDialog(dialog, guide, "HELP & CONTROLS");
+        dialog.show();
+    }
+
+    private static void addHelpSection(Context ctx, LinearLayout parent, String heading, String body) {
+        TextView title = new TextView(ctx);
+        title.setText(heading);
+        title.setTextSize(14);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setPadding(0, (int) (10 * ctx.getResources().getDisplayMetrics().density), 0, 0);
+        parent.addView(title);
+        TextView text = new TextView(ctx);
+        text.setText(body);
+        text.setTextSize(13);
+        text.setLineSpacing(2f, 1f);
+        text.setPadding(0, (int) (4 * ctx.getResources().getDisplayMetrics().density), 0, 0);
+        parent.addView(text);
     }
 
     /** SeekBar listener with the two unused callbacks stubbed out. */

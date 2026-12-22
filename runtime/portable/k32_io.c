@@ -170,6 +170,31 @@ static void file_close(void* f)
     vf_close((VfFile*)f);
 }
 
+/* Targeted Open Pilot diagnostics: keep the log quiet for all other game assets. */
+static uint32_t g_open_pilot_file_handle;
+
+static void log_pilot_guest_stack(Guest* g, const char* where)
+{
+    rt_log("[pilot] %s guest stack (esp=%08x ebp=%08x):", where, g->esp, g->ebp);
+    /* Show only values in the translated executable's address range; stack arguments and
+       buffers are otherwise noisy. This helps identify the game routine above the file reader. */
+    for (unsigned i = 0; i < 24; ++i) {
+        uint32_t v = rd32(g->esp + i * 4u);
+        if (v >= 0x00400000u && v < 0x00600000u)
+            rt_log(" [%u]=%08x", i, v);
+    }
+    rt_log("\n");
+}
+
+static int is_pilot_file_path(const char* path)
+{
+    size_t n = path ? strlen(path) : 0;
+    return n >= 4 && path[n - 4] == '.' &&
+           (path[n - 3] == 'p' || path[n - 3] == 'P') &&
+           (path[n - 2] == 'l' || path[n - 2] == 'L') &&
+           (path[n - 1] == 't' || path[n - 1] == 'T');
+}
+
 /* EVN_RECOMP_TRACE=1: the guest path of every file open or search that fails */
 static void trace_miss(const char* api, const char* path)
 {
@@ -189,6 +214,8 @@ static void sh_CreateFileA(Guest* g)
     uint32_t access = ARG(1), disp = ARG(4);
     if (!host_of(ARG(0), host, sizeof host))
     {
+        if (is_pilot_file_path(ARGS(0)))
+            rt_log("[pilot] CreateFile path mapping FAILED: %s\n", ARGS(0));
         trace_miss("CreateFileA", ARGS(0));
         RET(INVALID_HANDLE, 7);
     }
@@ -213,11 +240,18 @@ static void sh_CreateFileA(Guest* g)
     VfFile* f = vf_open(host, flags);
     if (!f)
     {
+        if (is_pilot_file_path(ARGS(0)))
+            rt_log("[pilot] CreateFile open FAILED: %s -> %s (error %u)\n", ARGS(0), host, (unsigned)vf_error());
         fail_plat();
         trace_miss("CreateFileA", ARGS(0));
         RET(INVALID_HANDLE, 7);
     }
     uint32_t h = k_new(K_FILE, f, file_close);
+    if (is_pilot_file_path(ARGS(0))) {
+        g_open_pilot_file_handle = h;
+        rt_log("[pilot] CreateFile OPENED: %s -> %s (handle %08x, size %lld, access %08x, disposition %u, caller %08x, outer caller %08x)\n",
+               ARGS(0), host, h, (long long)vf_size(f), access, disp, rd32(g->esp), rd32(g->esp + 56));
+    }
     gt_set_error((disp == 2 || disp == 4) && existed ? ERROR_ALREADY_EXISTS : 0);
     {
         /* EVN_FILES_TRACE=1: every file the game opens, and its handle */
@@ -242,13 +276,22 @@ static void sh_ReadFile(Guest* g)
         gt_set_error(ERROR_INVALID_HANDLE);
         RET(0, 5);
     }
+    int is_pilot = ARG(0) == g_open_pilot_file_handle && g_open_pilot_file_handle;
+    int64_t before = is_pilot ? vf_seek(f, 0, 1) : -1;
     gt_unlock(); /* file I/O may block: other guest threads run meanwhile */
     uint64_t read_t0 = rt_monotonic_ns();
     int64_t got = vf_read(f, GUEST_PTR(ARG(1)), n);
     gt_note_read(rt_monotonic_ns() - read_t0, got > 0 ? (uint64_t)got : 0);
     gt_lock();
+    int64_t after = is_pilot ? vf_seek(f, 0, 1) : -1;
     if (out)
         wr32(out, got > 0 ? (uint32_t)got : 0);
+    if (is_pilot) {
+        rt_log("[pilot] ReadFile handle %08x: offset %lld -> %lld, requested %u, returned %lld, caller %08x, outer caller %08x\n",
+               ARG(0), (long long)before, (long long)after, n, (long long)got, rd32(g->esp), rd32(g->esp + 40));
+        if (before == 0)
+            log_pilot_guest_stack(g, "first ReadFile");
+    }
     if (got < 0)
     {
         fail_plat();
@@ -297,6 +340,9 @@ static void sh_SetFilePointer(Guest* g)
         gt_set_error(pos == -1 ? ERROR_INVALID_PARAMETER : win32_error(vf_error()));
         RET(0xFFFFFFFFu, 4);
     }
+    if (ARG(0) == g_open_pilot_file_handle && g_open_pilot_file_handle)
+        rt_log("[pilot] SetFilePointer handle %08x: offset %lld, method %u -> %lld\n",
+               ARG(0), (long long)off, (unsigned)ARG(3), (long long)pos);
     if (hi_p)
         wr32(hi_p, (uint32_t)((uint64_t)pos >> 32));
     gt_set_error(0);
@@ -312,6 +358,8 @@ static void sh_GetFileSize(Guest* g)
         RET(0xFFFFFFFFu, 2);
     }
     int64_t s = vf_size(f);
+    if (ARG(0) == g_open_pilot_file_handle && g_open_pilot_file_handle)
+        rt_log("[pilot] GetFileSize handle %08x: size %lld, caller %08x\n", ARG(0), (long long)s, rd32(g->esp));
     if (ARG(1))
         wr32(ARG(1), (uint32_t)((uint64_t)s >> 32));
     gt_set_error(0);
@@ -334,6 +382,11 @@ static void sh_GetFileType(Guest* g) { RET(k_data(ARG(0), K_FILE) ? 1u : 0u, 1);
 
 static void sh_CloseHandle(Guest* g)
 {
+    if (ARG(0) == g_open_pilot_file_handle && g_open_pilot_file_handle) {
+        rt_log("[pilot] CloseHandle for selected pilot handle %08x, caller %08x, outer caller %08x\n", ARG(0), rd32(g->esp), rd32(g->esp + 12));
+        log_pilot_guest_stack(g, "CloseHandle");
+        g_open_pilot_file_handle = 0;
+    }
     if (!k_close(ARG(0)))
     {
         gt_set_error(ERROR_INVALID_HANDLE);

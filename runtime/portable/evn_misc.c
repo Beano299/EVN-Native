@@ -8,6 +8,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#ifdef __ANDROID__
+#include <jni.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_system.h>
+#endif
 
 #include "evn.h"
 #include "gthread.h"
@@ -15,6 +20,7 @@
 #include "k32.h"
 #include "kobj.h"
 #include "plat.h"
+#include "shell.h"
 #include "thunk.h"
 #include "vfile.h"
 #include "vfs.h"
@@ -416,11 +422,363 @@ static void sh_SHGetFolderPathA(Guest* g)
     RET(0, 5);
 }
 static void sh_InitCommonControls(Guest* g) { RET(0, 0); }
-/* GetOpenFileNameA(ofn): the file picker is not there yet: as if cancelled */
+#ifdef __ANDROID__
+/* SDL's Android picker calls this on the Android activity-result thread. Keep
+ * only a private copy: SDL frees the file-list strings when the callback returns. */
+typedef struct OpenPilotDialog {
+    SDL_Mutex *mutex;
+    SDL_Condition *condition;
+    int done;
+    char uri[4096];
+} OpenPilotDialog;
+
+static SDL_Mutex *g_open_pilot_mutex;
+static SDL_Condition *g_open_pilot_condition;
+
+static void SDLCALL open_pilot_result(void *userdata, const char * const *files, int filter)
+{
+    (void)filter;
+    OpenPilotDialog *d = (OpenPilotDialog *)userdata;
+    SDL_LockMutex(d->mutex);
+    d->uri[0] = 0;
+    if (files && files[0])
+        SDL_strlcpy(d->uri, files[0], sizeof d->uri);
+    d->done = 1;
+    SDL_SignalCondition(d->condition);
+    SDL_UnlockMutex(d->mutex);
+}
+
+static void SDLCALL open_pilot_show(void *userdata)
+{
+    OpenPilotDialog *d = (OpenPilotDialog *)userdata;
+    static const SDL_DialogFileFilter filters[] = { { "EV Nova pilot files", "plt" } };
+    SDL_ShowOpenFileDialog(open_pilot_result, d, NULL, filters, 1, NULL, false);
+}
+
+/* Calls a String method(String) on the activity; 0 if it failed or returned null. */
+static int open_pilot_call_string(const char *method_name, const char *arg, char *out, size_t cap)
+{
+    JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+    jobject activity = (jobject)SDL_GetAndroidActivity();
+    jclass cls = NULL;
+    jstring juri = NULL, jname = NULL;
+    jmethodID method = NULL;
+    const char *utf = NULL;
+    int ok = 0;
+
+    if (!env || !activity || !arg || !out || !cap)
+        return 0;
+    out[0] = 0;
+
+    cls = (*env)->GetObjectClass(env, activity);
+    if ((*env)->ExceptionCheck(env))
+        goto cleanup;
+    if (!cls)
+        goto cleanup;
+
+    method = (*env)->GetMethodID(env, cls, method_name,
+                                 "(Ljava/lang/String;)Ljava/lang/String;");
+    if ((*env)->ExceptionCheck(env))
+        goto cleanup;
+    if (!method)
+        goto cleanup;
+
+    juri = (*env)->NewStringUTF(env, arg);
+    if ((*env)->ExceptionCheck(env) || !juri)
+        goto cleanup;
+
+    jname = (jstring)(*env)->CallObjectMethod(env, activity, method, juri);
+    if ((*env)->ExceptionCheck(env))
+        goto cleanup;
+    if (!jname)
+        goto cleanup;
+
+    utf = (*env)->GetStringUTFChars(env, jname, NULL);
+    if ((*env)->ExceptionCheck(env) || !utf)
+        goto cleanup;
+
+    ok = SDL_strlcpy(out, utf, cap) < cap;
+
+cleanup:
+    /* Do not make further JNI calls while an exception is pending. */
+    if ((*env)->ExceptionCheck(env))
+        (*env)->ExceptionClear(env);
+    if (utf && jname)
+        (*env)->ReleaseStringUTFChars(env, jname, utf);
+    if (jname)
+        (*env)->DeleteLocalRef(env, jname);
+    if (juri)
+        (*env)->DeleteLocalRef(env, juri);
+    if (cls)
+        (*env)->DeleteLocalRef(env, cls);
+    (*env)->DeleteLocalRef(env, activity);
+    return ok;
+}
+
+/* SAF picker results are content:// URIs, not filesystem paths. SDL_IOFromFile
+ * cannot open those provider URIs; ask Android's ContentResolver to copy them. */
+static int open_pilot_copy_uri(const char *uri, const char *dest)
+{
+    JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+    jobject activity = (jobject)SDL_GetAndroidActivity();
+    jclass cls = NULL;
+    jstring juri = NULL, jdest = NULL;
+    jmethodID method = NULL;
+    jboolean copied = JNI_FALSE;
+    int ok = 0;
+
+    if (!env || !activity || !uri || !dest)
+        return 0;
+
+    cls = (*env)->GetObjectClass(env, activity);
+    if ((*env)->ExceptionCheck(env))
+        goto cleanup;
+    if (!cls)
+        goto cleanup;
+
+    method = (*env)->GetMethodID(env, cls, "copyOpenableToPath",
+                                 "(Ljava/lang/String;Ljava/lang/String;)Z");
+    if ((*env)->ExceptionCheck(env))
+        goto cleanup;
+    if (!method)
+        goto cleanup;
+
+    juri = (*env)->NewStringUTF(env, uri);
+    if ((*env)->ExceptionCheck(env) || !juri)
+        goto cleanup;
+    jdest = (*env)->NewStringUTF(env, dest);
+    if ((*env)->ExceptionCheck(env) || !jdest)
+        goto cleanup;
+
+    copied = (*env)->CallBooleanMethod(env, activity, method, juri, jdest);
+    if ((*env)->ExceptionCheck(env))
+        goto cleanup;
+    ok = copied == JNI_TRUE;
+
+cleanup:
+    /* Clear a failed lookup/allocation/call before making further JNI calls. */
+    if ((*env)->ExceptionCheck(env))
+        (*env)->ExceptionClear(env);
+    if (jdest) (*env)->DeleteLocalRef(env, jdest);
+    if (juri) (*env)->DeleteLocalRef(env, juri);
+    if (cls) (*env)->DeleteLocalRef(env, cls);
+    (*env)->DeleteLocalRef(env, activity);
+    return ok;
+}
+
+static int open_pilot_backup(const char *path, const char *directory, const char *name)
+{
+    PlatStat st;
+    if (!plat_stat(path, &st))
+        return 1; /* no existing pilot */
+    char backup_dir[1400], backup[1700];
+    snprintf(backup_dir, sizeof backup_dir, "%s/Pilot Backups", directory);
+    if (!plat_mkdir(backup_dir)) {
+        PlatStat bs;
+        if (!plat_stat(backup_dir, &bs) || !bs.is_dir)
+            return 0;
+    }
+    snprintf(backup, sizeof backup, "%s/%s.%llu.bak", backup_dir, name,
+             (unsigned long long)plat_wall_ms());
+    size_t size = 0;
+    unsigned char *data = plat_read_file(path, &size);
+    if (!data)
+        return 0;
+    PlatFile *out = plat_file_open(backup, PLAT_WRITE | PLAT_CREATE | PLAT_EXCL);
+    int ok = out && plat_file_write(out, data, (uint32_t)size) == (int64_t)size;
+    if (out) {
+        if (!plat_file_flush(out)) ok = 0;
+        plat_file_close(out);
+    }
+    free(data);
+    return ok;
+}
+
+static void open_pilot_match_case(const char *directory, char *name, size_t cap)
+{
+    PlatStat st;
+    char path[1800];
+    snprintf(path, sizeof path, "%s/%s", directory, name);
+    if (plat_stat(path, &st))
+        return; /* exact name exists */
+    PlatDir *dir = plat_dir_open(directory);
+    for (const char *e; dir && (e = plat_dir_next(dir));)
+        if (!strcasecmp(e, name)) {
+            snprintf(name, cap, "%s", e);
+            break;
+        }
+    if (dir)
+        plat_dir_close(dir);
+}
+
+static int open_pilot_select(char *guest_path, size_t guest_cap, uint32_t initial_dir)
+{
+    char dir_guest[1024], dir_host[1400], dest[1800];
+    /* The Android picker must always operate on the active edition's Pilots
+     * folder. Override can supply a valid-looking desktop initial directory
+     * which would otherwise send imported pilots to the wrong edition. */
+    if (shell_pilots_guest_path(dir_guest, sizeof dir_guest)) {
+        rt_log("[evn] Open Pilot: active edition Pilots folder '%s' (game initialDir=%08x)\\n",
+               dir_guest, initial_dir);
+    } else if (initial_dir) {
+        size_t i = 0;
+        while (i + 1 < sizeof dir_guest && rd8(initial_dir + (uint32_t)i)) {
+            dir_guest[i] = (char)rd8(initial_dir + (uint32_t)i);
+            ++i;
+        }
+        dir_guest[i] = 0;
+        if (i + 1 == sizeof dir_guest && rd8(initial_dir + (uint32_t)i))
+            return 0;
+        rt_log("[evn] Open Pilot: using game initial directory '%s'\\n", dir_guest);
+    } else {
+        rt_log("[evn] Open Pilot: active edition Pilots path unavailable\\n");
+        return 0;
+    }
+    char dir_full[1024];
+    int mapped = vfs_full_path(dir_guest, dir_full, sizeof dir_full) &&
+        vfs_host_path(dir_full, dir_host, sizeof dir_host);
+    if (!mapped) {
+        rt_log("[evn] Open Pilot: Pilots path mapping failed for '%s'\\n", dir_guest);
+        return 0;
+    }
+    rt_log("[evn] Open Pilot: destination directory '%s'\\n", dir_host);
+    snprintf(dir_guest, sizeof dir_guest, "%s", dir_full);
+    size_t dir_len = strlen(dir_guest);
+    while (dir_len > 3 && dir_guest[dir_len - 1] == '\\')
+        dir_guest[--dir_len] = 0;
+    /* List the installed pilots. The dialog blocks this thread, so release the guest lock.
+     * "" means the player wants to browse for a file; failure means cancel. */
+    char name[512];
+    gt_unlock();
+    int chosen = open_pilot_call_string("choosePilot", dir_host, name, sizeof name);
+    gt_lock();
+    if (!chosen)
+        return 0;
+    int browse = !name[0];
+
+    if (browse) {
+        if (!g_open_pilot_mutex) g_open_pilot_mutex = SDL_CreateMutex();
+        if (!g_open_pilot_condition) g_open_pilot_condition = SDL_CreateCondition();
+        if (!g_open_pilot_mutex || !g_open_pilot_condition)
+            return 0;
+
+        OpenPilotDialog d = { g_open_pilot_mutex, g_open_pilot_condition, 0, { 0 } };
+        if (!SDL_RunOnMainThread(open_pilot_show, &d, false))
+            return 0;
+
+        /* GetOpenFileNameA runs under the guest lock. Release it while Android's
+         * document UI is open so renderer and other guest threads remain schedulable. */
+        SDL_LockMutex(d.mutex);
+        gt_unlock();
+        while (!d.done)
+            SDL_WaitCondition(d.condition, d.mutex);
+        SDL_UnlockMutex(d.mutex);
+        gt_lock();
+        if (!d.uri[0])
+            return 0;
+
+        rt_log("[evn] Open Pilot: URI returned (%u chars)\\n", (unsigned)strlen(d.uri));
+        if (!open_pilot_call_string("getOpenableDisplayName", d.uri, name, sizeof name)) {
+            rt_log("[evn] Open Pilot: Android display-name lookup failed\\n");
+            return 0;
+        }
+        rt_log("[evn] Open Pilot: display name '%s'\\n", name);
+        if (strchr(name, '/') || strchr(name, '\\') || strchr(name, ':') ||
+            !strcasecmp(name, ".") || !strcasecmp(name, ".."))
+            return 0;
+        size_t name_len = strlen(name);
+        if (name_len < 5 || strcasecmp(name + name_len - 4, ".plt"))
+            return 0;
+
+        /* The game treats names as Windows does: reuse a save that differs only in case. */
+        open_pilot_match_case(dir_host, name, sizeof name);
+        snprintf(dest, sizeof dest, "%s/%s", dir_host, name);
+        char temp[1800];
+        snprintf(temp, sizeof temp, "%s.open-%llu.tmp", dest, (unsigned long long)plat_wall_ms());
+        if (!open_pilot_copy_uri(d.uri, temp)) {
+            plat_unlink(temp);
+            rt_log("[evn] Open Pilot: Android ContentResolver could not copy selected document\\n");
+            return 0;
+        }
+        PlatStat copied_stat;
+        if (!plat_stat(temp, &copied_stat) || !copied_stat.size) {
+            plat_unlink(temp);
+            rt_log("[evn] Open Pilot: Android copy is missing or empty\\n");
+            return 0;
+        }
+        if (!open_pilot_backup(dest, dir_host, name)) {
+            plat_unlink(temp);
+            rt_log("[evn] Open Pilot: existing pilot backup failed\\n");
+            return 0;
+        }
+        if (!plat_rename(temp, dest)) {
+            plat_unlink(temp);
+            rt_log("[evn] Open Pilot: could not move copied pilot into the edition folder\\n");
+            return 0;
+        }
+        rt_log("[evn] Open Pilot: copied selected document to '%s'\\n", dest);
+
+    }
+
+    size_t len = strlen(name);
+    PlatStat installed;
+    snprintf(dest, sizeof dest, "%s/%s", dir_host, name);
+    if (len < 5 || strcasecmp(name + len - 4, ".plt") || strchr(name, '/') ||
+        !plat_stat(dest, &installed) || installed.is_dir)
+        return 0;
+
+    /* The name from Android is UTF-8; the guest reads code page 1252. */
+    char guest_name[512];
+    vfs_guest_name(name, guest_name, sizeof guest_name);
+    int n = snprintf(guest_path, guest_cap, "%s\\%s", dir_guest, guest_name);
+    rt_log("[evn] Open Pilot: returning guest path '%s' (length %d)\\n", guest_path, n);
+    return n > 0 && (size_t)n < guest_cap;
+}
+#endif
+
 static void sh_GetOpenFileNameA(Guest* g)
 {
-    rt_log("[evn] GetOpenFileNameA: no file picker yet (cancelled)\n");
+    (void)g;
+    uint32_t ofn = ARG(0);
+    if (!ofn || rd32(ofn) < 60) {
+        rt_log("[evn] GetOpenFileNameA: invalid OPENFILENAMEA (cancelled)\\n");
+        RET(0, 1);
+    }
+    uint32_t file = rd32(ofn + 28), cap = rd32(ofn + 32);
+    uint32_t initial_dir = rd32(ofn + 44);
+    /* Record the guest-side caller so we can compare which editions actually reach
+     * the common Windows pilot dialog API. This is diagnostic only. */
+    rt_log("[evn] GetOpenFileNameA caller=%08x esp=%08x ofn=%08x initialDir=%08x flags=%08x\\n",
+           rd32(g->esp), g->esp, ofn, initial_dir, rd32(ofn + 52));
+    for (unsigned i = 1; i < 12; ++i) {
+        uint32_t frame = rd32(g->esp + i * 4u);
+        if (frame >= 0x00400000u && frame < 0x00600000u)
+            rt_log("[evn] GetOpenFileNameA stack[%u]=%08x\\n", i, frame);
+    }
+    if (!file || !cap) {
+        rt_log("[evn] GetOpenFileNameA: missing output buffer (cancelled)\\n");
+        RET(0, 1);
+    }
+#ifdef __ANDROID__
+    char selected[2048];
+    if (!open_pilot_select(selected, sizeof selected, initial_dir) || strlen(selected) + 1 > cap) {
+        rt_log("[evn] GetOpenFileNameA: picker cancelled or selection could not be loaded\\n");
+        RET(0, 1);
+    }
+    put_str(file, cap, selected);
+    const char *base = strrchr(selected, '\\');
+    uint32_t offset = (uint32_t)(base ? base + 1 - selected : 0);
+    const char *dot = strrchr(selected, '.');
+    wr16(ofn + 56, (uint16_t)offset);
+    wr16(ofn + 58, (uint16_t)(dot ? dot - selected + 1 : 0));
+    rt_log("[evn] GetOpenFileNameA: selected %s (capacity %u, file offset %u, extension offset %u)\\n",
+           selected, cap, offset, (unsigned)(dot ? dot - selected + 1 : 0));
+    RET(1, 1);
+#else
+    (void)g;
+    rt_log("[evn] GetOpenFileNameA: Android picker unavailable on this platform\\n");
     RET(0, 1);
+#endif
 }
 static void sh_CommDlgExtendedError(Guest* g) { RET(0, 0); }
 /* cnc-ddraw's export: whether its output is windowed (it is: our window, scaled) */

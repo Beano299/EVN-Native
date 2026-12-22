@@ -326,9 +326,17 @@ static uint32_t call_wndproc(Wnd* w, uint32_t msg, uint32_t wp, uint32_t lp)
     static int log = -1;
     if (log < 0)
         log = getenv("EVN_MSGLOG") != NULL;
-    if (log && ((msg >= 0x100 && msg <= 0x109) || (msg >= 0x200 && msg <= 0x20A) || msg == 0x06 || msg == 0x1C || msg == 0x07 ||
-                msg == 0x08))
-        rt_log("[user32] message %04x (%08x, %08x) to %08x through %d subclasses = %08x\n", msg, wp, lp, w->hwnd, w->nsub, r);
+    /* A menu click is the useful starting point for tracing the game's own Open Pilot action.
+     * Always record button down/up with the actual guest procedure addresses; EVN_MSGLOG additionally
+     * records the full keyboard/mouse stream when requested. */
+    if ((msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP) ||
+        (log && ((msg >= 0x100 && msg <= 0x109) || (msg >= 0x200 && msg <= 0x20A) ||
+                 msg == 0x06 || msg == 0x1C || msg == 0x07 || msg == 0x08))) {
+        rt_log("[user32] message %04x (%08x, %08x) hwnd=%08x wndproc=%08x subclasses=%d result=%08x\\n",
+               msg, wp, lp, w->hwnd, w->wndproc, w->nsub, r);
+        for (int i = 0; i < w->nsub; ++i)
+            rt_log("[user32]   subclass[%d] proc=%08x id=%08x\\n", i, w->sub[i].proc, w->sub[i].id);
+    }
     return r;
 }
 
@@ -730,8 +738,8 @@ static void pres_draw(void)
     {
 #if defined(__ANDROID__)
         /* The title menu can create its own 4:3 game window without requesting
-         * fullscreen. On Android make that window cover the landscape display;
-         * the presenter below stretches the menu to the full screen. */
+         * fullscreen. On Android use the whole display, but preserve the game's
+         * proportions in the presenter so wide or unusual screens cannot distort it. */
         SDL_SetWindowFullscreenMode(w->sdl, NULL);
         if (SDL_SetWindowFullscreen(w->sdl, true))
             SDL_SyncWindow(w->sdl);
@@ -760,19 +768,14 @@ static void pres_draw(void)
             return;
         }
         g_pres.tw = g_pres.w, g_pres.th = g_pres.h;
-        #if defined(__ANDROID__)
-        /* Android phones and handhelds are landscape-first: use the whole display for the
-         * original game's interface instead of leaving large letterbox bars around it. */
-        SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_STRETCH);
-#else
+        /* Keep the original game's aspect ratio on every platform. SDL scales the
+         * frame to fit the available display and letterboxes only when the ratios differ. */
         SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-#endif
     }
-    /* Android may enter fullscreen after the presenter/texture was first created. Reapply
-     * the presentation on every frame so SDL recalculates the full-screen destination after
-     * the window changes size; otherwise the original 4:3 menu can remain letterboxed. */
+    /* Android can enter fullscreen after the presenter is first created. Reapply the
+     * aspect-preserving presentation so SDL recalculates the fitted destination rectangle. */
 #if defined(__ANDROID__)
-    SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_STRETCH);
+    SDL_SetRenderLogicalPresentation(g_pres.r, g_pres.w, g_pres.h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 #endif
     /* enlarged (the game's 1920 on a Retina screen's 3840, say): sharp pixels, as on the game's own
      * screen, not smoothed; shrunk (a small window): smoothed */
@@ -783,6 +786,16 @@ static void pres_draw(void)
         int up = ow >= g_pres.w && oh >= g_pres.h;
         SDL_SetTextureScaleMode(g_pres.tex, up ? SDL_SCALEMODE_PIXELART : SDL_SCALEMODE_LINEAR);
         g_pres.ow = ow, g_pres.oh = oh, g_pres.scaled = g_pres.tex;
+        int ww = 0, wh = 0, wpw = 0, wph = 0, lw = 0, lh = 0;
+        SDL_FRect dst = { 0, 0, 0, 0 };
+        SDL_RendererLogicalPresentation presentation = SDL_LOGICAL_PRESENTATION_DISABLED;
+        SDL_GetWindowSize(g_pres.win, &ww, &wh);
+        SDL_GetWindowSizeInPixels(g_pres.win, &wpw, &wph);
+        SDL_GetRenderLogicalPresentation(g_pres.r, &lw, &lh, &presentation);
+        SDL_GetRenderLogicalPresentationRect(g_pres.r, &dst);
+        rt_log("[present] frame %d x %d; output %d x %d px; window %d x %d pt / %d x %d px; logical %d x %d mode %d; destination %.1f,%.1f %.1f x %.1f\n",
+               g_pres.w, g_pres.h, ow, oh, ww, wh, wpw, wph, lw, lh, (int)presentation,
+               dst.x, dst.y, dst.w, dst.h);
         rt_log("[present] %d x %d drawn into %d x %d pixels (%s)\n", g_pres.w, g_pres.h, ow, oh,
                ow == g_pres.w && oh == g_pres.h ? "one to one" : up ? "enlarged, sharp" : "shrunk, smoothed");
     }
@@ -1698,7 +1711,8 @@ static int show_window(Wnd* w, int show)
             }
 #endif
             SDL_RaiseWindow(w->sdl);
-            SDL_StartTextInput(w->sdl);
+            /* Text entry is activated explicitly from Android controls when needed.
+               Starting it for every visible game window opens the IME at launch. */
         }
         call_wndproc(w, WM_SHOWWINDOW, 1, 0);
         call_wndproc(w, WM_ACTIVATEAPP, 1, 0);
@@ -2874,8 +2888,12 @@ static void sh_KillTimer(Guest* g) { RET(1, 2); }
  * -1, Windows' failure, and says where it came from, so the game goes on rather than stopping. */
 static void sh_DialogBoxIndirectParamA(Guest* g)
 {
-    rt_log("[recomp] DialogBoxIndirectParamA from %08x: dialogs from templates aren't shown; answered -1\n",
-           rd32(g->esp));
+    /* Keep this diagnostic explicit: it lets us identify which guest dialog is being
+     * requested (template, owner, procedure and caller) before implementing a dialog
+     * manager or wiring a specific Android document-picker flow. */
+    rt_log("[recomp] DialogBoxIndirectParamA caller=%08x hinst=%08x template=%08x parent=%08x proc=%08x param=%08x; not displayed, returning -1\n",
+           rd32(g->esp), rd32(g->esp + 4), rd32(g->esp + 8), rd32(g->esp + 12),
+           rd32(g->esp + 16), rd32(g->esp + 20));
     RET(0xFFFFFFFFu, 5);
 }
 

@@ -498,6 +498,19 @@ static void DD_GetDeviceState(Guest* g)
         int32_t v[3];
         uint8_t b[8];
         input_mouse(&v[0], &v[1], &v[2], b, 1);
+        /* Trace the game's DirectInput mouse path. The title menus poll DirectInput;
+         * Win32 window-procedure tracing alone can miss their clicks. */
+        static uint8_t last_logged_buttons;
+        uint8_t logged_buttons = 0;
+        for (int i = 0; i < 8; ++i)
+            if (b[i] & 0x80)
+                logged_buttons |= (uint8_t)(1u << i);
+        if (logged_buttons != last_logged_buttons)
+        {
+            rt_log("[dinput] mouse buttons: %02x -> %02x\\n",
+                   last_logged_buttons, logged_buttons);
+            last_logged_buttons = logged_buttons;
+        }
         memset(out, 0, n);
         memcpy(out, v, n < 12 ? n : 12);
         if (n > 12)

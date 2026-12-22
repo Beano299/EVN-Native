@@ -507,6 +507,7 @@ static void pict_from(const char* path)
 
 /* the status bar's art, mirrored, for the side panel: PICT ïntf names, at ui_scale */
 static char g_files_guest[300], g_plugins_guest[300];
+static char g_pilots_guest[512];
 /* the game's data files, then the plug-ins chosen (a TC's: g_files_guest and g_plugins_guest) */
 static void each_game_rez(const char* game_guest, void (*fn)(const char* path))
 {
@@ -521,6 +522,11 @@ static void each_game_rez(const char* game_guest, void (*fn)(const char* path))
 }
 
 static int dark(uint32_t p) { return ((p >> 16) & 255) + ((p >> 8) & 255) + (p & 255) < 60; }
+
+/* Keep the keyboard shortcut through nested title dialogs such as New Pilot. */
+#if defined(__ANDROID__)
+static int title_menu_active;
+#endif
 
 /* the art's last box, found down its middle column from the bottom: the edge (lit), then black inside */
 static void find_stretch(void)
@@ -1337,6 +1343,14 @@ static int tc_asked(char* out, size_t n, char* name, size_t nn)
  * (a zip of the TC's folder) */
 static int tc_in(const char* d, char* out, size_t n, int depth)
 {
+    /* An imported edition ZIP is normally extracted directly into its own
+     * edition folder. Check that folder itself before searching child folders:
+     * Classic and Override both place Nova Files and their .nplay at this level. */
+    if (is_tc(d))
+    {
+        snprintf(out, n, "%s", d);
+        return 1;
+    }
     VfDir* dir = vf_dir_open(d);
     if (!dir)
         return 0;
@@ -1404,6 +1418,7 @@ static void seed_pilots(const char* pilots)
 static void ed_setup(const char* game_guest)
 {
     char d[1100], g[300];
+    snprintf(g_pilots_guest, sizeof g_pilots_guest, "%s\\Pilots", game_guest);
     snprintf(g, sizeof g, "%s\\Nova Plug-ins", game_guest);
     snprintf(g_files_guest, sizeof g_files_guest, "%s", game_guest);
     snprintf(g_plugins_guest, sizeof g_plugins_guest, "%s", game_guest);
@@ -1454,7 +1469,8 @@ static void ed_setup(const char* game_guest)
             for (int i = 0; i < ed.navail; ++i) /* a new TC edition: its own plug-ins, as CE loads them */
                 ed.chosen[i] = !strcmp(ed.src[i], ed.tc_plugins);
         ed_mount(g);
-        snprintf(g, sizeof g, "%s\\Pilots", root);
+        snprintf(g_pilots_guest, sizeof g_pilots_guest, "%s\\Pilots", root);
+        snprintf(g, sizeof g, "%s", g_pilots_guest);
         snprintf(d, sizeof d, "%s/Pilots", ed.dir);
         vfs_mount(g, d);
         ed.on = 1;
@@ -1468,6 +1484,14 @@ static void ed_setup(const char* game_guest)
         ed_scan_add(d);
     for (int i = 0; i < ed.navail; ++i)
         ed.chosen[i] = 1;
+}
+
+int shell_pilots_guest_path(char* path, size_t capacity)
+{
+    if (!path || !capacity || !g_pilots_guest[0])
+        return 0;
+    int n = snprintf(path, capacity, "%s", g_pilots_guest);
+    return n > 0 && (size_t)n < capacity;
 }
 
 static void ed_restart(void)
@@ -1809,17 +1833,21 @@ static void show(void)
                             ((glow / 2u) << 16) | ((glow / 2u) << 8) | (glow / 2u + 4u);
                 }
 
-                /* Fit the complete title screen to the display without
-                 * distorting its artwork; the unused sides show the stars. */
-                float scale_x = (float)sw / (float)sh.cw;
-                float scale_y = (float)shh / (float)sh.ch;
-                float scale = scale_x < scale_y ? scale_x : scale_y;
-                int dw = (int)((float)sh.cw * scale + 0.5f);
-                int dh = (int)((float)sh.ch * scale + 0.5f);
-                if (dw < 1) dw = 1;
-                if (dh < 1) dh = 1;
-                int dx = ((int)sw - dw) / 2;
-                int dy = ((int)shh - dh) / 2;
+                /* Fill the landscape display with the title menu so its options are
+                 * readable on handheld screens. Keep non-title splash screens aspect-fitted. */
+                int dw = (int)sw, dh = (int)shh, dx = 0, dy = 0;
+                if (sh.screen != SCR_MENU && !title_menu_active)
+                {
+                    float scale_x = (float)sw / (float)sh.cw;
+                    float scale_y = (float)shh / (float)sh.ch;
+                    float scale = scale_x < scale_y ? scale_x : scale_y;
+                    dw = (int)((float)sh.cw * scale + 0.5f);
+                    dh = (int)((float)sh.ch * scale + 0.5f);
+                    if (dw < 1) dw = 1;
+                    if (dh < 1) dh = 1;
+                    dx = ((int)sw - dw) / 2;
+                    dy = ((int)shh - dh) / 2;
+                }
                 for (int y = 0; y < dh; ++y)
                 {
                     uint32_t sy = (uint32_t)((uint64_t)y * (uint32_t)sh.ch / (uint32_t)dh);
@@ -2045,6 +2073,17 @@ void shell_flip(Guest* g)
                 screen = SCR_OTHER;
             break;
         }
+#if defined(__ANDROID__)
+    /* New Pilot and other title dialogs can look like SCR_OTHER in the stack
+     * trace. Latch title state once reached; only gameplay clears the shortcut. */
+    int was_title_menu_active = title_menu_active;
+    if (screen == SCR_MENU)
+        title_menu_active = 1;
+    else if (screen == SCR_PLAY)
+        title_menu_active = 0;
+    if (title_menu_active != was_title_menu_active)
+        SDL_SendAndroidMessage(0x8001u, title_menu_active ? 1 : 0);
+#endif
     if (screen != sh.screen)
     {
         rt_log("[shell] screen: %s\n", screen == SCR_MENU ? "main menu" : screen == SCR_PLAY ? "the game" : "other");

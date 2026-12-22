@@ -19,9 +19,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
-import android.widget.ArrayAdapter;
-import android.widget.Spinner;
-import android.widget.AdapterView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -75,7 +72,8 @@ public final class EVNovaTouchControls extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseIntArray heldKeys=new SparseIntArray();
     private final SharedPreferences prefs;
-    private boolean controlsVisible,editMode,autoHideForGamepad,autoHiddenForGamepad,speedModeEnabled;
+    private boolean controlsVisible,editMode,autoHideForGamepad,autoHiddenForGamepad,speedModeEnabled,snapToGrid;
+    private int snapGridDp=24;
     private int opacity,mode,selectedControl=FIRE;
     private int togglePointer=-1,settingsPointer=-1,stickPointer=-1,dragPointer=-1,dragControl=NONE;
     private int stickMask=0;
@@ -86,6 +84,8 @@ public final class EVNovaTouchControls extends View {
         instance=this;
         prefs=context.getSharedPreferences("evnova_touch_controls",Context.MODE_PRIVATE);
         speedModeEnabled=false;
+        snapToGrid=prefs.getBoolean("snap_to_grid",true);
+        snapGridDp=prefs.getInt("snap_grid_dp",24);
         controlsVisible=prefs.getBoolean("visible",true);
         extendRouteEnabled=prefs.getBoolean("extend_route_enabled",false);
         autoHideForGamepad=prefs.getBoolean("auto_hide_gamepad",true);
@@ -98,9 +98,21 @@ public final class EVNovaTouchControls extends View {
         boolean migrateLandBetweenSecondaryJump=prefs.getInt("land_between_secondary_jump_version",0)<1;
         boolean migrateLandscapeZones=prefs.getInt("landscape_zones_version",0)<1;
         boolean migrateReferenceLayout=prefs.getInt("reference_layout_version",0)<1;
+        boolean migrateTopRowLayout=prefs.getInt("top_row_layout_version",0)<1;
+        boolean migrateTopRowLayoutV2=prefs.getInt("top_row_layout_version",0)<2;
+        boolean migrateSavedControlDefaults=prefs.getInt("saved_control_defaults_version",0)<1;
         for(int c=1;c<=18;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
-            scales[c]=prefs.getFloat("scale_"+c,1f);
+            scales[c]=prefs.getFloat("scale_"+c,defaultScale(c));
+        }
+        if(migrateSavedControlDefaults){
+            // Restore the established landscape layout and button sizes on existing installs.
+            SharedPreferences.Editor e=prefs.edit();
+            for(int c=1;c<=18;c++){
+                px[c]=-1f;py[c]=-1f;scales[c]=defaultScale(c);
+                e.remove("x_"+c).remove("y_"+c).putFloat("scale_"+c,scales[c]);
+            }
+            e.putInt("saved_control_defaults_version",1).apply();
         }
         if(migrateAnalogueDefault){
             mode=MODE_STICK;
@@ -158,6 +170,26 @@ public final class EVNovaTouchControls extends View {
             }
             e.putInt("reference_layout_version",1).apply();
         }
+        if(migrateTopRowLayout){
+            // Match the requested five-button navigation row on existing installs.
+            int[] row={ESC,SPEED,MAP,INFO,BOARD};
+            SharedPreferences.Editor e=prefs.edit();
+            for(int c:row){
+                px[c]=-1f;py[c]=-1f;scales[c]=.65f;
+                e.remove("x_"+c).remove("y_"+c).putFloat("scale_"+c,.65f);
+            }
+            int[] secondary={SYSTEM,HAIL};
+            for(int c:secondary){px[c]=-1f;py[c]=-1f;e.remove("x_"+c).remove("y_"+c);}
+            e.putInt("top_row_layout_version",1).apply();
+        }
+        if(migrateTopRowLayoutV2){
+            // Match the supplied reference: all seven shortcuts share one row.
+            int[] row={ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
+            SharedPreferences.Editor e=prefs.edit();
+            for(int c:row){px[c]=-1f;py[c]=-1f;scales[c]=.65f;
+                e.remove("x_"+c).remove("y_"+c).putFloat("scale_"+c,.65f);}
+            e.putInt("top_row_layout_version",2).apply();
+        }
         setFocusable(false);setClickable(true);setLayerType(View.LAYER_TYPE_HARDWARE,null);
     }
 
@@ -175,7 +207,8 @@ public final class EVNovaTouchControls extends View {
     }
 
     private boolean isShortcut(int control){
-        return control==ESC||control==SPEED||control==MAP||control==INFO||control==SYSTEM||control==BOARD||control==HAIL;
+        return control==ESC||control==SPEED||control==MAP||control==INFO
+                ||control==SYSTEM||control==BOARD||control==HAIL;
     }
 
     private int hitShortcuts(float x,float y){
@@ -195,14 +228,10 @@ public final class EVNovaTouchControls extends View {
             case LEFT:return w*.075f;
             case RIGHT:return w*.225f;
             case AFTERBURNER:return w*.32f;
-            // Top shortcut row follows the supplied reference screenshot.
-            case ESC:return w*.22f;
-            case SPEED:return w*.31f;
-            case MAP:return w*.40f;
-            case INFO:return w*.49f;
-            case SYSTEM:return w*.58f;
-            case BOARD:return w*.67f;
-            case HAIL:return w*.76f;
+            // Seven shortcuts use the available strip immediately left of the
+            // settings/overlay controls, so they remain evenly spaced on phones too.
+            case ESC:case SPEED:case MAP:case INFO:case SYSTEM:case BOARD:case HAIL:
+                return shortcutCenterX(c);
             // Lower-right actions grouped inside the playable area, clear of the HUD.
             case LAND:return w*.78f;
             case SECONDARY:return w*.85f;
@@ -240,17 +269,51 @@ public final class EVNovaTouchControls extends View {
             default:return dp(29);
         }
     }
+    private float defaultScale(int c){
+        if(c==ESC||c==SPEED||c==MAP||c==INFO||c==SYSTEM||c==BOARD||c==HAIL)return .65f;
+        if(c==SECONDARY||c==LAND||c==HYPER)return .78f;
+        return 1f;
+    }
     private boolean rectangular(int c){return c==ESC||c==SPEED||c==MAP||c==INFO||c==SYSTEM||c==BOARD||c==HAIL;}
     private boolean hitControl(float x,float y,int c){
         float cx=cx(c),cy=cy(c),r=radius(c);
         if(rectangular(c))return Math.abs(x-cx)<=r*1.45f&&Math.abs(y-cy)<=r*.78f;
         return inside(x,y,cx,cy,r);
     }
-    private float radius(int c){return baseRadius(c)*Math.max(.65f,Math.min(2.0f,scales[c]));}
+    private int shortcutIndex(int c){
+        switch(c){case ESC:return 0;case SPEED:return 1;case MAP:return 2;case INFO:return 3;
+            case SYSTEM:return 4;case BOARD:return 5;case HAIL:return 6;default:return -1;}
+    }
+    private float shortcutRightEdge(){
+        float toggleWidth=Math.max(dp(48),getWidth()*.12f);
+        float cogWidth=Math.max(dp(18),getWidth()*.042f);
+        float toggleLeft=getWidth()-dp(10)-toggleWidth;
+        return toggleLeft-dp(8)-cogWidth-dp(22);
+    }
+    private float shortcutCenterX(int c){
+        int index=shortcutIndex(c);
+        float r=baseRadius(c)*Math.max(.30f,Math.min(2.0f,scales[c]));
+        float left=getWidth()*.22f;
+        float right=shortcutRightEdge();
+        float step=Math.max(dp(8),(right-left)/6f)*.92f;
+        float inset=((right-left)-step*6f)/2f;
+        return left+inset+step*index;
+    }
+    private float radius(int c){
+        float r=baseRadius(c)*Math.max(.30f,Math.min(2.0f,scales[c]));
+        if(isShortcut(c)){
+            float step=Math.max(dp(8),(shortcutRightEdge()-getWidth()*.22f)/6f);
+            r=Math.min(r,step/2.9f*.92f);
+        }
+        return r;
+    }
     private void saveControl(int c){prefs.edit().putFloat("x_"+c,px[c]).putFloat("y_"+c,py[c]).putFloat("scale_"+c,scales[c]).apply();}
     private void resetLayout(){
         SharedPreferences.Editor e=prefs.edit();
-        for(int c=1;c<=18;c++){px[c]=-1;py[c]=-1;scales[c]=1f;e.remove("x_"+c).remove("y_"+c).remove("scale_"+c);}
+        for(int c=1;c<=18;c++){
+            px[c]=-1f;py[c]=-1f;scales[c]=defaultScale(c);
+            e.remove("x_"+c).remove("y_"+c).putFloat("scale_"+c,scales[c]);
+        }
         e.apply();invalidate();
     }
     private int keyFor(int c){
@@ -299,60 +362,100 @@ public final class EVNovaTouchControls extends View {
         for(int i=0;i<bits.length;i++)if((stickMask&bits[i])!=0)SDLActivity.onNativeKeyUp(keyFor(controls[i]));
         stickMask=0;stickPointer=-1;
     }
-    /** Shared command-deck styling for every in-game Android settings panel. */
+    /** Shared command-deck frame for in-game Android settings.
+     * The cyan frame and heading stay fixed; only the settings content scrolls. */
     static void styleSettingsDialog(AlertDialog dialog, LinearLayout panel, String heading) {
         Context context = panel.getContext();
         float density = context.getResources().getDisplayMetrics().density;
-        int pad = (int) (18 * density + 0.5f);
+        int width = context.getResources().getDisplayMetrics().widthPixels;
+        int height = context.getResources().getDisplayMetrics().heightPixels;
+        int framePad = (int) (10 * density + 0.5f);
+        // The previous 34dp header plus top/bottom padding clipped the cyan
+        // heading in both Android Control Settings and Gamepad Configuration.
+        int headerHeight = (int) (48 * density + 0.5f);
+
+        // Detach the settings content from any old ScrollView. Previously the
+        // border was part of that scrolling child, so it disappeared while users
+        // moved through long gamepad/control lists.
+        android.view.ViewParent oldParent = panel.getParent();
+        if (oldParent instanceof ViewGroup) ((ViewGroup) oldParent).removeView(panel);
+        panel.setBackgroundColor(Color.TRANSPARENT);
+        styleSettingsViews(panel, density);
+
+        LinearLayout frame = new LinearLayout(context);
+        frame.setOrientation(LinearLayout.VERTICAL);
+        frame.setPadding(framePad, framePad, framePad, framePad);
         GradientDrawable surface = new GradientDrawable();
         surface.setColor(0xFF071A2D);
         surface.setCornerRadius(12 * density);
         surface.setStroke((int) (2 * density + 0.5f), 0xFF20C9F5);
-        panel.setBackground(surface);
-        panel.setPadding(pad, (int) (10 * density), pad, (int) (10 * density));
-
-        styleSettingsViews(panel, density);
+        frame.setBackground(surface);
 
         TextView header = new TextView(context);
         header.setText(heading);
         header.setTextColor(0xFF75DDFB);
-        header.setTextSize(17);
+        header.setTextSize(20);
         header.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         header.setLetterSpacing(0.08f);
         header.setGravity(Gravity.CENTER);
-        header.setPadding(0, (int) (4 * density), 0, (int) (12 * density));
-        panel.addView(header, 0, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * density)));
+        header.setSingleLine(true);
+        header.setIncludeFontPadding(false);
+        header.setPadding(0, 0, 0, 0);
+        frame.addView(header, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, headerHeight));
 
-        dialog.getWindow();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = context.getResources().getDisplayMetrics().widthPixels;
-            int height = context.getResources().getDisplayMetrics().heightPixels;
-            dialog.getWindow().setLayout(Math.min(width - (int) (28 * density),
-                    (int) (680 * density)), Math.min((int) (height * 0.84f),
-                    (int) (760 * density)));
-        }
-        Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        Button cancel = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-        if (save != null) {
-            save.setTextColor(0xFF75DDFB);
-            save.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        }
-        if (cancel != null) {
-            cancel.setTextColor(0xFFB9D5E8);
-        }
+        // Reserve room for Android's dialog action buttons, especially in landscape.
+        int maxFrameHeight = Math.min((int) (height * 0.84f), (int) (900 * density));
+        int maxScrollHeight = Math.max((int) (20 * density),
+                maxFrameHeight - framePad * 2 - headerHeight - (int) (48 * density));
+        int contentWidth = Math.max(1, Math.min(width - (int) (56 * density),
+                (int) (680 * density)) - framePad * 2);
+        panel.measure(View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int contentHeight = Math.max((int) (48 * density), panel.getMeasuredHeight());
+
+        ScrollView scroll = new ScrollView(context);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        scroll.addView(panel, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        int scrollHeight = Math.min(contentHeight, maxScrollHeight);
+        frame.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, scrollHeight));
+
+        dialog.setView(frame);
+        final int dialogWidth = Math.min(width - (int) (28 * density), (int) (680 * density));
+        final int dialogHeight = Math.min(height - (int) (8 * density),
+                framePad * 2 + headerHeight + scrollHeight + (int) (48 * density));
+        dialog.setOnShowListener(visible -> {
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                dialog.getWindow().setLayout(dialogWidth, dialogHeight);
+            }
+            Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            Button cancel = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+            if (save != null) {
+                save.setTextColor(0xFF75DDFB);
+                save.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            }
+            if (cancel != null) cancel.setTextColor(0xFFB9D5E8);
+        });
     }
 
     private static void styleSettingsViews(View view, float density) {
         if (view instanceof android.widget.CompoundButton) {
             android.widget.CompoundButton choice = (android.widget.CompoundButton) view;
             choice.setTextColor(0xFFDCECF7);
+            choice.setTextSize(18);
+            choice.setMinHeight((int) (48 * density + 0.5f));
             choice.setButtonTintList(ColorStateList.valueOf(0xFF42CFFF));
         } else if (view instanceof Button) {
             Button button = (Button) view;
             button.setAllCaps(false);
             button.setTextColor(0xFFEAF8FF);
+            button.setTextSize(17);
+            button.setMinHeight((int) (48 * density + 0.5f));
             GradientDrawable background = new GradientDrawable();
             background.setColor(0xFF103653);
             background.setCornerRadius(8 * density);
@@ -371,9 +474,11 @@ public final class EVNovaTouchControls extends View {
             }
         } else if (view instanceof TextView) {
             ((TextView) view).setTextColor(0xFFDCECF7);
+            ((TextView) view).setTextSize(18);
         }
         if (view instanceof SeekBar) {
             SeekBar seek = (SeekBar) view;
+            seek.setMinimumHeight((int) (44 * density + 0.5f));
             seek.setProgressTintList(ColorStateList.valueOf(0xFF20C9F5));
             seek.setThumbTintList(ColorStateList.valueOf(0xFF75DDFB));
         }
@@ -385,13 +490,13 @@ public final class EVNovaTouchControls extends View {
         }
     }
 
-    /** Launcher-styled confirmation shown before leaving the current flight. */
+    /** Restart the selected edition at its title menu without leaving the game launcher. */
     private void showLauncherConfirmation(){
         LinearLayout confirmPanel=new LinearLayout(getContext());
         confirmPanel.setOrientation(LinearLayout.VERTICAL);
         confirmPanel.setPadding(dpInt(18),dpInt(14),dpInt(18),dpInt(14));
         TextView message=new TextView(getContext());
-        message.setText("Leave the current flight and return to the game launcher?");
+        message.setText("Leave the current game and return to the Escape Velocity launcher?");
         message.setTextColor(0xFFDCECF7);
         message.setTextSize(15);
         message.setGravity(Gravity.CENTER);
@@ -401,16 +506,36 @@ public final class EVNovaTouchControls extends View {
         AlertDialog confirm=new AlertDialog.Builder(getContext())
             .setView(confirmPanel)
             .setNegativeButton("CANCEL",null)
-            .setPositiveButton("RETURN", (d,w)->{
-                if(getContext() instanceof android.app.Activity){
-                    android.app.Activity a=(android.app.Activity)getContext();
-                    Intent i=new Intent(a,ImportActivity.class);
-                    i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                    a.startActivity(i);a.finish();
-                }
+            .setPositiveButton("RETURN TO LAUNCHER", (d,w)->{
+                if(getContext() instanceof android.app.Activity)
+                    ((android.app.Activity)getContext()).finish();
             }).create();
-        confirm.show();
         styleSettingsDialog(confirm,confirmPanel,"RETURN TO LAUNCHER?");
+        confirm.show();
+    }
+
+    /** Launcher-styled confirmation shown before closing the game. */
+    private void showQuitConfirmation(){
+        LinearLayout confirmPanel=new LinearLayout(getContext());
+        confirmPanel.setOrientation(LinearLayout.VERTICAL);
+        confirmPanel.setPadding(dpInt(18),dpInt(14),dpInt(18),dpInt(14));
+        TextView message=new TextView(getContext());
+        message.setText("Close Escape Velocity and return to Android?");
+        message.setTextColor(0xFFDCECF7);
+        message.setTextSize(15);
+        message.setGravity(Gravity.CENTER);
+        message.setPadding(dpInt(8),dpInt(8),dpInt(8),dpInt(18));
+        confirmPanel.addView(message,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        AlertDialog confirm=new AlertDialog.Builder(getContext())
+            .setView(confirmPanel)
+            .setNegativeButton("CANCEL",null)
+            .setPositiveButton("QUIT", (d,w)->{
+                if(getContext() instanceof android.app.Activity)
+                    ((android.app.Activity)getContext()).finishAffinity();
+            }).create();
+        styleSettingsDialog(confirm,confirmPanel,"QUIT GAME?");
+        confirm.show();
     }
 
     private void showSettings(){
@@ -428,36 +553,31 @@ public final class EVNovaTouchControls extends View {
         TextView editNote=new TextView(getContext());editNote.setText("Layout editor: "+(editMode?"ON":"OFF")+" — when on, drag any button to move it.");editNote.setPadding(0,dpInt(12),0,0);panel.addView(editNote);
         Button editButton=new Button(getContext());editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");editButton.setAllCaps(false);panel.addView(editButton);
         editButton.setOnClickListener(v->{editMode=!editMode;editNote.setText("Layout editor: "+(editMode?"ON":"OFF")+" — when on, drag any button to move it.");editButton.setText(editMode?"Turn layout editing off":"Turn layout editing on");});
-        TextView chooseLabel=new TextView(getContext());chooseLabel.setPadding(0,dpInt(10),0,dpInt(3));chooseLabel.setText("Choose a button to position or resize");panel.addView(chooseLabel);
-        final int[] editableControls={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
-        String[] editableNames={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Afterburner","Primary fire","Secondary fire","Target","Land","Next target","Hyper jump","Escape","2X speed","Map","Info","System","Board ship","Hail ship"};
-        Spinner controlPicker=new Spinner(getContext());
-        ArrayAdapter<String> controlAdapter=new ArrayAdapter<>(getContext(),android.R.layout.simple_spinner_item,editableNames);
-        controlAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);controlPicker.setAdapter(controlAdapter);
-        int selectedIndex=0;for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl)selectedIndex=i;
-        controlPicker.setSelection(selectedIndex);panel.addView(controlPicker);
-        TextView sizeLabel=new TextView(getContext());sizeLabel.setPadding(0,dpInt(8),0,0);panel.addView(sizeLabel);
-        SeekBar sizeSlider=new SeekBar(getContext());sizeSlider.setMax(135);panel.addView(sizeSlider);
-        Runnable refreshSize=()->{String chosenName="button";for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl){chosenName=editableNames[i];break;}sizeLabel.setText("Size of "+chosenName+": "+Math.round(scales[selectedControl]*100)+"%");sizeSlider.setProgress(Math.round((scales[selectedControl]-.65f)*100));};
-        controlPicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
-            public void onItemSelected(AdapterView<?> parent,View view,int position,long rowId){selectedControl=editableControls[position];refreshSize.run();invalidate();}
-            public void onNothingSelected(AdapterView<?> parent){}
-        });
-        sizeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int v,boolean u){scales[selectedControl]=.65f+v/100f;refreshSize.run();invalidate();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
-        Button bringIntoView=new Button(getContext());bringIntoView.setText("Bring selected button into view");bringIntoView.setAllCaps(false);panel.addView(bringIntoView);
-        bringIntoView.setOnClickListener(v->{px[selectedControl]=.5f;py[selectedControl]=.72f;invalidate();});
-        TextView sizeHint=new TextView(getContext());sizeHint.setText("You can select any control here, even if it is off-screen. Turn layout editing on to drag it after bringing it into view.");sizeHint.setTextSize(12);panel.addView(sizeHint);
-        refreshSize.run();
-        Button reset=new Button(getContext());reset.setText("Reset button positions and sizes");reset.setAllCaps(false);panel.addView(reset);
-        reset.setOnClickListener(v->new AlertDialog.Builder(getContext()).setTitle("Reset touch layout?").setMessage("Restore all buttons to their recommended positions and sizes?").setNegativeButton("Cancel",null).setPositiveButton("Reset",(d,w)->{resetLayout();}).show());
+        Button snapButton=new Button(getContext());snapButton.setAllCaps(false);
+        Runnable refreshSnapButton=()->snapButton.setText("Snap to grid: "+(snapToGrid?"ON":"OFF")+"  ›");
+        refreshSnapButton.run();panel.addView(snapButton);
+        snapButton.setOnClickListener(v->showSnapGridSettings(refreshSnapButton));
+        Button editLayoutButton=new Button(getContext());
+        editLayoutButton.setText("Position and resize buttons  ›");
+        editLayoutButton.setAllCaps(false);
+        panel.addView(editLayoutButton);
+        editLayoutButton.setOnClickListener(v->showButtonLayoutEditor());
+        Button reset=new Button(getContext());reset.setText("Reset touch layout");reset.setAllCaps(false);panel.addView(reset);
+        reset.setOnClickListener(v->showResetLayoutConfirmation());
         Button gamepadButton=new Button(getContext());gamepadButton.setText("Gamepad settings");gamepadButton.setAllCaps(false);panel.addView(gamepadButton);
         gamepadButton.setOnClickListener(v->{EVNovaGamepad g=EVNovaGamepad.get();if(g!=null)g.showSettings(getContext());});
         Button diagnosticsButton=new Button(getContext());diagnosticsButton.setText("Controller diagnostics");diagnosticsButton.setAllCaps(false);panel.addView(diagnosticsButton);
         diagnosticsButton.setOnClickListener(v->EVNovaActivity.showControllerDiagnostics(getContext()));
-        Button titleButton=new Button(getContext());titleButton.setText("Return to launcher");titleButton.setAllCaps(false);panel.addView(titleButton);
-        titleButton.setOnClickListener(v->showLauncherConfirmation());
-        Button quitButton=new Button(getContext());quitButton.setText("Quit game");quitButton.setAllCaps(false);panel.addView(quitButton);
-        quitButton.setOnClickListener(v->new AlertDialog.Builder(getContext()).setTitle("Quit EV Nova?").setMessage("Close the game and return to Android?").setNegativeButton("Cancel",null).setPositiveButton("Quit",(d,w)->{if(getContext() instanceof android.app.Activity)((android.app.Activity)getContext()).finishAffinity();}).show());
+        Button keyboardButton=new Button(getContext());keyboardButton.setText("Show keyboard");keyboardButton.setAllCaps(false);panel.addView(keyboardButton);
+        final AlertDialog[] settingsDialogRef=new AlertDialog[1];
+        keyboardButton.setOnClickListener(v->{
+            if(settingsDialogRef[0]!=null)settingsDialogRef[0].dismiss();
+            SDLActivity.onNativeStartTextInput();
+        });
+        Button launcherButton=new Button(getContext());launcherButton.setText("Return to Launcher");launcherButton.setAllCaps(false);panel.addView(launcherButton);
+        launcherButton.setOnClickListener(v->showLauncherConfirmation());
+        Button quitButton=new Button(getContext());quitButton.setText("Quit Application");quitButton.setAllCaps(false);panel.addView(quitButton);
+        quitButton.setOnClickListener(v->showQuitConfirmation());
         TextView note=new TextView(getContext());note.setText("At 0%, controls are invisible but remain active for the Odin 2 button mapper.");note.setTextSize(12);note.setPadding(0,dpInt(8),0,0);panel.addView(note);
         ScrollView settingsScroll=new ScrollView(getContext());settingsScroll.setFillViewport(true);
         settingsScroll.setVerticalScrollBarEnabled(true);settingsScroll.addView(panel);
@@ -473,11 +593,102 @@ public final class EVNovaTouchControls extends View {
                     for(int c=1;c<=18;c++)saveControl(c);
                     invalidate();
                 }).create();
-        dialog.show();
+        settingsDialogRef[0]=dialog;
         styleSettingsDialog(dialog, panel, "ANDROID CONTROL SETTINGS");
+        dialog.show();
     }
+    private void showButtonLayoutEditor(){
+        LinearLayout panel=new LinearLayout(getContext());panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(8));
+        final int[] editableControls={UP,DOWN,LEFT,RIGHT,AFTERBURNER,FIRE,SECONDARY,TARGET,LAND,NEXT_TARGET,HYPER,ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
+        final String[] editableNames={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Afterburner","Primary fire","Secondary fire","Target","Land","Next target","Hyper jump","Escape","2X speed","Map","Info","System","Board ship","Hail ship"};
+        Button controlPicker=new Button(getContext());controlPicker.setAllCaps(false);panel.addView(controlPicker);
+        TextView sizeLabel=new TextView(getContext());sizeLabel.setPadding(0,dpInt(12),0,0);panel.addView(sizeLabel);
+        SeekBar sizeSlider=new SeekBar(getContext());sizeSlider.setMax(135);panel.addView(sizeSlider);
+        Runnable refreshPicker=()->{String name="Choose a control";for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl){name=editableNames[i];break;}controlPicker.setText(name+"  ›");};
+        Runnable refreshSize=()->{String name="button";for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl){name=editableNames[i];break;}
+            sizeLabel.setText("Size of "+name+": "+Math.round(scales[selectedControl]*100)+"%");
+            sizeSlider.setProgress(Math.round((scales[selectedControl]-.65f)*100));};
+        controlPicker.setOnClickListener(v->{
+            LinearLayout choicesPanel=new LinearLayout(getContext());choicesPanel.setOrientation(LinearLayout.VERTICAL);
+            ScrollView choicesScroll=new ScrollView(getContext());choicesScroll.setFillViewport(false);
+            RadioGroup choices=new RadioGroup(getContext());choices.setOrientation(RadioGroup.VERTICAL);
+            for(int i=0;i<editableNames.length;i++){RadioButton choice=new RadioButton(getContext());choice.setId(3000+i);choice.setText(editableNames[i]);choices.addView(choice);}
+            int current=0;for(int i=0;i<editableControls.length;i++)if(editableControls[i]==selectedControl)current=i;
+            choices.check(3000+current);choicesScroll.addView(choices);choicesPanel.addView(choicesScroll);
+            AlertDialog pickerDialog=new AlertDialog.Builder(getContext()).setView(choicesPanel)
+                .setNegativeButton("CANCEL",null)
+                .setPositiveButton("SELECT",(d,w)->{int index=choices.getCheckedRadioButtonId()-3000;if(index>=0&&index<editableControls.length){selectedControl=editableControls[index];refreshPicker.run();refreshSize.run();invalidate();}})
+                .create();
+            styleSettingsDialog(pickerDialog,choicesPanel,"CHOOSE A CONTROL");pickerDialog.show();
+        });
+        refreshPicker.run();
+        sizeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int v,boolean u){scales[selectedControl]=.65f+v/100f;refreshSize.run();invalidate();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
+        Button bring=new Button(getContext());bring.setText("Bring selected button into view");bring.setAllCaps(false);panel.addView(bring);
+        bring.setOnClickListener(v->{px[selectedControl]=.5f;py[selectedControl]=.72f;invalidate();});
+        TextView hint=new TextView(getContext());hint.setText("Turn layout editing on, then drag the selected control to reposition it. Bring an off-screen control into view first.");hint.setTextSize(12);hint.setPadding(0,dpInt(8),0,0);panel.addView(hint);
+        refreshSize.run();
+        AlertDialog dialog=new AlertDialog.Builder(getContext()).setView(panel).setNegativeButton("CLOSE",null)
+            .setPositiveButton("SAVE",(d,w)->{for(int c=1;c<=18;c++)saveControl(c);invalidate();}).create();
+        styleSettingsDialog(dialog,panel,"POSITION / RESIZE CONTROLS");dialog.show();
+    }
+
+    private void showResetLayoutConfirmation(){
+        LinearLayout panel=new LinearLayout(getContext());panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dpInt(18),dpInt(14),dpInt(18),dpInt(14));
+        TextView message=new TextView(getContext());message.setText("Restore every touch control to its recommended position and size? This cannot be undone.");
+        message.setTextColor(0xFFDCECF7);message.setTextSize(15);message.setGravity(Gravity.CENTER);
+        message.setPadding(dpInt(8),dpInt(8),dpInt(8),dpInt(18));
+        panel.addView(message,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        AlertDialog dialog=new AlertDialog.Builder(getContext()).setView(panel).setNegativeButton("CANCEL",null)
+            .setPositiveButton("RESET",(d,w)->resetLayout()).create();
+        styleSettingsDialog(dialog,panel,"RESET TOUCH LAYOUT?");dialog.show();
+    }
+
+    private void showSnapGridSettings(Runnable refreshMainButton){
+        LinearLayout panel=new LinearLayout(getContext());panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(8));
+        TextView enabledLabel=new TextView(getContext());enabledLabel.setText("Enable snap-to-grid");enabledLabel.setTextSize(15);panel.addView(enabledLabel);
+        RadioGroup enabledGroup=new RadioGroup(getContext());enabledGroup.setOrientation(RadioGroup.VERTICAL);
+        RadioButton off=new RadioButton(getContext());off.setText("Off");off.setId(2001);
+        RadioButton on=new RadioButton(getContext());on.setText("On");on.setId(2002);
+        enabledGroup.addView(off);enabledGroup.addView(on);enabledGroup.check(snapToGrid?2002:2001);panel.addView(enabledGroup);
+        TextView spacingLabel=new TextView(getContext());spacingLabel.setPadding(0,dpInt(12),0,dpInt(3));spacingLabel.setText("Grid spacing");panel.addView(spacingLabel);
+        RadioGroup spacingGroup=new RadioGroup(getContext());spacingGroup.setOrientation(RadioGroup.VERTICAL);
+        RadioButton fine=new RadioButton(getContext());fine.setText("Fine — 12 dp");fine.setId(2012);
+        RadioButton medium=new RadioButton(getContext());medium.setText("Medium — 24 dp");medium.setId(2024);
+        RadioButton coarse=new RadioButton(getContext());coarse.setText("Coarse — 40 dp");coarse.setId(2040);
+        spacingGroup.addView(fine);spacingGroup.addView(medium);spacingGroup.addView(coarse);
+        spacingGroup.check(snapGridDp==12?2012:snapGridDp==40?2040:2024);panel.addView(spacingGroup);
+        Runnable update=()->{boolean enabled=enabledGroup.getCheckedRadioButtonId()==2002;
+            spacingLabel.setEnabled(enabled);spacingLabel.setAlpha(enabled?1f:.45f);
+            for(int i=0;i<spacingGroup.getChildCount();i++){View choice=spacingGroup.getChildAt(i);choice.setEnabled(enabled);choice.setAlpha(enabled?1f:.45f);}};
+        enabledGroup.setOnCheckedChangeListener((g,id)->update.run());update.run();
+        AlertDialog dialog=new AlertDialog.Builder(getContext()).setView(panel).setNegativeButton("CANCEL",null)
+            .setPositiveButton("SAVE",(d,w)->{snapToGrid=enabledGroup.getCheckedRadioButtonId()==2002;
+                int id=spacingGroup.getCheckedRadioButtonId();snapGridDp=id==2012?12:id==2040?40:24;
+                prefs.edit().putBoolean("snap_to_grid",snapToGrid).putInt("snap_grid_dp",snapGridDp).apply();refreshMainButton.run();invalidate();}).create();
+        styleSettingsDialog(dialog,panel,"TOUCH LAYOUT GRID");dialog.show();
+    }
+
     private float mapToolsRight(){return getWidth()-dp(16);}
     private float mapToolsTop(){return dp(58);}
+    /** rEV 1.1 uses the same compact map width but places its zoom controls
+     * along the bottom edge, unlike the original Classic map layout. */
+    private boolean isRevPluginEnabled(){
+        try{
+            java.io.File config=new java.io.File(getContext().getFilesDir(),
+                "evn-user/EV Classic for Nova/edition.json");
+            if(!config.isFile())return false;
+            byte[] bytes=java.nio.file.Files.readAllBytes(config.toPath());
+            org.json.JSONArray plugins=new org.json.JSONObject(
+                new String(bytes,java.nio.charset.StandardCharsets.UTF_8)).optJSONArray("plugins");
+            if(plugins==null)return false;
+            for(int i=0;i<plugins.length();i++)
+                if("rEV 1.1".equals(plugins.optString(i)))return true;
+        }catch(Exception ignored){}
+        return false;
+    }
     private void drawMapTools(Canvas canvas){
         if(!mapScreenVisible)return;
         float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
@@ -500,15 +711,18 @@ public final class EVNovaTouchControls extends View {
             // Classic and Override use the compact map window shown in the supplied
             // screenshots (minus at ~39.2%, plus at ~41.2%, y at ~88.5%).
             // Keep the verified Nova CE r4 coordinates unchanged.
-            boolean classicOrOverride=false;
+            boolean classicOrOverride=false,revClassic=false;
             if(getContext() instanceof EVNovaActivity){
                 String edition=((EVNovaActivity)getContext()).getIntent().getStringExtra("evnova.edition");
                 classicOrOverride="EV Classic for Nova".equals(edition)||"EV Override for Nova".equals(edition);
+                revClassic="EV Classic for Nova".equals(edition)&&isRevPluginEnabled();
             }
-            float targetX=classicOrOverride
-                ?getWidth()*(zoomIn?0.412f:0.392f)
-                :getWidth()*(zoomIn?0.654f:0.635f);
-            float targetY=getHeight()*(classicOrOverride?0.885f:0.834f);
+            float targetX=revClassic
+                ?getWidth()*(zoomIn?0.405f:0.386f)
+                :classicOrOverride
+                    ?getWidth()*(zoomIn?0.412f:0.392f)
+                    :getWidth()*(zoomIn?0.654f:0.635f);
+            float targetY=getHeight()*(revClassic?0.832f:classicOrOverride?0.885f:0.834f);
             SDLActivity.onNativeMouse(android.view.MotionEvent.BUTTON_PRIMARY,
                 android.view.MotionEvent.ACTION_DOWN,targetX,targetY,false);
             SDLActivity.onNativeMouse(0,
@@ -530,7 +744,14 @@ public final class EVNovaTouchControls extends View {
         if(rect)c.drawRoundRect(left,top,right,bottom,dp(9),dp(9),paint);else c.drawCircle(x,y,r,paint);
         paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(active?dp(2.5f):dp(2));paint.setColor(active?0xFF70F0A0:0xFF20C9F5);paint.setAlpha(active?255:alpha);
         if(rect)c.drawRoundRect(left,top,right,bottom,dp(9),dp(9),paint);else c.drawCircle(x,y,r,paint);
-        paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(dp(labelFor(control).length()>4?13:21));paint.setColor(active?0xFFE9FFF2:0xFFEAF8FF);paint.setAlpha(active?255:alpha);c.drawText(labelFor(control),x,y+dp(7),paint);
+        paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);
+        float labelSize=rect?Math.min(dp(labelFor(control).length()>4?13:21),Math.max(dp(8),r*1.08f)):dp(21);
+        paint.setTextSize(labelSize);paint.setColor(active?0xFFE9FFF2:0xFFEAF8FF);paint.setAlpha(active?255:alpha);
+        // Centre shortcut labels vertically using the active font metrics, not
+        // a fixed baseline offset (which made BOARD appear low in its blue box).
+        Paint.FontMetrics fm=paint.getFontMetrics();
+        float textBaseline=y-(fm.ascent+fm.descent)/2f;
+        c.drawText(labelFor(control),x,textBaseline,paint);
         if(editMode&&selectedControl==control){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(3));paint.setColor(0xFFFFC857);paint.setAlpha(255);if(rect)c.drawRoundRect(left-dp(5),top-dp(5),right+dp(5),bottom+dp(5),dp(9),dp(9),paint);else c.drawCircle(x,y,r+dp(5),paint);}
     }
     private void drawSettingsCog(Canvas canvas,float cx,float cy,float radius){
@@ -550,13 +771,20 @@ public final class EVNovaTouchControls extends View {
     }
 
     @Override protected void onDraw(Canvas canvas){
-        super.onDraw(canvas);float w=getWidth();float bw=dp(106),right=w-dp(12),top=dp(12);
-        paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw,top,right,top+dp(38),dp(11),dp(11),paint);
-        paint.setColor(0xFFEAF2FA);paint.setTextSize(dp(13));paint.setTextAlign(Paint.Align.CENTER);
+        super.onDraw(canvas);
+        // Keep settings and overlay controls to the right of the seven-button row.
+        float top=dp(8), margin=dp(10), gap=dp(5);
+        float toggleWidth=Math.max(dp(48),getWidth()*.12f), toggleHeight=dp(27);
+        float cogWidth=Math.max(dp(18),getWidth()*.042f);
+        float toggleLeft=getWidth()-margin-toggleWidth;
+        float cogLeft=toggleLeft-gap-cogWidth;
+        paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA182535);
+        canvas.drawRoundRect(toggleLeft,top,toggleLeft+toggleWidth,top+toggleHeight,dp(11),dp(11),paint);
+        paint.setColor(0xFFEAF2FA);paint.setTextSize(Math.min(dp(13),toggleWidth*.105f));paint.setTextAlign(Paint.Align.CENTER);
         String toggleLabel=autoHiddenForGamepad?"Show flight":(controlsVisible?"Hide overlay":"Show overlay");
-        canvas.drawText(toggleLabel,right-bw/2,top+dp(24),paint);
-        float cogCx=right-bw-dp(28),cogCy=top+dp(19),cogR=dp(8);
-        paint.setColor(0xAA182535);canvas.drawRoundRect(right-bw-dp(48),top,right-bw-dp(8),top+dp(38),dp(11),dp(11),paint);
+        canvas.drawText(toggleLabel,toggleLeft+toggleWidth/2,top+dp(18),paint);
+        float cogCx=cogLeft+cogWidth/2,cogCy=top+toggleHeight/2,cogR=Math.min(dp(5),cogWidth*.22f);
+        paint.setColor(0xAA182535);canvas.drawRoundRect(cogLeft,top,cogLeft+cogWidth,top+toggleHeight,dp(11),dp(11),paint);
         drawSettingsCog(canvas,cogCx,cogCy,cogR);
         drawMapTools(canvas);
         // Navigation shortcuts are permanent: hiding the flight overlay must
@@ -577,9 +805,13 @@ public final class EVNovaTouchControls extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e){
         int action=e.getActionMasked(),index=e.getActionIndex(),id=e.getPointerId(index);float x=e.getX(index),y=e.getY(index),w=getWidth();
-        float top=dp(12),bottom=top+dp(38),right=w-dp(12),bw=dp(106);
-        boolean toggle=x>=right-bw&&x<=right&&y>=top&&y<=bottom;
-        boolean settings=x>=right-bw-dp(48)&&x<right-bw-dp(8)&&y>=top&&y<=bottom;
+        float top=dp(8),bottom=top+dp(27),margin=dp(10),gap=dp(8);
+        float toggleWidth=Math.max(dp(48),getWidth()*.12f);
+        float toggleLeft=getWidth()-margin-toggleWidth;
+        float cogWidth=Math.max(dp(18),getWidth()*.042f);
+        float cogLeft=toggleLeft-gap-cogWidth;
+        boolean toggle=x>=toggleLeft&&x<=toggleLeft+toggleWidth&&y>=top&&y<=bottom;
+        boolean settings=x>=cogLeft&&x<=cogLeft+cogWidth&&y>=top&&y<=bottom;
         if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
             if(handleMapToolTouch(x,y)){mapControlPointer=id;return true;}
             if(toggle){togglePointer=id;if(autoHiddenForGamepad){autoHiddenForGamepad=false;}else{controlsVisible=!controlsVisible;}prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}
@@ -596,7 +828,9 @@ public final class EVNovaTouchControls extends View {
             return false;
         }
         if(action==MotionEvent.ACTION_MOVE){
-            if(dragPointer!=-1){for(int i=0;i<e.getPointerCount();i++)if(e.getPointerId(i)==dragPointer){px[dragControl]=Math.max(.02f,Math.min(.98f,e.getX(i)/Math.max(1,getWidth())));py[dragControl]=Math.max(.04f,Math.min(.96f,e.getY(i)/Math.max(1,getHeight())));invalidate();}return true;}
+            if(dragPointer!=-1){for(int i=0;i<e.getPointerCount();i++)if(e.getPointerId(i)==dragPointer){float dragX=e.getX(i),dragY=e.getY(i);
+                if(snapToGrid){float grid=dp(snapGridDp);dragX=Math.round(dragX/grid)*grid;dragY=Math.round(dragY/grid)*grid;}
+                px[dragControl]=Math.max(.02f,Math.min(.98f,dragX/Math.max(1,getWidth())));py[dragControl]=Math.max(.04f,Math.min(.96f,dragY/Math.max(1,getHeight())));invalidate();}return true;}
             if(stickPointer!=-1){for(int i=0;i<e.getPointerCount();i++)if(e.getPointerId(i)==stickPointer)setStickDirection(e.getX(i),e.getY(i));return true;}
             return heldKeys.size()>0||stickPointer!=-1||dragPointer!=-1;
         }

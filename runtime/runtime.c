@@ -5,6 +5,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#if defined(__ANDROID__)
+#include <android/log.h>
+#endif
+
 /* rt_table (table.c, generated): every translated function, sorted by guest address. */
 int rt_index(uint32_t addr)
 {
@@ -199,6 +203,9 @@ void* rt_longjmp_regs(Guest* g)
 }
 
 static FILE* g_log;
+#if defined(__ANDROID__)
+static int g_android_log_file_attempted;
+#endif
 static RtFatalHook g_fatal_hook;
 
 void rt_set_log(FILE* f) { g_log = f; }
@@ -208,8 +215,27 @@ void rt_log(const char* fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
+#if defined(__ANDROID__)
+    va_list android_ap;
+    va_copy(android_ap, ap);
+    __android_log_vprint(ANDROID_LOG_INFO, "EVNovaRuntime", fmt, android_ap);
+    va_end(android_ap);
+#endif
     vfprintf(stderr, fmt, ap);
     va_end(ap);
+    if (!g_log) {
+#if defined(__ANDROID__)
+        /* The launcher and game run in separate processes but share app-private files.
+         * Open the path configured by nativeConfigurePaths so the launcher can copy it. */
+        if (!g_android_log_file_attempted) {
+            g_android_log_file_attempted = 1;
+            const char* path = getenv("EVN_LOG_PATH");
+            if (path && *path) g_log = fopen(path, "w");
+            if (!g_log) __android_log_print(ANDROID_LOG_ERROR, "EVNovaRuntime",
+                "Could not open runtime diagnostic file (EVN_LOG_PATH=%s)", path ? path : "unset");
+        }
+#endif
+    }
     if (g_log)
     {
         va_start(ap, fmt);

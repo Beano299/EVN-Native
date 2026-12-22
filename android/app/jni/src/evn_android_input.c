@@ -6,6 +6,9 @@
  * same SDL pinch events consumed by runtime/portable/user32.c.
  */
 #include <jni.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <sys/stat.h>
 #include <SDL3/SDL.h>
 #include "user32.h"
 #include "k32.h"
@@ -35,6 +38,31 @@ static void evn_push_pinch_event(SDL_EventType type, float scale)
     if (!SDL_PushEvent(&event)) {
         SDL_Log("EV Nova Android zoom: SDL_PushEvent failed: %s", SDL_GetError());
     }
+}
+
+JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_onNativeStartTextInput(JNIEnv *env, jclass clazz)
+{
+    (void)env;
+    (void)clazz;
+    SDL_Window *window = SDL_GetKeyboardFocus();
+    if (!window) window = SDL_GetMouseFocus();
+    if (window) {
+        SDL_StartTextInput(window);
+        SDL_Log("EV Nova Android: text input requested from controls panel");
+    } else {
+        SDL_Log("EV Nova Android: cannot start text input without a focused window");
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_onNativeStopTextInput(JNIEnv *env, jclass clazz)
+{
+    (void)env;
+    (void)clazz;
+    SDL_Window *window = SDL_GetKeyboardFocus();
+    if (!window) window = SDL_GetMouseFocus();
+    if (window) SDL_StopTextInput(window);
 }
 
 JNIEXPORT void JNICALL
@@ -84,4 +112,48 @@ Java_org_libsdl_app_SDLActivity_onNativeSetSpeedMode(JNIEnv *env, jclass clazz, 
     (void)clazz;
     k32_clock_speed(enabled ? 1 : 0);
     SDL_Log("EV Nova Android speed mode: %s", enabled ? "2X" : "normal");
+}
+
+
+/* Keep the native edition manager's storage root aligned with ImportActivity.userFolder().
+ * This runs on SDL's startup thread immediately before SDL_main(), so getenv() in shell.c
+ * sees the same path into which Android extracted each game's ZIP. */
+JNIEXPORT jboolean JNICALL
+Java_com_evnova_app_EVNovaActivity_nativeConfigurePaths(JNIEnv *env, jclass clazz,
+                                                         jstring user_folder, jstring edition)
+{
+    (void)clazz;
+    if (!user_folder || !edition)
+        return JNI_FALSE;
+
+    const char *home = (*env)->GetStringUTFChars(env, user_folder, NULL);
+    const char *name = (*env)->GetStringUTFChars(env, edition, NULL);
+    if (!home || !name) {
+        if (home) (*env)->ReleaseStringUTFChars(env, user_folder, home);
+        if (name) (*env)->ReleaseStringUTFChars(env, edition, name);
+        return JNI_FALSE;
+    }
+
+    char diagnostics_dir[1200];
+    char log_path[1400];
+    int dir_len = snprintf(diagnostics_dir, sizeof diagnostics_dir, "%s/Diagnostics", home);
+    int path_ok = dir_len > 0 && (size_t)dir_len < sizeof diagnostics_dir;
+    if (path_ok && mkdir(diagnostics_dir, 0700) != 0) {
+        struct stat st;
+        path_ok = stat(diagnostics_dir, &st) == 0 && S_ISDIR(st.st_mode);
+    }
+    int log_len = path_ok ? snprintf(log_path, sizeof log_path,
+        "%s/evnova-runtime.log", diagnostics_dir) : -1;
+    int log_path_ok = log_len > 0 && (size_t)log_len < sizeof log_path;
+    int ok = setenv("EVN_HOME", home, 1) == 0 && setenv("EVN_EDITION", name, 1) == 0;
+    if (ok && log_path_ok) ok = setenv("EVN_LOG_PATH", log_path, 1) == 0;
+    /* An old explicit TC path must not override the edition's own imported .nplay. */
+    if (ok)
+        unsetenv("EVN_TC");
+    SDL_Log("EV Nova Android paths: EVN_HOME=%s EVN_EDITION=%s log=%s (%s)", home, name,
+            log_path_ok ? log_path : "unavailable", ok ? "configured" : "failed");
+
+    (*env)->ReleaseStringUTFChars(env, user_folder, home);
+    (*env)->ReleaseStringUTFChars(env, edition, name);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }

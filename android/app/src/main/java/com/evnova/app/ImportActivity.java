@@ -360,6 +360,7 @@ public final class ImportActivity extends Activity {
             else if(hasGameFiles()) { selectedEdition=NOVA; launchGame(NOVA); }
             else chooseZip(PICK_NOVA);
         });
+        addCommand(commandPanel,"🧩   Plug-in Manager",0xFF126A98,()->showPluginHome());
         addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->{
             showStyledMenu("ANDROID SETTINGS / IMPORT",
                 new String[]{

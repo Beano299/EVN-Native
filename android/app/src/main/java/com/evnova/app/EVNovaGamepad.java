@@ -114,9 +114,9 @@ public final class EVNovaGamepad {
     private final Activity activity;
     private final SharedPreferences prefs;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final SparseIntArray bindings = new SparseIntArray();   // slot -> action
-    private final SparseIntArray inputAction = new SparseIntArray(); // pressed input id -> action
-    private final SparseIntArray keyRefs = new SparseIntArray();     // game key -> press count
+    private final SparseIntArray bindings = new SparseIntArray();
+    private final SparseIntArray inputAction = new SparseIntArray();
+    private final SparseIntArray keyRefs = new SparseIntArray();
 
     private static final String[] PROFILE_NAMES = {
             "AYN Odin 2", "Bluetooth Controller", "Generic Gamepad", "Custom 1"
@@ -162,7 +162,6 @@ public final class EVNovaGamepad {
         instance = this;
     }
 
-    /** The active instance, for the settings button in the touch overlay. */
     public static EVNovaGamepad get() { return instance; }
 
     public void detach() {
@@ -175,8 +174,6 @@ public final class EVNovaGamepad {
         loadProfile(activeProfile);
     }
 
-    // ---- event entry points ------------------------------------------------------------
-    /** Gamepad buttons and pad D-pads. Returns true if the event was consumed. */
     public boolean handleKey(KeyEvent e) {
         if (!enabled) return false;
         int code = e.getKeyCode();
@@ -185,7 +182,6 @@ public final class EVNovaGamepad {
         if (act == KeyEvent.ACTION_DOWN) {
             if (e.getRepeatCount() == 0) {
                 setInput(code, code, true);
-                // Start + Select together opens the gamepad settings.
                 if (inputAction.indexOfKey(KeyEvent.KEYCODE_BUTTON_START) >= 0
                         && inputAction.indexOfKey(KeyEvent.KEYCODE_BUTTON_SELECT) >= 0) {
                     releaseAll();
@@ -198,36 +194,26 @@ public final class EVNovaGamepad {
         return true;
     }
 
-    /** Joystick axes: sticks, triggers and hat D-pads. Returns true if consumed. */
     public boolean handleMotion(MotionEvent e) {
         if (!enabled) return false;
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK
                 || e.getActionMasked() != MotionEvent.ACTION_MOVE) return false;
         InputDevice dev = e.getDevice();
-
         float press = Math.max(0.3f, Math.min(0.8f, deadzone + 0.25f));
-
-        // left stick -> digital directions (the game takes keys, like the touch stick)
         float lx = e.getAxisValue(MotionEvent.AXIS_X), ly = e.getAxisValue(MotionEvent.AXIS_Y);
         axisDigital(LS_LEFT, -lx, press);
         axisDigital(LS_RIGHT, lx, press);
         axisDigital(LS_UP, -ly, press);
         axisDigital(LS_DOWN, ly, press);
-
-        // hat D-pad
         float hx = e.getAxisValue(MotionEvent.AXIS_HAT_X), hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
         axisDigital(KeyEvent.KEYCODE_DPAD_LEFT, -hx, 0.5f);
         axisDigital(KeyEvent.KEYCODE_DPAD_RIGHT, hx, 0.5f);
         axisDigital(KeyEvent.KEYCODE_DPAD_UP, -hy, 0.5f);
         axisDigital(KeyEvent.KEYCODE_DPAD_DOWN, hy, 0.5f);
-
-        // triggers (some pads report them as BRAKE/GAS)
         float lt = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE));
         float rt = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
         axisDigital(KeyEvent.KEYCODE_BUTTON_L2, lt, 0.5f);
         axisDigital(KeyEvent.KEYCODE_BUTTON_R2, rt, 0.5f);
-
-        // right stick: Android reports it as Z/RZ on most pads, RX/RY on others
         float rx, ry;
         if (hasAxis(dev, MotionEvent.AXIS_Z) && hasAxis(dev, MotionEvent.AXIS_RZ)) {
             rx = e.getAxisValue(MotionEvent.AXIS_Z);
@@ -257,7 +243,6 @@ public final class EVNovaGamepad {
     private static boolean isPadKey(KeyEvent e, int code) {
         if (code >= KeyEvent.KEYCODE_BUTTON_A && code <= KeyEvent.KEYCODE_BUTTON_MODE) return true;
         if (code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_RIGHT) {
-            // A real keyboard's arrow keys are left alone; only pad D-pads are taken.
             int s = e.getSource();
             InputDevice d = e.getDevice();
             if (d != null) s |= d.getSources();
@@ -267,7 +252,6 @@ public final class EVNovaGamepad {
         return false;
     }
 
-    // ---- press / release bookkeeping ---------------------------------------------------
     private void axisDigital(int slot, float value, float press) {
         int id = AXIS_ID + slot;
         boolean was = inputAction.indexOfKey(id) >= 0;
@@ -315,7 +299,6 @@ public final class EVNovaGamepad {
         else keyRefs.put(key, n - 1);
     }
 
-    /** Lift everything: focus loss, pause, controller removed, settings opened. */
     public void releaseAll() {
         for (int i = inputAction.size() - 1; i >= 0; i--) release(inputAction.valueAt(i));
         inputAction.clear();
@@ -326,12 +309,11 @@ public final class EVNovaGamepad {
         pvy = 0;
     }
 
-    // ---- right stick as a mouse pointer ------------------------------------------------
     private void setPointerVelocity(float x, float y) {
         float mag = (float) Math.sqrt(x * x + y * y);
         if (mag < deadzone) { pvx = 0; pvy = 0; return; }
         float s = (mag - deadzone) / (1f - deadzone);
-        s = Math.min(1f, s) * Math.min(1f, s); // gentle curve: fine control near the centre
+        s = Math.min(1f, s) * Math.min(1f, s);
         View v = activity.getWindow().getDecorView();
         float perSecond = Math.max(1, v.getWidth()) * 0.8f * pointerSpeed;
         pvx = x / mag * s * perSecond;
@@ -382,14 +364,12 @@ public final class EVNovaGamepad {
         SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, pointerX, pointerY, false);
     }
 
-    /** Open the same saved gamepad configuration from the launcher. */
     public static void showLauncherSettings(Activity host) {
         if (host == null) return;
         EVNovaGamepad editor = new EVNovaGamepad(host);
         editor.showSettings(host);
     }
 
-    // ---- native Android settings dialog ------------------------------------------------
     public void showSettings(Context ctx) {
         final float d = ctx.getResources().getDisplayMetrics().density;
         final int pad = (int) (16 * d);
@@ -417,7 +397,7 @@ public final class EVNovaGamepad {
         dzLabel.setPadding(0, (int) (12 * d), 0, 0);
         panel.addView(dzLabel);
         final SeekBar dz = new SeekBar(ctx);
-        dz.setMax(45); // 5%..50%
+        dz.setMax(45);
         dz.setProgress(Math.round(deadzone * 100) - 5);
         dzLabel.setText("Stick dead zone: " + (dz.getProgress() + 5) + "%");
         dz.setOnSeekBarChangeListener(new SimpleSeek() {
@@ -435,7 +415,7 @@ public final class EVNovaGamepad {
         final TextView spLabel = new TextView(ctx);
         panel.addView(spLabel);
         final SeekBar sp = new SeekBar(ctx);
-        sp.setMax(150); // 50%..200%
+        sp.setMax(150);
         sp.setProgress(Math.round(pointerSpeed * 100) - 50);
         spLabel.setText("Pointer speed: " + (sp.getProgress() + 50) + "%");
         sp.setOnSeekBarChangeListener(new SimpleSeek() {
@@ -531,7 +511,6 @@ public final class EVNovaGamepad {
                     ed.putFloat(prefix + "pointer_speed", (sp.getProgress() + 50) / 100f);
                     for (int i = 0; i < SLOTS.length; i++)
                         ed.putInt(prefix + "bind_" + SLOTS[i], spinners[i].getSelectedItemPosition());
-                    // Keep legacy values in sync for compatibility with older app builds.
                     ed.putBoolean("enabled", enable.isChecked());
                     ed.putBoolean("pointer", pointer.isChecked());
                     ed.putFloat("deadzone", (dz.getProgress() + 5) / 100f);
@@ -556,8 +535,7 @@ public final class EVNovaGamepad {
                 text.setTextColor(0xFFEAF8FF);
                 text.setTextSize(15);
                 text.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                text.setPadding((int)(14*density), (int)(8*density),
-                        (int)(12*density), (int)(8*density));
+                text.setPadding((int)(14*density), (int)(8*density), (int)(12*density), (int)(8*density));
                 text.setMinHeight((int)((dropdown ? 46 : 44)*density));
                 if (dropdown) {
                     android.graphics.drawable.GradientDrawable bg =
@@ -565,7 +543,10 @@ public final class EVNovaGamepad {
                     bg.setColor(0xFF103653);
                     bg.setCornerRadius(6*density);
                     bg.setStroke((int)(1*density), 0xFF20C9F5);
-                    text.setBackground(bg);
+                    // Inset only the popup rows: the transparent inset creates a visible,
+                    // consistent gap between the blue option boxes without changing row size.
+                    int gap = Math.max(1, (int) (3 * density));
+                    text.setBackground(new android.graphics.drawable.InsetDrawable(bg, 0, gap, 0, gap));
                 }
                 return text;
             }
@@ -589,14 +570,12 @@ public final class EVNovaGamepad {
         spinner.setPadding((int)(8*density), 0, (int)(8*density), 0);
     }
 
-    /** A concise guide to the actions and the factory AYN Odin 2 profile. */
     private static void showControlsHelp(Context ctx) {
         final float d = ctx.getResources().getDisplayMetrics().density;
         LinearLayout guide = new LinearLayout(ctx);
         guide.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) (16 * d);
         guide.setPadding(pad, (int) (10 * d), pad, (int) (10 * d));
-
         addHelpSection(ctx, guide, "FLIGHT",
                 "Left stick or D-pad: thrust, reverse and turn.\n"
                 + "Right stick: move the mouse pointer in menus when pointer mode is enabled.");
@@ -625,7 +604,6 @@ public final class EVNovaGamepad {
                 "Hold Start + Select together to open controller settings. "
                 + "Choose a controller profile and change any button binding there. "
                 + "The guide shows the factory Odin 2 defaults; your saved profile may differ.");
-
         ScrollView scroll = new ScrollView(ctx);
         scroll.addView(guide);
         AlertDialog dialog = new AlertDialog.Builder(ctx)
@@ -651,7 +629,6 @@ public final class EVNovaGamepad {
         parent.addView(text);
     }
 
-    /** SeekBar listener with the two unused callbacks stubbed out. */
     private abstract static class SimpleSeek implements SeekBar.OnSeekBarChangeListener {
         @Override public void onStartTrackingTouch(SeekBar b) { }
         @Override public void onStopTrackingTouch(SeekBar b) { }

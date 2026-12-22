@@ -3,6 +3,7 @@ package com.evnova.app;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.Charset;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -25,39 +26,62 @@ public final class PluginZipInspector {
     }
     private PluginZipInspector(){}
     public static Result inspect(InputStream input)throws Exception{
+        final int maxEntries=12000,maxPathLength=1024,maxTextBytes=131072;
+        final long maxEntryBytes=536870912L,maxTotalBytes=2147483648L;
         int nova=0,classic=0,override=0,entries=0,rez=0,scenarioRez=0,nplay=0;
+        long totalBytes=0;
         String scenarioName="";
         boolean novaEngineDescription=false;
         StringBuilder evidence=new StringBuilder();
         byte[] buf=new byte[8192];
+        HashSet<String> paths=new HashSet<>();
         try(ZipInputStream zip=new ZipInputStream(input)){
             ZipEntry entry;
             while((entry=zip.getNextEntry())!=null){
-                if(++entries>12000)throw new Exception("The ZIP contains too many entries to inspect safely.");
-                String name=entry.getName().replace('\\','/').toLowerCase(Locale.ROOT);
-                if(name.endsWith(".rez")){
+                if(++entries>maxEntries)throw new Exception("The ZIP contains too many entries to inspect safely.");
+                String rawName=entry.getName();
+                if(rawName==null||rawName.length()==0||rawName.length()>maxPathLength
+                        ||rawName.indexOf('\0')>=0||rawName.startsWith("/")
+                        ||rawName.matches("^[A-Za-z]:.*"))
+                    throw new Exception("The ZIP contains an unsafe or excessively long path.");
+                String normalized=rawName.replace('\\','/');
+                for(String part:normalized.split("/",-1))
+                    if("..".equals(part)||".".equals(part))
+                        throw new Exception("The ZIP contains an unsafe path.");
+                String lower=normalized.toLowerCase(Locale.ROOT);
+                if(!paths.add(lower))throw new Exception("The ZIP contains duplicate paths.");
+                if(lower.endsWith(".rez")){
                     rez++;
-                    if(name.contains("/nova files/"))scenarioRez++;
+                    if(lower.contains("/nova files/"))scenarioRez++;
                 }
-                if(name.endsWith(".nplay"))nplay++;
-                String text="";
-                String ext=name.substring(name.lastIndexOf('/')+1);
-                if(!entry.isDirectory()&&(ext.endsWith(".txt")||ext.endsWith(".md")||ext.endsWith(".nfo")||ext.endsWith(".rtf")||ext.endsWith(".html")||ext.endsWith(".htm")||ext.endsWith(".json")||ext.endsWith(".nplay")||ext.startsWith("readme")||ext.startsWith("license"))){
-                    ByteArrayOutputStream out=new ByteArrayOutputStream();
-                    int total=0,n;
-                    while((n=zip.read(buf))!=-1&&total<131072){int take=Math.min(n,131072-total);out.write(buf,0,take);total+=take;}
-                    text=new String(out.toByteArray(),Charset.forName("UTF-8")).toLowerCase(Locale.ROOT);
-                    if(ext.endsWith(".nplay")){
-                        java.util.regex.Matcher m=java.util.regex.Pattern.compile("\\\"name\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"").matcher(text);
-                        if(m.find())scenarioName=m.group(1);
-                        if(text.contains("to the ev nova engine"))novaEngineDescription=true;
+                if(lower.endsWith(".nplay"))nplay++;
+                String leaf=lower.substring(lower.lastIndexOf('/')+1);
+                boolean inspectText=!entry.isDirectory()&&(leaf.endsWith(".txt")||leaf.endsWith(".md")
+                    ||leaf.endsWith(".nfo")||leaf.endsWith(".rtf")||leaf.endsWith(".html")
+                    ||leaf.endsWith(".htm")||leaf.endsWith(".json")||leaf.endsWith(".nplay")
+                    ||leaf.startsWith("readme")||leaf.startsWith("license"));
+                ByteArrayOutputStream textOut=inspectText?new ByteArrayOutputStream():null;
+                long entryBytes=0;int n;
+                while((n=zip.read(buf))!=-1){
+                    entryBytes+=n;totalBytes+=n;
+                    if(entryBytes>maxEntryBytes)throw new Exception("A file in this ZIP is too large to inspect safely.");
+                    if(totalBytes>maxTotalBytes)throw new Exception("The expanded ZIP is too large to inspect safely.");
+                    if(textOut!=null&&textOut.size()<maxTextBytes){
+                        int take=Math.min(n,maxTextBytes-textOut.size());
+                        textOut.write(buf,0,take);
                     }
-                }else{while(zip.read(buf)!=-1){}}
-                int[] s=score(name+" "+text,true,new int[]{nova,classic,override});
+                }
+                String text=textOut==null?"":new String(textOut.toByteArray(),Charset.forName("UTF-8")).toLowerCase(Locale.ROOT);
+                if(leaf.endsWith(".nplay")){
+                    java.util.regex.Matcher m=java.util.regex.Pattern.compile("\\\"name\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"").matcher(text);
+                    if(m.find())scenarioName=m.group(1);
+                    if(text.contains("to the ev nova engine"))novaEngineDescription=true;
+                }
+                int[] s=score(lower+" "+text,true,new int[]{nova,classic,override});
                 nova=s[0];classic=s[1];override=s[2];
                 if(text.length()>0&&evidence.length()<420){
                     if(text.contains("ev nova")||text.contains("ev classic")||text.contains("ev override")||text.contains("revisited"))
-                        evidence.append(ext).append(" mentions an Escape Velocity edition; ");
+                        evidence.append(leaf).append(" mentions an Escape Velocity edition; ");
                 }
                 zip.closeEntry();
             }

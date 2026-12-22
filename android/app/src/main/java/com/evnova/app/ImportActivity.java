@@ -1317,7 +1317,7 @@ public final class ImportActivity extends Activity {
                     "2. This is a complete EV Nova-engine scenario package, not an ordinary plug-in.",
                     "3. Import it using the EV Classic or EV Override edition importer.",
                     "4. Evidence: "+shortPluginEvidence(result.evidence),
-                    "Back to Plug-in Manager"},
+                    "5. Back to Plug-in Manager"},
                 new Runnable[]{null,null,null,null,()->showPluginHome()});
             return;
         }
@@ -1327,7 +1327,7 @@ public final class ImportActivity extends Activity {
                     "1. Result: no .rez resource files were found.",
                     "2. This archive cannot be installed as an Escape Velocity plug-in.",
                     "3. Inspection evidence: "+shortPluginEvidence(result.evidence),
-                    "Back to Plug-in Manager"},
+                    "4. Back to Plug-in Manager"},
                 new Runnable[]{null,null,null,()->showPluginHome()});
             return;
         }
@@ -1340,8 +1340,8 @@ public final class ImportActivity extends Activity {
                 "4. .rez resource files: "+result.rezFiles,
                 "5. Inspection evidence: "+shortPluginEvidence(result.evidence),
                 "6. Older plug-ins may not contain edition metadata. Nothing is installed until you confirm the target game.",
-                result.isKnown()?"CONTINUE TO INSTALL":"CHOOSE GAME",
-                "Cancel"},
+                result.isKnown()?"7. CONTINUE TO INSTALL":"7. CHOOSE GAME",
+                "8. Cancel"},
             new Runnable[]{
                 null,null,null,null,null,null,
                 ()->{if(result.isKnown())confirmPluginInstall(uri,result.edition,result.confidence);else choosePluginTarget(uri);},
@@ -1371,7 +1371,7 @@ public final class ImportActivity extends Activity {
     }
     private void choosePluginTarget(Uri uri){
         showStyledMenu("WHICH GAME IS THIS PLUG-IN FOR?",
-            new String[]{"1. EV Nova","2. EV Classic (including optional rEV)","3. EV Override","Cancel"},
+            new String[]{"1. EV Nova","2. EV Classic (including optional rEV)","3. EV Override","4. Cancel"},
             new Runnable[]{
                 ()->confirmPluginInstall(uri,NOVA,"Manually selected"),
                 ()->confirmPluginInstall(uri,CLASSIC,"Manually selected"),
@@ -1385,8 +1385,8 @@ public final class ImportActivity extends Activity {
                 "2. Detection: "+confidence,
                 "3. Install location: this game's own Plug-ins folder.",
                 "4. Existing files will not be overwritten. The plug-in will be enabled after installation.",
-                "INSTALL PLUG-IN",
-                "Cancel"},
+                "5. INSTALL PLUG-IN",
+                "6. Cancel"},
             new Runnable[]{
                 null,null,null,null,
                 ()->{

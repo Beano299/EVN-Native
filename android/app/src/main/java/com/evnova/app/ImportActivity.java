@@ -493,14 +493,17 @@ public final class ImportActivity extends Activity {
     }
 
     private void showPluginGuide(){
-        String guide="1. Choose Import Plug-in ZIP and select the archive from your device.\\n\\n"
-            +"2. The manager inspects the ZIP for game-edition clues and .rez resources. It asks you to choose Nova, Classic (including rEV), or Override if it cannot identify the edition confidently.\\n\\n"
-            +"3. Review the detected game and confirm installation. Files are kept in that game's own Plugins folder; existing files are not overwritten.\\n\\n"
-            +"4. Open Installed Plug-ins, choose the game, then select a plug-in to enable/disable it or change its load order.\\n\\n"
-            +"5. Restart the game after changing plug-ins. Some plug-ins require other plug-ins, a particular edition, or a new pilot. Read the archive's documentation.\\n\\n"
-            +"rEV is an optional EV Classic plug-in, not a separate game edition. Complete .nplay scenario packages are imported as game editions, not ordinary plug-ins. Compatibility hints are not a guarantee.";
-        new AlertDialog.Builder(this).setTitle("PLUG-IN GUIDE").setMessage(guide)
-            .setPositiveButton("OK",(d,w)->showPluginHome()).show();
+        showStyledMenu("PLUG-IN GUIDE",
+            new String[]{
+                "1. Import Plug-in ZIP — choose the archive from your device.",
+                "2. Automatic inspection — checks the ZIP for game-edition clues and .rez resources.",
+                "3. Choose the game — if detection is uncertain, select Nova, Classic (including rEV), or Override.",
+                "4. Review and install — check the target game before confirming. Files go into that game's own Plug-ins folder; existing files are not overwritten.",
+                "5. Manage plug-ins — open Installed Plug-ins, choose the game, then select a plug-in to enable, disable, or change its load order.",
+                "6. Restart the game — changes take effect when the game is restarted. Check the archive documentation for requirements and pilot restrictions.",
+                "7. Important — rEV is an optional EV Classic plug-in, not a separate game edition. Complete .nplay scenario packages are imported as game editions, not ordinary plug-ins. Compatibility hints are not a guarantee.",
+                "Back to Plug-in Manager"},
+            new Runnable[]{null,null,null,null,null,null,null,()->showPluginHome()});
     }
 
     private void showPluginResources(){
@@ -733,6 +736,11 @@ public final class ImportActivity extends Activity {
             .setPositiveButton("OK",(d,w)->showScreen()).show();
     }
 
+    private int menuItemHeight(String label){
+        int length=label==null?0:label.length();
+        return dp(length>115?88:length>68?68:48);
+    }
+
     private void showStyledMenu(String heading,String[] labels,Runnable[] actions){
         LinearLayout panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -762,14 +770,20 @@ public final class ImportActivity extends Activity {
             item.setAllCaps(false);
             item.setTextColor(labels[i].startsWith("✓")?0xFF70F0A0:Color.WHITE);
             item.setTextSize(14);
+            item.setSingleLine(false);
+            item.setMaxLines(3);
             item.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-            item.setPadding(dp(14),0,dp(8),0);
-            item.setBackground(panelBackground(i==labels.length-1?0xFF263F57:0xFF103653));
+            item.setPadding(dp(14),dp(4),dp(8),dp(4));
+            boolean actionable=actions[i]!=null;
+            item.setEnabled(actionable);
+            item.setClickable(actionable);
+            item.setTextColor(actionable?(labels[i].startsWith("✓")?0xFF70F0A0:Color.WHITE):0xFFB8CFDE);
+            item.setBackground(panelBackground(actionable?(i==labels.length-1?0xFF263F57:0xFF103653):0xFF0B263D));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,dp(48));
+                LinearLayout.LayoutParams.MATCH_PARENT,menuItemHeight(labels[i]));
             lp.topMargin=dp(5);
             options.addView(item,lp);
-            item.setOnClickListener(v->{dialog.dismiss();if(actions[index]!=null)actions[index].run();});
+            if(actionable)item.setOnClickListener(v->{dialog.dismiss();actions[index].run();});
         }
 
         ScrollView scroll=new ScrollView(this);
@@ -787,7 +801,8 @@ public final class ImportActivity extends Activity {
         int screenHeight=getResources().getDisplayMetrics().heightPixels;
         int maxHeight=(int)(screenHeight*0.78f);
         int fixedHeight=dp(14+42+14);
-        int desiredOptionsHeight=labels.length*(dp(48)+dp(5));
+        int desiredOptionsHeight=0;
+        for(String label:labels)desiredOptionsHeight+=menuItemHeight(label)+dp(5);
         int availableOptionsHeight=Math.max(dp(32),maxHeight-fixedHeight);
         int optionsHeight=Math.min(desiredOptionsHeight,availableOptionsHeight);
         int panelHeight=fixedHeight+optionsHeight;
@@ -1250,25 +1265,47 @@ public final class ImportActivity extends Activity {
     private void showPluginInspection(Uri uri,PluginZipInspector.Result result){
         if(result.scenarioPackage){
             String name=result.scenarioName==null||result.scenarioName.isEmpty()?"This archive":result.scenarioName;
-            showPluginNotice("COMPLETE GAME SCENARIO DETECTED",
-                name+" is a complete EV Nova-engine scenario package, not an ordinary plug-in. Import it using the EV Classic or EV Override edition option.\\n\\n"+result.evidence,
-                "OK",()->showPluginHome());
+            showStyledMenu("COMPLETE GAME SCENARIO",
+                new String[]{
+                    "1. Archive: "+name,
+                    "2. This is a complete EV Nova-engine scenario package, not an ordinary plug-in.",
+                    "3. Import it using the EV Classic or EV Override edition importer.",
+                    "4. Evidence: "+shortPluginEvidence(result.evidence),
+                    "Back to Plug-in Manager"},
+                new Runnable[]{null,null,null,null,()->showPluginHome()});
             return;
         }
         if(result.rezFiles==0){
-            showPluginNotice("NOT A RECOGNISED PLUG-IN",
-                "This ZIP contains no .rez resource files, so it cannot be installed as an Escape Velocity plug-in.\\n\\n"+result.evidence,
-                "OK",()->showPluginHome());
+            showStyledMenu("ZIP INSPECTION — NOT A PLUG-IN",
+                new String[]{
+                    "1. Result: no .rez resource files were found.",
+                    "2. This archive cannot be installed as an Escape Velocity plug-in.",
+                    "3. Inspection evidence: "+shortPluginEvidence(result.evidence),
+                    "Back to Plug-in Manager"},
+                new Runnable[]{null,null,null,()->showPluginHome()});
             return;
         }
         String target=result.isKnown()?result.edition:"Not identified — choose manually";
-        String message="Detected game: "+target+"\\nConfidence: "+result.confidence
-            +"\\nZIP entries: "+result.entries+"\\nResource files: "+result.rezFiles
-            +"\\n\\n"+result.evidence
-            +"\\nThe detector is cautious: older plug-ins may not contain edition metadata. Nothing will be installed until you confirm the target game.";
-        showPluginNotice("PLUG-IN ZIP INSPECTION",message,
-            result.isKnown()?"CONTINUE TO INSTALL":"CHOOSE GAME",
-            ()->{if(result.isKnown())confirmPluginInstall(uri,result.edition,result.confidence);else choosePluginTarget(uri);});
+        showStyledMenu("PLUG-IN ZIP INSPECTION",
+            new String[]{
+                "1. Detected game: "+target,
+                "2. Detection confidence: "+result.confidence,
+                "3. ZIP entries: "+result.entries,
+                "4. .rez resource files: "+result.rezFiles,
+                "5. Inspection evidence: "+shortPluginEvidence(result.evidence),
+                "6. Older plug-ins may not contain edition metadata. Nothing is installed until you confirm the target game.",
+                result.isKnown()?"CONTINUE TO INSTALL":"CHOOSE GAME",
+                "Cancel"},
+            new Runnable[]{
+                null,null,null,null,null,null,
+                ()->{if(result.isKnown())confirmPluginInstall(uri,result.edition,result.confidence);else choosePluginTarget(uri);},
+                ()->showPluginHome()});
+    }
+
+    private String shortPluginEvidence(String evidence){
+        if(evidence==null||evidence.trim().isEmpty())return "No additional ZIP evidence was available.";
+        String value=evidence.replaceAll("\\s+"," ").trim();
+        return value.length()>180?value.substring(0,177)+"…":value;
     }
 
     /** Keep longer inspection explanations readable while matching the launcher's dark cyan theme. */
@@ -1287,24 +1324,36 @@ public final class ImportActivity extends Activity {
         dialog.getWindow().setBackgroundDrawable(panelBackground(0xFF071B2B));
     }
     private void choosePluginTarget(Uri uri){
-        String[] editions={NOVA,CLASSIC,OVERRIDE};
-        new AlertDialog.Builder(this).setTitle("Which game is this plug-in for?")
-            .setItems(editions,(d,which)->confirmPluginInstall(uri,editions[which],"Manually selected"))
-            .setNegativeButton("CANCEL",(d,w)->showScreen()).show();
+        showStyledMenu("WHICH GAME IS THIS PLUG-IN FOR?",
+            new String[]{"1. EV Nova","2. EV Classic (including optional rEV)","3. EV Override","Cancel"},
+            new Runnable[]{
+                ()->confirmPluginInstall(uri,NOVA,"Manually selected"),
+                ()->confirmPluginInstall(uri,CLASSIC,"Manually selected"),
+                ()->confirmPluginInstall(uri,OVERRIDE,"Manually selected"),
+                ()->showPluginHome()});
     }
     private void confirmPluginInstall(Uri uri,String edition,String confidence){
-        new AlertDialog.Builder(this).setTitle("Install for "+edition+"?")
-            .setMessage("The plug-in will be kept in this game's own Plug-ins folder. Existing files will not be overwritten.\n\nDetection: "+confidence)
-            .setPositiveButton("INSTALL",(d,w)->{
-                statusMessage="Installing plug-in for "+edition+"…";showScreen();
-                new Thread(()->{
-                    try{statusMessage=installPluginZip(uri,edition);}
-                    catch(Exception e){statusMessage="Plug-in installation failed: "+e.getMessage();}
-                    runOnUiThread(this::showScreen);
-                },"EVNova-Plugin-Install").start();
-            })
-            .setNegativeButton("CANCEL",(d,w)->showScreen()).show();
+        showStyledMenu("INSTALL PLUG-IN",
+            new String[]{
+                "1. Target game: "+edition,
+                "2. Detection: "+confidence,
+                "3. Install location: this game's own Plug-ins folder.",
+                "4. Existing files will not be overwritten. The plug-in will be enabled after installation.",
+                "INSTALL PLUG-IN",
+                "Cancel"},
+            new Runnable[]{
+                null,null,null,null,
+                ()->{
+                    statusMessage="Installing plug-in for "+edition+"…";showScreen();
+                    new Thread(()->{
+                        try{statusMessage=installPluginZip(uri,edition);}
+                        catch(Exception e){statusMessage="Plug-in installation failed: "+e.getMessage();}
+                        runOnUiThread(this::showScreen);
+                    },"EVNova-Plugin-Install").start();
+                },
+                ()->showPluginHome()});
     }
+
     private String installPluginZip(Uri uri,String edition)throws Exception{
         File temp=new File(getCacheDir(),"plugin-inspect-install");deleteTree(temp);
         if(!temp.mkdirs())throw new Exception("Cannot prepare the temporary import folder.");

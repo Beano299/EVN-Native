@@ -593,30 +593,35 @@ public final class ImportActivity extends Activity {
     private void showPluginManager(String edition){
         java.util.ArrayList<String> installed=installedPluginNames(edition);
         java.util.ArrayList<String> enabled=readPluginOrder(edition);
-        if(installed.isEmpty()){
-            new AlertDialog.Builder(this).setTitle("PLUG-IN MANAGER")
-                .setMessage("No plug-ins are installed for "+edition+". Use “Inspect / Install Plug-in ZIP” to add one.")
-                .setPositiveButton("OK",(d,w)->showScreen()).show();
-            return;
-        }
-        String[] labels=new String[installed.size()+2];
-        Runnable[] actions=new Runnable[labels.length];
-        for(int i=0;i<installed.size();i++){
-            final String name=installed.get(i);
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
+        for(String name:installed){
             boolean on=enabled.contains(name);
-            labels[i]=(on?"☑  ":"☐  ")+name+(on?"   ENABLED":"   DISABLED");
-            actions[i]=()->showPluginActions(edition,name);
+            labels.add((on?"☑  ":"☐  ")+name+(on?"   ENABLED":"   DISABLED"));
+            actions.add(()->showPluginActions(edition,name));
         }
-        labels[installed.size()]="Reset enabled plug-in order";
-        actions[installed.size()]=()->{
-            java.util.ArrayList<String> sorted=new java.util.ArrayList<>();
-            for(String name:installed)if(enabled.contains(name))sorted.add(name);
-            try{writePluginOrder(edition,sorted);showPluginManager(edition);}
-            catch(Exception e){pluginManagerError(e);}
-        };
-        labels[installed.size()+1]="Back";
-        actions[installed.size()+1]=()->showPluginEditionMenu();
-        showStyledMenu("PLUG-INS — "+edition.toUpperCase(Locale.ROOT),labels,actions);
+        if(installed.isEmpty()){
+            labels.add("No plug-ins installed yet — import a ZIP");
+            actions.add(()->chooseZip(PICK_PLUGIN));
+        }else{
+            labels.add("Reset enabled plug-in order");
+            actions.add(()->{
+                java.util.ArrayList<String> sorted=new java.util.ArrayList<>();
+                for(String name:installed)if(enabled.contains(name))sorted.add(name);
+                try{writePluginOrder(edition,sorted);showPluginManager(edition);}
+                catch(Exception e){pluginManagerError(e);}
+            });
+        }
+        labels.add("Import Plug-in ZIP");
+        actions.add(()->chooseZip(PICK_PLUGIN));
+        labels.add("Plug-in Guide");
+        actions.add(()->showPluginGuide());
+        labels.add("Resources & Community Links");
+        actions.add(()->showPluginResources());
+        labels.add("Back");
+        actions.add(()->showPluginEditionMenu());
+        showStyledMenu("PLUG-INS — "+edition.toUpperCase(Locale.ROOT)+" ("+installed.size()+" INSTALLED)",
+            labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
     }
 
     private void showPluginActions(String edition,String plugin){

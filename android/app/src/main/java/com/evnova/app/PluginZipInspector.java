@@ -76,6 +76,13 @@ public final class PluginZipInspector {
         if(scenarioPackage){
             evidence.append("This archive contains a .nplay scenario launcher and base-game resources; it is a complete Nova-engine scenario package, not a plug-in. ");
             if(scenarioName.isEmpty())scenarioName="Escape Velocity scenario";
+            if(scenarioName.contains("classic")){
+                edition="EV Classic for Nova";confidence="High";
+                evidence.append("Scenario metadata identifies EV Classic for Nova; it requires an EV Nova-compatible engine. ");
+            }else if(scenarioName.contains("override")){
+                edition="EV Override for Nova";confidence="High";
+                evidence.append("Scenario metadata identifies EV Override for Nova; it requires an EV Nova-compatible engine. ");
+            }
         }
         if(rez==0)evidence.append("No .rez resource files found. ");
         else evidence.append(rez).append(" .rez resource file(s) found. ");

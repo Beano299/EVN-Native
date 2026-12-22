@@ -1040,7 +1040,7 @@ public final class ImportActivity extends Activity {
         try{
             extractZip(uri,temp);
             if(!containsSuffix(temp,".rez"))throw new Exception("No .rez resource files were found.");
-            String raw=uri.getLastPathSegment();
+            String raw=displayName(uri);
             if(raw==null||raw.trim().isEmpty())raw="Imported Plug-in";
             int slash=raw.lastIndexOf('/');if(slash>=0)raw=raw.substring(slash+1);
             raw=raw.replaceAll("(?i)\\.zip$","").replaceAll("[^A-Za-z0-9 _().-]","_").trim();
@@ -1050,7 +1050,8 @@ public final class ImportActivity extends Activity {
             File destination=new File(plugins,raw);int suffix=2;
             while(destination.exists())destination=new File(plugins,raw+" ("+(suffix++)+")");
             copyTree(temp,destination);
-            enablePluginForEdition(edition,destination.getName());
+            try{enablePluginForEdition(edition,destination.getName());}
+            catch(Exception e){deleteTree(destination);throw e;}
             return "Installed and enabled "+destination.getName()+" for "+edition+". Restart the game to load it.";
         }finally{deleteTree(temp);}
     }

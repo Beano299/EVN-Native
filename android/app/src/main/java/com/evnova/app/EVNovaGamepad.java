@@ -402,9 +402,8 @@ public final class EVNovaGamepad {
         profileLabel.setTextSize(15);
         panel.addView(profileLabel);
         final Spinner profilePicker = new Spinner(ctx);
-        ArrayAdapter<String> profileAdapter = new ArrayAdapter<>(ctx,
-                android.R.layout.simple_spinner_item, PROFILE_NAMES);
-        profileAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        ArrayAdapter<String> profileAdapter = styledSpinnerAdapter(ctx, PROFILE_NAMES);
+        styleSpinner(profilePicker, ctx);
         profilePicker.setAdapter(profileAdapter);
         profilePicker.setSelection(profileIndex(activeProfile));
         panel.addView(profilePicker);
@@ -461,9 +460,9 @@ public final class EVNovaGamepad {
             name.setText(SLOT_NAMES[i]);
             row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             Spinner s = new Spinner(ctx);
-            ArrayAdapter<String> ad = new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_item, ACTION_NAMES);
-            ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            ArrayAdapter<String> ad = styledSpinnerAdapter(ctx, ACTION_NAMES);
             s.setAdapter(ad);
+            styleSpinner(s, ctx);
             s.setSelection(bindings.get(SLOTS[i], A_NONE));
             row.addView(s, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             panel.addView(row);
@@ -545,6 +544,49 @@ public final class EVNovaGamepad {
                 .create();
         EVNovaTouchControls.styleSettingsDialog(dialog, panel, "GAMEPAD CONFIGURATION");
         dialog.show();
+    }
+
+    /** Escape Velocity blue/cyan spinner rows, shared by profile and binding pickers. */
+    private static ArrayAdapter<String> styledSpinnerAdapter(Context ctx, String[] values) {
+        return new ArrayAdapter<String>(ctx, android.R.layout.simple_spinner_item, values) {
+            private TextView row(Context context, int position, android.view.ViewGroup parent, boolean dropdown) {
+                TextView text = new TextView(context);
+                float density = context.getResources().getDisplayMetrics().density;
+                text.setText(getItem(position));
+                text.setTextColor(0xFFEAF8FF);
+                text.setTextSize(15);
+                text.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                text.setPadding((int)(14*density), (int)(8*density),
+                        (int)(12*density), (int)(8*density));
+                text.setMinHeight((int)((dropdown ? 46 : 44)*density));
+                if (dropdown) {
+                    android.graphics.drawable.GradientDrawable bg =
+                            new android.graphics.drawable.GradientDrawable();
+                    bg.setColor(0xFF103653);
+                    bg.setCornerRadius(6*density);
+                    bg.setStroke((int)(1*density), 0xFF20C9F5);
+                    text.setBackground(bg);
+                }
+                return text;
+            }
+            @Override public View getView(int position, View convertView, android.view.ViewGroup parent) {
+                return row(ctx, position, parent, false);
+            }
+            @Override public View getDropDownView(int position, View convertView, android.view.ViewGroup parent) {
+                return row(ctx, position, parent, true);
+            }
+        };
+    }
+
+    private static void styleSpinner(Spinner spinner, Context ctx) {
+        float density = ctx.getResources().getDisplayMetrics().density;
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xFF0B263D);
+        bg.setCornerRadius(7*density);
+        bg.setStroke((int)(1.5f*density), 0xFF20C9F5);
+        spinner.setBackground(bg);
+        spinner.setPopupBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF071A2D));
+        spinner.setPadding((int)(8*density), 0, (int)(8*density), 0);
     }
 
     /** A concise guide to the actions and the factory AYN Odin 2 profile. */

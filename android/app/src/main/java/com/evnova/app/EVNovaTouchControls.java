@@ -99,9 +99,19 @@ public final class EVNovaTouchControls extends View {
         boolean migrateLandscapeZones=prefs.getInt("landscape_zones_version",0)<1;
         boolean migrateReferenceLayout=prefs.getInt("reference_layout_version",0)<1;
         boolean migrateTopRowLayout=prefs.getInt("top_row_layout_version",0)<1;
+        boolean migrateSavedControlDefaults=prefs.getInt("saved_control_defaults_version",0)<1;
         for(int c=1;c<=18;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
-            scales[c]=prefs.getFloat("scale_"+c,1f);
+            scales[c]=prefs.getFloat("scale_"+c,defaultScale(c));
+        }
+        if(migrateSavedControlDefaults){
+            // Restore the established landscape layout and button sizes on existing installs.
+            SharedPreferences.Editor e=prefs.edit();
+            for(int c=1;c<=18;c++){
+                px[c]=-1f;py[c]=-1f;scales[c]=defaultScale(c);
+                e.remove("x_"+c).remove("y_"+c).putFloat("scale_"+c,scales[c]);
+            }
+            e.putInt("saved_control_defaults_version",1).apply();
         }
         if(migrateAnalogueDefault){
             mode=MODE_STICK;
@@ -255,6 +265,11 @@ public final class EVNovaTouchControls extends View {
             default:return dp(29);
         }
     }
+    private float defaultScale(int c){
+        if(c==ESC||c==SPEED||c==MAP||c==INFO||c==SYSTEM||c==BOARD||c==HAIL)return .65f;
+        if(c==SECONDARY||c==LAND||c==HYPER)return .78f;
+        return 1f;
+    }
     private boolean rectangular(int c){return c==ESC||c==SPEED||c==MAP||c==INFO||c==SYSTEM||c==BOARD||c==HAIL;}
     private boolean hitControl(float x,float y,int c){
         float cx=cx(c),cy=cy(c),r=radius(c);
@@ -265,7 +280,10 @@ public final class EVNovaTouchControls extends View {
     private void saveControl(int c){prefs.edit().putFloat("x_"+c,px[c]).putFloat("y_"+c,py[c]).putFloat("scale_"+c,scales[c]).apply();}
     private void resetLayout(){
         SharedPreferences.Editor e=prefs.edit();
-        for(int c=1;c<=18;c++){px[c]=-1;py[c]=-1;scales[c]=1f;e.remove("x_"+c).remove("y_"+c).remove("scale_"+c);}
+        for(int c=1;c<=18;c++){
+            px[c]=-1f;py[c]=-1f;scales[c]=defaultScale(c);
+            e.remove("x_"+c).remove("y_"+c).putFloat("scale_"+c,scales[c]);
+        }
         e.apply();invalidate();
     }
     private int keyFor(int c){
@@ -356,8 +374,8 @@ public final class EVNovaTouchControls extends View {
         int maxFrameHeight = Math.min((int) (height * 0.84f), (int) (900 * density));
         int maxScrollHeight = Math.max((int) (20 * density),
                 maxFrameHeight - framePad * 2 - headerHeight - (int) (48 * density));
-        int contentWidth = Math.max(1, Math.min(width - (int) (20 * density),
-                (int) (1000 * density)) - framePad * 2);
+        int contentWidth = Math.max(1, Math.min(width - (int) (56 * density),
+                (int) (680 * density)) - framePad * 2);
         panel.measure(View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int contentHeight = Math.max((int) (48 * density), panel.getMeasuredHeight());
@@ -373,7 +391,7 @@ public final class EVNovaTouchControls extends View {
                 ViewGroup.LayoutParams.MATCH_PARENT, scrollHeight));
 
         dialog.setView(frame);
-        final int dialogWidth = Math.min(width - (int) (12 * density), (int) (1000 * density));
+        final int dialogWidth = Math.min(width - (int) (28 * density), (int) (680 * density));
         final int dialogHeight = Math.min(height - (int) (8 * density),
                 framePad * 2 + headerHeight + scrollHeight + (int) (48 * density));
         dialog.setOnShowListener(visible -> {
@@ -439,12 +457,12 @@ public final class EVNovaTouchControls extends View {
     }
 
     /** Restart the selected edition at its title menu without leaving the game launcher. */
-    private void showTitleConfirmation(){
+    private void showLauncherConfirmation(){
         LinearLayout confirmPanel=new LinearLayout(getContext());
         confirmPanel.setOrientation(LinearLayout.VERTICAL);
         confirmPanel.setPadding(dpInt(18),dpInt(14),dpInt(18),dpInt(14));
         TextView message=new TextView(getContext());
-        message.setText("Leave the current pilot and return to the Escape Velocity title menu?");
+        message.setText("Leave the current game and return to the Escape Velocity launcher?");
         message.setTextColor(0xFFDCECF7);
         message.setTextSize(15);
         message.setGravity(Gravity.CENTER);
@@ -454,19 +472,11 @@ public final class EVNovaTouchControls extends View {
         AlertDialog confirm=new AlertDialog.Builder(getContext())
             .setView(confirmPanel)
             .setNegativeButton("CANCEL",null)
-            .setPositiveButton("RETURN TO TITLE", (d,w)->{
-                if(getContext() instanceof android.app.Activity){
-                    android.app.Activity activity=(android.app.Activity)getContext();
-                    String edition=activity.getIntent().getStringExtra("evnova.edition");
-                    if(edition==null||edition.trim().isEmpty())edition="EV Nova";
-                    Intent restart=new Intent(activity,EVNovaActivity.class);
-                    restart.putExtra("evnova.edition",edition);
-                    restart.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                    activity.startActivity(restart);
-                    activity.finish();
-                }
+            .setPositiveButton("RETURN TO LAUNCHER", (d,w)->{
+                if(getContext() instanceof android.app.Activity)
+                    ((android.app.Activity)getContext()).finish();
             }).create();
-        styleSettingsDialog(confirm,confirmPanel,"RETURN TO TITLE?");
+        styleSettingsDialog(confirm,confirmPanel,"RETURN TO LAUNCHER?");
         confirm.show();
     }
 
@@ -530,8 +540,8 @@ public final class EVNovaTouchControls extends View {
             if(settingsDialogRef[0]!=null)settingsDialogRef[0].dismiss();
             SDLActivity.onNativeStartTextInput();
         });
-        Button titleButton=new Button(getContext());titleButton.setText("Return to Title");titleButton.setAllCaps(false);panel.addView(titleButton);
-        titleButton.setOnClickListener(v->showTitleConfirmation());
+        Button launcherButton=new Button(getContext());launcherButton.setText("Return to Launcher");launcherButton.setAllCaps(false);panel.addView(launcherButton);
+        launcherButton.setOnClickListener(v->showLauncherConfirmation());
         Button quitButton=new Button(getContext());quitButton.setText("Quit Application");quitButton.setAllCaps(false);panel.addView(quitButton);
         quitButton.setOnClickListener(v->showQuitConfirmation());
         TextView note=new TextView(getContext());note.setText("At 0%, controls are invisible but remain active for the Odin 2 button mapper.");note.setTextSize(12);note.setPadding(0,dpInt(8),0,0);panel.addView(note);

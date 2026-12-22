@@ -643,12 +643,27 @@ public final class ImportActivity extends Activity {
     private void showPluginManager(String edition){
         java.util.ArrayList<String> installed=installedPluginNames(edition);
         java.util.ArrayList<String> enabled=readPluginOrder(edition);
+        java.util.ArrayList<String> displayOrder=new java.util.ArrayList<>();
+
+        // Show enabled plug-ins in their actual saved load order first. The old
+        // alphabetical list hid the order users were changing with Move earlier/later.
+        for(String name:enabled)if(installed.contains(name)&&!displayOrder.contains(name))displayOrder.add(name);
+        java.util.ArrayList<String> disabled=new java.util.ArrayList<>();
+        for(String name:installed)if(!enabled.contains(name))disabled.add(name);
+        java.util.Collections.sort(disabled,String.CASE_INSENSITIVE_ORDER);
+        displayOrder.addAll(disabled);
+
         java.util.ArrayList<String> labels=new java.util.ArrayList<>();
         java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
-        for(String name:installed){
+        labels.add("MANAGE LOAD ORDER — "+enabled.size()+" ENABLED");
+        actions.add(()->showPluginLoadOrder(edition));
+        int position=0;
+        for(String name:displayOrder){
             boolean on=enabled.contains(name);
-            labels.add((on?"☑  ":"☐  ")+name+(on?"   ENABLED":"   DISABLED"));
-            actions.add(()->showPluginActions(edition,name));
+            if(on)position++;
+            final String selected=name;
+            labels.add(on?(position+".  "+name+"   ENABLED"):"—  "+name+"   DISABLED");
+            actions.add(()->showPluginActions(edition,selected));
         }
         if(installed.isEmpty()){
             labels.add("No plug-ins installed");
@@ -671,6 +686,45 @@ public final class ImportActivity extends Activity {
         labels.add("Back");
         actions.add(()->showPluginEditionMenu());
         showStyledMenu("PLUG-INS — "+edition.toUpperCase(Locale.ROOT)+" ("+installed.size()+" INSTALLED)",
+            labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
+    }
+
+    /** A dedicated, discoverable view of the saved enabled plug-in order. */
+    private void showPluginLoadOrder(String edition){
+        java.util.ArrayList<String> order=readPluginOrder(edition);
+        java.util.ArrayList<String> installed=installedPluginNames(edition);
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
+        labels.add("TOP OF LIST LOADS FIRST");
+        actions.add(null);
+        if(order.isEmpty()){
+            labels.add("No enabled plug-ins. Select an installed plug-in to enable it.");
+            actions.add(null);
+        }else{
+            for(int i=0;i<order.size();i++){
+                String name=order.get(i);
+                final String selected=name;
+                labels.add((i+1)+".  "+name+"   ENABLED");
+                actions.add(()->showPluginActions(edition,selected));
+            }
+        }
+        java.util.ArrayList<String> disabled=new java.util.ArrayList<>();
+        for(String name:installed)if(!order.contains(name))disabled.add(name);
+        java.util.Collections.sort(disabled,String.CASE_INSENSITIVE_ORDER);
+        if(!disabled.isEmpty()){
+            labels.add("DISABLED PLUG-INS");
+            actions.add(null);
+            for(String name:disabled){
+                final String selected=name;
+                labels.add("—  "+name+"   DISABLED");
+                actions.add(()->showPluginActions(edition,selected));
+            }
+        }
+        labels.add("Select a plug-in to enable it or change its position.");
+        actions.add(null);
+        labels.add("Back to installed plug-ins");
+        actions.add(()->showPluginManager(edition));
+        showStyledMenu("LOAD ORDER — "+edition.toUpperCase(Locale.ROOT),
             labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
     }
 

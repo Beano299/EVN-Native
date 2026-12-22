@@ -738,7 +738,7 @@ public final class ImportActivity extends Activity {
 
     private int menuItemHeight(String label){
         int length=label==null?0:label.length();
-        return dp(length>115?88:length>68?68:48);
+        return dp(length>230?160:length>180?136:length>130?112:length>80?88:length>45?68:48);
     }
 
     private void showStyledMenu(String heading,String[] labels,Runnable[] actions){
@@ -771,7 +771,7 @@ public final class ImportActivity extends Activity {
             item.setTextColor(labels[i].startsWith("✓")?0xFF70F0A0:Color.WHITE);
             item.setTextSize(14);
             item.setSingleLine(false);
-            item.setMaxLines(3);
+            item.setMaxLines(6);
             item.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             item.setPadding(dp(14),dp(4),dp(8),dp(4));
             boolean actionable=actions[i]!=null;

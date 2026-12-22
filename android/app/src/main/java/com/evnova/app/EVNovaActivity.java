@@ -269,7 +269,8 @@ public final class EVNovaActivity extends SDLActivity {
             // The native runtime reveals this shortcut only while the actual
             // title menu is active. Keyboard dismissal never hides the shortcut.
             titleKeyboardButton = new Button(this);
-            titleKeyboardButton.setVisibility(View.GONE);
+            // Keep the keyboard toggle available after a pilot is loaded too:
+            // creating a new pilot can open text-entry screens outside the title menu.\n            titleKeyboardButton.setVisibility(View.VISIBLE);
             titleKeyboardButton.setText("TOGGLE KEYBOARD");
             titleKeyboardButton.setAllCaps(false);
             titleKeyboardButton.setTextSize(12);
@@ -321,9 +322,12 @@ public final class EVNovaActivity extends SDLActivity {
     protected boolean onUnhandledMessage(int command, Object param) {
         if (command == 0x8001) {
             boolean visible = param instanceof Integer && ((Integer) param) != 0;
-            if (titleKeyboardButton != null) {
-                titleKeyboardButton.setVisibility(visible ? View.VISIBLE : View.GONE);
-                if (visible) titleKeyboardButton.bringToFront();
+            if (titleKeyboardButton != null && visible) {
+                // Native title-menu transitions may send "hidden" while the
+                // loaded-pilot/new-pilot flow is active. Do not remove the
+                // Android keyboard toggle; it remains useful for pilot entry.
+                titleKeyboardButton.setVisibility(View.VISIBLE);
+                titleKeyboardButton.bringToFront();
             }
             return true;
         }

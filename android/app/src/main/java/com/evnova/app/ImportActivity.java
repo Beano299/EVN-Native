@@ -1491,24 +1491,51 @@ public final class ImportActivity extends Activity {
     }
 
     private void extractZip(Uri uri,File destination)throws Exception{
+        // Bound archive expansion as well as path traversal: a small ZIP must not be
+        // able to exhaust the app's private storage or memory during import.
+        final int maxEntries=20000;
+        final long maxEntryBytes=536870912L; // 512 MiB
+        final long maxTotalBytes=2147483648L; // 2 GiB
+        final int maxPathLength=1024;
         if(!destination.exists()&&!destination.mkdirs())throw new Exception("Cannot create the destination folder.");
-        File root=destination.getCanonicalFile();byte[] buffer=new byte[65536];int entries=0;
+        File root=destination.getCanonicalFile();byte[] buffer=new byte[65536];
+        int entries=0;long totalBytes=0;
+        java.util.HashSet<String> paths=new java.util.HashSet<>();
         InputStream raw=getContentResolver().openInputStream(uri);if(raw==null)throw new Exception("Cannot open selected ZIP.");
         try(ZipInputStream zip=new ZipInputStream(new BufferedInputStream(raw))){
             ZipEntry entry;while((entry=zip.getNextEntry())!=null){
+                if(++entries>maxEntries)throw new Exception("The ZIP contains too many files to import safely.");
                 String name=entry.getName().replace('\\','/');
-                if(name.startsWith("/")||name.equals("..")||name.contains("../"))throw new Exception("Unsafe path in ZIP.");
+                if(name.length()==0||name.length()>maxPathLength||name.indexOf('\0')>=0
+                        ||name.startsWith("/")||name.matches("^[A-Za-z]:.*"))
+                    throw new Exception("Unsafe or excessively long path in ZIP.");
+                String[] parts=name.split("/",-1);
+                for(String part:parts)if("..".equals(part)||".".equals(part))
+                    throw new Exception("Unsafe path in ZIP.");
                 File out=new File(root,name).getCanonicalFile();
                 if(!out.toPath().startsWith(root.toPath()))throw new Exception("Unsafe path in ZIP.");
-                if(entry.isDirectory()){if(!out.exists()&&!out.mkdirs())throw new Exception("Cannot create game folder.");}
-                else{File parent=out.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create game folder.");
-                    try(BufferedOutputStream file=new BufferedOutputStream(new FileOutputStream(out))){int n;while((n=zip.read(buffer))!=-1)file.write(buffer,0,n);}}
-                entries++;zip.closeEntry();
+                String key=out.getPath();
+                if(!paths.add(key))throw new Exception("The ZIP contains duplicate file paths.");
+                if(entry.isDirectory()){
+                    if(!out.exists()&&!out.mkdirs())throw new Exception("Cannot create game folder.");
+                    while(zip.read(buffer)!=-1){}
+                }else{
+                    File parent=out.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create game folder.");
+                    long entryBytes=0;
+                    try(BufferedOutputStream file=new BufferedOutputStream(new FileOutputStream(out))){
+                        int n;while((n=zip.read(buffer))!=-1){
+                            entryBytes+=n;totalBytes+=n;
+                            if(entryBytes>maxEntryBytes)throw new Exception("A file in this ZIP is too large to import safely.");
+                            if(totalBytes>maxTotalBytes)throw new Exception("The expanded ZIP is too large to import safely.");
+                            file.write(buffer,0,n);
+                        }
+                    }
+                }
+                zip.closeEntry();
             }
         }
         if(entries==0)throw new Exception("The ZIP appears to be empty.");
     }
-
     private void installRev(Uri uri)throws Exception{
         File temp=new File(getCacheDir(),"rev-import");deleteTree(temp);
         if(!temp.mkdirs())throw new Exception("Cannot prepare the rEV import folder.");

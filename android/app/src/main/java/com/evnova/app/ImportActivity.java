@@ -1248,29 +1248,28 @@ public final class ImportActivity extends Activity {
     private void showPluginInspection(Uri uri,PluginZipInspector.Result result){
         if(result.scenarioPackage){
             String name=result.scenarioName==null||result.scenarioName.isEmpty()?"This archive":result.scenarioName;
-            new AlertDialog.Builder(this).setTitle("Complete game scenario detected")
-                .setMessage(name+" is a complete EV Nova-engine scenario package, not an ordinary plug-in. It should be imported as an edition using the EV Classic or EV Override import option, rather than placed inside a Plug-ins folder.\\n\\n"+result.evidence)
-                .setPositiveButton("OK",(d,w)->showScreen()).show();
+            showStyledMenu("COMPLETE GAME SCENARIO DETECTED",
+                new String[]{name+" is a complete EV Nova-engine scenario package, not an ordinary plug-in. Import it using the EV Classic or EV Override edition option.\\n\\n"+result.evidence,"OK"},
+                new Runnable[]{null,()->showPluginHome()});
             return;
         }
         if(result.rezFiles==0){
-            new AlertDialog.Builder(this).setTitle("Not a recognised plug-in")
-                .setMessage("This ZIP contains no .rez resource files, so it cannot be installed as an Escape Velocity plug-in.\n\n"+result.evidence)
-                .setPositiveButton("OK",(d,w)->showScreen()).show();
+            showStyledMenu("NOT A RECOGNISED PLUG-IN",
+                new String[]{"This ZIP contains no .rez resource files, so it cannot be installed as an Escape Velocity plug-in.\\n\\n"+result.evidence,"OK"},
+                new Runnable[]{null,()->showPluginHome()});
             return;
         }
         String target=result.isKnown()?result.edition:"Not identified — choose manually";
-        String message="Detected game: "+target+"\nConfidence: "+result.confidence
-            +"\nZIP entries: "+result.entries+"\nResource files: "+result.rezFiles
-            +"\n\n"+result.evidence
-            +"\nThe detector is cautious: older plug-ins may not contain edition metadata. Nothing will be installed until you confirm the target game.";
-        new AlertDialog.Builder(this).setTitle("Plug-in ZIP inspection")
-            .setMessage(message)
-            .setPositiveButton(result.isKnown()?"CONTINUE":"CHOOSE GAME",(d,w)->{
+        String message="Detected game: "+target+"\\nConfidence: "+result.confidence
+            +"\\nZIP entries: "+result.entries+"\\nResource files: "+result.rezFiles
+            +"\\n\\n"+result.evidence
+            +"\\nThe detector is cautious: older plug-ins may not contain edition metadata. Nothing will be installed until you confirm the target game.";
+        showStyledMenu("PLUG-IN ZIP INSPECTION",
+            new String[]{message,result.isKnown()?"CONTINUE TO INSTALL":"CHOOSE GAME","CANCEL"},
+            new Runnable[]{null,()->{
                 if(result.isKnown())confirmPluginInstall(uri,result.edition,result.confidence);
                 else choosePluginTarget(uri);
-            })
-            .setNegativeButton("CANCEL",(d,w)->showScreen()).show();
+            },()->showPluginHome()});
     }
     private void choosePluginTarget(Uri uri){
         String[] editions={NOVA,CLASSIC,OVERRIDE};

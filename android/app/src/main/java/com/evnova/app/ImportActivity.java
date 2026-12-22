@@ -505,11 +505,13 @@ public final class ImportActivity extends Activity {
 
     private void showPluginResources(){
         showStyledMenu("PLUG-IN RESOURCES",
-            new String[]{"Escape Velocity Community & Downloads","Guy's EV Stuff — ports and plug-ins","Ambrosia Garden — community resources","Cythera Guides — EV Nova archive","Back"},
+            new String[]{"Escape Velocity Community & Downloads","Guy's EV Stuff — ports and plug-ins","Ambrosia Garden — community resources","EV Classic converted plug-ins discussion","EV Override converted plug-ins discussion","Cythera Guides — EV Nova archive","Back"},
             new Runnable[]{
                 ()->openPluginResource("https://escape-velocity.games/"),
                 ()->openPluginResource("https://andrews05.github.io/evstuff/"),
                 ()->openPluginResource("https://community.ambrosia.garden/d/5-resources"),
+                ()->openPluginResource("https://community.ambrosia.garden/d/25-i-ported-all-the-ev-classic-plug-ins"),
+                ()->openPluginResource("https://community.ambrosia.garden/d/27-the-evo-plugin-library-has-been-ported-to-the-nova-engine"),
                 ()->openPluginResource("https://www.cytheraguides.com/archives/ambrosia_addons/evn/"),
                 ()->showPluginHome()});
     }

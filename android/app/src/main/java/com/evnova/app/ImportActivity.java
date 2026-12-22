@@ -32,7 +32,7 @@ import java.util.Locale;
 import java.util.zip.*;
 
 public final class ImportActivity extends Activity {
-    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112, PICK_PILOT_IMPORT=4113, PICK_PILOT_EXPORT=4114, PICK_MAP=4115, PICK_OVERRIDE_MAP=4116, PICK_CLASSIC_MAP=4117, PICK_TRADERS_MAP=4118;
+    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112, PICK_PILOT_IMPORT=4113, PICK_PILOT_EXPORT=4114, PICK_MAP=4115, PICK_OVERRIDE_MAP=4116, PICK_CLASSIC_MAP=4117, PICK_TRADERS_MAP=4118, PICK_PLUGIN=4119;
     private static final String NOVA="EV Nova";
     private static final String CLASSIC="EV Classic for Nova";
     private static final String OVERRIDE="EV Override for Nova";
@@ -366,6 +366,7 @@ public final class ImportActivity extends Activity {
                     gameMenuLabel("NOVA",hasGameFiles()),
                     gameMenuLabel("CLASSIC",hasEdition(CLASSIC)),
                     gameMenuLabel("OVERRIDE",hasEdition(OVERRIDE)),
+                    "Inspect / Install Plug-in ZIP",
                     (hasRev()?"✓  ":"＋  ")+"EV Classic Revisited (rEV 1.1)"+(hasRev()?"   INSTALLED":"   IMPORT ZIP"),
                     (hasRev()?(isRevEnabled()?"☑  ":"☐  ")+"Use rEV 1.1"+(isRevEnabled()?"   ON":"   OFF"):"Use rEV 1.1   INSTALL FIRST"),
                     (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
@@ -373,7 +374,7 @@ public final class ImportActivity extends Activity {
                     "Import Pilots","Export Pilots","Open Android Settings","Back"},
                 new Runnable[]{
                     ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
-                    ()->chooseZip(PICK_REV),()->toggleRevPlugin(),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
+                    ()->chooseZip(PICK_PLUGIN),()->chooseZip(PICK_REV),()->toggleRevPlugin(),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
                     ()->choosePilotEdition(false),()->choosePilotEdition(true),
                     ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
                         catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
@@ -993,6 +994,90 @@ public final class ImportActivity extends Activity {
         }
     }
 
+
+    private void showPluginInspection(Uri uri,PluginZipInspector.Result result){
+        if(result.rezFiles==0){
+            new AlertDialog.Builder(this).setTitle("Not a recognised plug-in")
+                .setMessage("This ZIP contains no .rez resource files, so it cannot be installed as an Escape Velocity plug-in.\n\n"+result.evidence)
+                .setPositiveButton("OK",(d,w)->showScreen()).show();
+            return;
+        }
+        String target=result.isKnown()?result.edition:"Not identified — choose manually";
+        String message="Detected game: "+target+"\nConfidence: "+result.confidence
+            +"\nZIP entries: "+result.entries+"\nResource files: "+result.rezFiles
+            +"\n\n"+result.evidence
+            +"\nThe detector is cautious: older plug-ins may not contain edition metadata. Nothing will be installed until you confirm the target game.";
+        new AlertDialog.Builder(this).setTitle("Plug-in ZIP inspection")
+            .setMessage(message)
+            .setPositiveButton(result.isKnown()?"CONTINUE":"CHOOSE GAME",(d,w)->{
+                if(result.isKnown())confirmPluginInstall(uri,result.edition,result.confidence);
+                else choosePluginTarget(uri);
+            })
+            .setNegativeButton("CANCEL",(d,w)->showScreen()).show();
+    }
+    private void choosePluginTarget(Uri uri){
+        String[] editions={NOVA,CLASSIC,OVERRIDE};
+        new AlertDialog.Builder(this).setTitle("Which game is this plug-in for?")
+            .setItems(editions,(d,which)->confirmPluginInstall(uri,editions[which],"Manually selected"))
+            .setNegativeButton("CANCEL",(d,w)->showScreen()).show();
+    }
+    private void confirmPluginInstall(Uri uri,String edition,String confidence){
+        new AlertDialog.Builder(this).setTitle("Install for "+edition+"?")
+            .setMessage("The plug-in will be kept in this game's own Plug-ins folder. Existing files will not be overwritten.\n\nDetection: "+confidence)
+            .setPositiveButton("INSTALL",(d,w)->{
+                statusMessage="Installing plug-in for "+edition+"…";showScreen();
+                new Thread(()->{
+                    try{statusMessage=installPluginZip(uri,edition);}
+                    catch(Exception e){statusMessage="Plug-in installation failed: "+e.getMessage();}
+                    runOnUiThread(this::showScreen);
+                },"EVNova-Plugin-Install").start();
+            })
+            .setNegativeButton("CANCEL",(d,w)->showScreen()).show();
+    }
+    private String installPluginZip(Uri uri,String edition)throws Exception{
+        File temp=new File(getCacheDir(),"plugin-inspect-install");deleteTree(temp);
+        if(!temp.mkdirs())throw new Exception("Cannot prepare the temporary import folder.");
+        try{
+            extractZip(uri,temp);
+            if(!containsSuffix(temp,".rez"))throw new Exception("No .rez resource files were found.");
+            String raw=uri.getLastPathSegment();
+            if(raw==null||raw.trim().isEmpty())raw="Imported Plug-in";
+            int slash=raw.lastIndexOf('/');if(slash>=0)raw=raw.substring(slash+1);
+            raw=raw.replaceAll("(?i)\\.zip$","").replaceAll("[^A-Za-z0-9 _().-]","_").trim();
+            if(raw.isEmpty())raw="Imported Plug-in";
+            File plugins=new File(editionFolder(edition),"Plugins");
+            if(!plugins.exists()&&!plugins.mkdirs())throw new Exception("Cannot create this game's Plug-ins folder.");
+            File destination=new File(plugins,raw);int suffix=2;
+            while(destination.exists())destination=new File(plugins,raw+" ("+(suffix++)+")");
+            copyTree(temp,destination);
+            enablePluginForEdition(edition,destination.getName());
+            return "Installed and enabled "+destination.getName()+" for "+edition+". Restart the game to load it.";
+        }finally{deleteTree(temp);}
+    }
+    private void copyTree(File source,File destination)throws Exception{
+        if(source.isDirectory()){
+            if(!destination.exists()&&!destination.mkdirs())throw new Exception("Cannot create "+destination.getName()+".");
+            File[] children=source.listFiles();if(children==null)throw new Exception("Cannot read extracted plug-in files.");
+            for(File child:children)copyTree(child,new File(destination,child.getName()));
+        }else copyFile(source,destination);
+    }
+    private void enablePluginForEdition(String edition,String pluginName)throws Exception{
+        File config=new File(editionFolder(edition),"edition.json");
+        java.util.LinkedHashSet<String> selected=new java.util.LinkedHashSet<>();
+        if(config.isFile()){
+            try(InputStream in=new FileInputStream(config);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+                byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)bytes.write(b,0,n);
+                org.json.JSONArray old=new org.json.JSONObject(bytes.toString("UTF-8")).optJSONArray("plugins");
+                if(old!=null)for(int i=0;i<old.length();i++){String value=old.optString(i,null);if(value!=null)selected.add(value);}
+            }catch(Exception e){throw new Exception("Could not read the existing plug-in settings; no settings were changed.");}
+        }
+        selected.add(pluginName);
+        org.json.JSONArray array=new org.json.JSONArray();for(String name:selected)array.put(name);
+        org.json.JSONObject json=new org.json.JSONObject();json.put("plugins",array);
+        File parent=config.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create game settings folder.");
+        try(Writer out=new OutputStreamWriter(new FileOutputStream(config),java.nio.charset.StandardCharsets.UTF_8)){out.write(json.toString(2));out.write("\n");}
+    }
+
     private void chooseZip(int requestCode){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/zip");startActivityForResult(intent,requestCode);
@@ -1001,6 +1086,19 @@ public final class ImportActivity extends Activity {
         super.onActivityResult(requestCode,resultCode,data);
         if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();
+        if(requestCode==PICK_PLUGIN){
+            statusMessage="Inspecting plug-in ZIP…";showScreen();
+            new Thread(()->{
+                try{
+                    PluginZipInspector.Result result=PluginZipInspector.inspect(getContentResolver().openInputStream(uri));
+                    runOnUiThread(()->showPluginInspection(uri,result));
+                }catch(Exception e){
+                    statusMessage="Plug-in inspection failed: "+e.getMessage();
+                    runOnUiThread(this::showScreen);
+                }
+            },"EVNova-Plugin-Inspect").start();
+            return;
+        }
         if(requestCode==PICK_MAP||requestCode==PICK_OVERRIDE_MAP||requestCode==PICK_CLASSIC_MAP||requestCode==PICK_TRADERS_MAP){
             final String map=mapForRequest(requestCode);
             statusMessage="Importing galaxy map…";showScreen();

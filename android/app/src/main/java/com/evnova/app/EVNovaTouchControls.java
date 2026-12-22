@@ -99,6 +99,7 @@ public final class EVNovaTouchControls extends View {
         boolean migrateLandscapeZones=prefs.getInt("landscape_zones_version",0)<1;
         boolean migrateReferenceLayout=prefs.getInt("reference_layout_version",0)<1;
         boolean migrateTopRowLayout=prefs.getInt("top_row_layout_version",0)<1;
+        boolean migrateTopRowLayoutV2=prefs.getInt("top_row_layout_version",0)<2;
         boolean migrateSavedControlDefaults=prefs.getInt("saved_control_defaults_version",0)<1;
         for(int c=1;c<=18;c++){
             px[c]=prefs.getFloat("x_"+c,-1f);py[c]=prefs.getFloat("y_"+c,-1f);
@@ -181,6 +182,14 @@ public final class EVNovaTouchControls extends View {
             for(int c:secondary){px[c]=-1f;py[c]=-1f;e.remove("x_"+c).remove("y_"+c);}
             e.putInt("top_row_layout_version",1).apply();
         }
+        if(migrateTopRowLayoutV2){
+            // Match the supplied reference: all seven shortcuts share one row.
+            int[] row={ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
+            SharedPreferences.Editor e=prefs.edit();
+            for(int c:row){px[c]=-1f;py[c]=-1f;scales[c]=.65f;
+                e.remove("x_"+c).remove("y_"+c).putFloat("scale_"+c,.65f);}
+            e.putInt("top_row_layout_version",2).apply();
+        }
         setFocusable(false);setClickable(true);setLayerType(View.LAYER_TYPE_HARDWARE,null);
     }
 
@@ -198,11 +207,12 @@ public final class EVNovaTouchControls extends View {
     }
 
     private boolean isShortcut(int control){
-        return control==ESC||control==SPEED||control==MAP||control==INFO||control==BOARD;
+        return control==ESC||control==SPEED||control==MAP||control==INFO
+                ||control==SYSTEM||control==BOARD||control==HAIL;
     }
 
     private int hitShortcuts(float x,float y){
-        int[] shortcuts={ESC,SPEED,MAP,INFO,BOARD};
+        int[] shortcuts={ESC,SPEED,MAP,INFO,SYSTEM,BOARD,HAIL};
         for(int i=shortcuts.length-1;i>=0;i--)if(hitControl(x,y,shortcuts[i]))return shortcuts[i];
         return NONE;
     }
@@ -218,15 +228,14 @@ public final class EVNovaTouchControls extends View {
             case LEFT:return w*.075f;
             case RIGHT:return w*.225f;
             case AFTERBURNER:return w*.32f;
-            // Five evenly spaced shortcuts across the top, as requested.
-            case ESC:return w*.16f;
-            case SPEED:return w*.33f;
-            case MAP:return w*.50f;
-            case INFO:return w*.67f;
-            case BOARD:return w*.84f;
-            // Less-used SYS and HAIL remain available on a second row.
-            case SYSTEM:return w*.43f;
-            case HAIL:return w*.57f;
+            // Seven evenly spaced shortcuts across the top, matching the reference.
+            case ESC:return w*.22f;
+            case SPEED:return w*.31f;
+            case MAP:return w*.40f;
+            case INFO:return w*.49f;
+            case SYSTEM:return w*.58f;
+            case BOARD:return w*.67f;
+            case HAIL:return w*.76f;
             // Lower-right actions grouped inside the playable area, clear of the HUD.
             case LAND:return w*.78f;
             case SECONDARY:return w*.85f;
@@ -246,8 +255,7 @@ public final class EVNovaTouchControls extends View {
             case DOWN:return h*.81f;
             case LEFT:case RIGHT:return h*.70f;
             case AFTERBURNER:return h*.90f;
-            case ESC:case SPEED:case MAP:case INFO:case BOARD:return h*.06f;
-            case SYSTEM:case HAIL:return h*.16f;
+            case ESC:case SPEED:case MAP:case INFO:case SYSTEM:case BOARD:case HAIL:return h*.06f;
             // Match the supplied reference layout: LND/2ND upper, NEXT/TGT middle,
             // JMP/PRI along the bottom. Keep the HUD at the far right unobstructed.
             case LAND:return h*.69f;
@@ -276,7 +284,11 @@ public final class EVNovaTouchControls extends View {
         if(rectangular(c))return Math.abs(x-cx)<=r*1.45f&&Math.abs(y-cy)<=r*.78f;
         return inside(x,y,cx,cy,r);
     }
-    private float radius(int c){return baseRadius(c)*Math.max(.65f,Math.min(2.0f,scales[c]));}
+    private float radius(int c){
+        float r=baseRadius(c)*Math.max(.30f,Math.min(2.0f,scales[c]));
+        if(isShortcut(c)) r=Math.min(r,getWidth()*.09f/2.9f*.92f);
+        return r;
+    }
     private void saveControl(int c){prefs.edit().putFloat("x_"+c,px[c]).putFloat("y_"+c,py[c]).putFloat("scale_"+c,scales[c]).apply();}
     private void resetLayout(){
         SharedPreferences.Editor e=prefs.edit();
@@ -340,7 +352,9 @@ public final class EVNovaTouchControls extends View {
         int width = context.getResources().getDisplayMetrics().widthPixels;
         int height = context.getResources().getDisplayMetrics().heightPixels;
         int framePad = (int) (10 * density + 0.5f);
-        int headerHeight = (int) (34 * density + 0.5f);
+        // The previous 34dp header plus top/bottom padding clipped the cyan
+        // heading in both Android Control Settings and Gamepad Configuration.
+        int headerHeight = (int) (48 * density + 0.5f);
 
         // Detach the settings content from any old ScrollView. Previously the
         // border was part of that scrolling child, so it disappeared while users
@@ -366,7 +380,9 @@ public final class EVNovaTouchControls extends View {
         header.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         header.setLetterSpacing(0.08f);
         header.setGravity(Gravity.CENTER);
-        header.setPadding(0, (int) (4 * density), 0, (int) (12 * density));
+        header.setSingleLine(true);
+        header.setIncludeFontPadding(false);
+        header.setPadding(0, 0, 0, 0);
         frame.addView(header, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, headerHeight));
 
@@ -710,7 +726,10 @@ public final class EVNovaTouchControls extends View {
         if(rect)c.drawRoundRect(left,top,right,bottom,dp(9),dp(9),paint);else c.drawCircle(x,y,r,paint);
         paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(active?dp(2.5f):dp(2));paint.setColor(active?0xFF70F0A0:0xFF20C9F5);paint.setAlpha(active?255:alpha);
         if(rect)c.drawRoundRect(left,top,right,bottom,dp(9),dp(9),paint);else c.drawCircle(x,y,r,paint);
-        paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(dp(labelFor(control).length()>4?13:21));paint.setColor(active?0xFFE9FFF2:0xFFEAF8FF);paint.setAlpha(active?255:alpha);c.drawText(labelFor(control),x,y+dp(7),paint);
+        paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);
+        float labelSize=rect?Math.min(dp(labelFor(control).length()>4?13:21),Math.max(dp(8),r*1.08f)):dp(21);
+        paint.setTextSize(labelSize);paint.setColor(active?0xFFE9FFF2:0xFFEAF8FF);paint.setAlpha(active?255:alpha);
+        c.drawText(labelFor(control),x,y+Math.min(dp(7),r*.38f),paint);
         if(editMode&&selectedControl==control){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(3));paint.setColor(0xFFFFC857);paint.setAlpha(255);if(rect)c.drawRoundRect(left-dp(5),top-dp(5),right+dp(5),bottom+dp(5),dp(9),dp(9),paint);else c.drawCircle(x,y,r+dp(5),paint);}
     }
     private void drawSettingsCog(Canvas canvas,float cx,float cy,float radius){
@@ -730,13 +749,20 @@ public final class EVNovaTouchControls extends View {
     }
 
     @Override protected void onDraw(Canvas canvas){
-        super.onDraw(canvas);float bw=dp(106),left=dp(12),top=dp(54);
-        paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA182535);canvas.drawRoundRect(left,top,left+bw,top+dp(38),dp(11),dp(11),paint);
-        paint.setColor(0xFFEAF2FA);paint.setTextSize(dp(13));paint.setTextAlign(Paint.Align.CENTER);
+        super.onDraw(canvas);
+        // Keep settings and overlay controls to the right of the seven-button row.
+        float top=dp(8), margin=dp(10), gap=dp(5);
+        float toggleWidth=Math.max(dp(72),getWidth()*.17f), toggleHeight=dp(38);
+        float cogWidth=Math.max(dp(30),getWidth()*.065f);
+        float toggleLeft=getWidth()-margin-toggleWidth;
+        float cogLeft=toggleLeft-gap-cogWidth;
+        paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA182535);
+        canvas.drawRoundRect(toggleLeft,top,toggleLeft+toggleWidth,top+toggleHeight,dp(11),dp(11),paint);
+        paint.setColor(0xFFEAF2FA);paint.setTextSize(Math.min(dp(13),toggleWidth*.105f));paint.setTextAlign(Paint.Align.CENTER);
         String toggleLabel=autoHiddenForGamepad?"Show flight":(controlsVisible?"Hide overlay":"Show overlay");
-        canvas.drawText(toggleLabel,left+bw/2,top+dp(24),paint);
-        float cogCx=left+bw+dp(28),cogCy=top+dp(19),cogR=dp(8);
-        paint.setColor(0xAA182535);canvas.drawRoundRect(left+bw+dp(8),top,left+bw+dp(48),top+dp(38),dp(11),dp(11),paint);
+        canvas.drawText(toggleLabel,toggleLeft+toggleWidth/2,top+dp(24),paint);
+        float cogCx=cogLeft+cogWidth/2,cogCy=top+toggleHeight/2,cogR=Math.min(dp(8),cogWidth*.22f);
+        paint.setColor(0xAA182535);canvas.drawRoundRect(cogLeft,top,cogLeft+cogWidth,top+toggleHeight,dp(11),dp(11),paint);
         drawSettingsCog(canvas,cogCx,cogCy,cogR);
         drawMapTools(canvas);
         // Navigation shortcuts are permanent: hiding the flight overlay must
@@ -757,9 +783,13 @@ public final class EVNovaTouchControls extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e){
         int action=e.getActionMasked(),index=e.getActionIndex(),id=e.getPointerId(index);float x=e.getX(index),y=e.getY(index),w=getWidth();
-        float top=dp(54),bottom=top+dp(38),left=dp(12),bw=dp(106);
-        boolean toggle=x>=left&&x<=left+bw&&y>=top&&y<=bottom;
-        boolean settings=x>=left+bw+dp(8)&&x<=left+bw+dp(48)&&y>=top&&y<=bottom;
+        float top=dp(8),bottom=top+dp(38),margin=dp(10),gap=dp(5);
+        float toggleWidth=Math.max(dp(72),getWidth()*.17f);
+        float toggleLeft=getWidth()-margin-toggleWidth;
+        float cogWidth=Math.max(dp(30),getWidth()*.065f);
+        float cogLeft=toggleLeft-gap-cogWidth;
+        boolean toggle=x>=toggleLeft&&x<=toggleLeft+toggleWidth&&y>=top&&y<=bottom;
+        boolean settings=x>=cogLeft&&x<=cogLeft+cogWidth&&y>=top&&y<=bottom;
         if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
             if(handleMapToolTouch(x,y)){mapControlPointer=id;return true;}
             if(toggle){togglePointer=id;if(autoHiddenForGamepad){autoHiddenForGamepad=false;}else{controlsVisible=!controlsVisible;}prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}

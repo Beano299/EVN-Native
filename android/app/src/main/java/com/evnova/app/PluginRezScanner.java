@@ -53,7 +53,7 @@ final class PluginRezScanner {
             try {
                 File canonical = folder.getCanonicalFile();
                 if (!canonical.getParentFile().equals(root) || !canonical.isDirectory()) continue;
-                walkRezFiles(root, canonical, plugin, position + 1, scan);
+                walkRezFiles(canonical, canonical, plugin, position + 1, scan);
             } catch (IOException e) {
                 addWarning(scan, plugin + ": plug-in folder could not be verified.");
             }
@@ -98,7 +98,7 @@ final class PluginRezScanner {
         return out.toString();
     }
 
-    private static void walkRezFiles(File root, File folder, String plugin, int position, Scan scan) {
+    private static void walkRezFiles(File pluginRoot, File folder, String plugin, int position, Scan scan) {
         if (scan.limited) return;
         File[] children = folder.listFiles();
         if (children == null) {
@@ -109,12 +109,14 @@ final class PluginRezScanner {
             if (scan.limited) return;
             try {
                 File canonical = child.getCanonicalFile();
-                if (!canonical.toPath().startsWith(root.toPath())) {
-                    addWarning(scan, plugin + ": an item points outside its plug-in folder.");
+                File canonicalParent = folder.getCanonicalFile();
+                if (!canonical.toPath().startsWith(pluginRoot.toPath())
+                        || !canonical.getParentFile().equals(canonicalParent)) {
+                    addWarning(scan, plugin + ": a symbolic link or out-of-folder item was skipped.");
                     continue;
                 }
                 if (child.isDirectory()) {
-                    walkRezFiles(root, child, plugin, position, scan);
+                    walkRezFiles(pluginRoot, canonical, plugin, position, scan);
                 } else if (child.isFile() && child.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".rez")) {
                     if (++scan.files > MAX_REZ_FILES || child.length() > MAX_REZ_BYTES
                             || scan.bytes + child.length() > MAX_TOTAL_BYTES) {

@@ -678,6 +678,8 @@ public final class ImportActivity extends Activity {
                 catch(Exception e){pluginManagerError(e);}
             });
         }
+        labels.add("RESOURCE CONFLICT CHECK");
+        actions.add(()->showPluginConflictReport(edition));
         labels.add("Import Plug-in ZIP");
         actions.add(()->chooseZip(PICK_PLUGIN));
         labels.add("Plug-in Guide");
@@ -691,6 +693,15 @@ public final class ImportActivity extends Activity {
     }
 
     /** A dedicated, discoverable view of the saved enabled plug-in order. */
+    private void showPluginConflictReport(String edition){
+        String report=PluginRezScanner.conflictReport(
+            new File(editionFolder(edition),"Plugins"),readPluginOrder(edition));
+        showPluginPrompt("RESOURCE CONFLICT CHECK — "+edition.toUpperCase(Locale.ROOT),
+            report,"BACK","REFRESH",
+            ()->showPluginManager(edition),
+            ()->showPluginConflictReport(edition));
+    }
+
     private void showPluginLoadOrder(String edition){
         java.util.ArrayList<String> order=readPluginOrder(edition);
         java.util.ArrayList<String> installed=installedPluginNames(edition);
@@ -723,6 +734,8 @@ public final class ImportActivity extends Activity {
         }
         labels.add("Select a plug-in to enable it or change its position.");
         actions.add(null);
+        labels.add("RESOURCE CONFLICT CHECK");
+        actions.add(()->showPluginConflictReport(edition));
         labels.add("Back to installed plug-ins");
         actions.add(()->showPluginManager(edition));
         showStyledMenu("LOAD ORDER — "+edition.toUpperCase(Locale.ROOT),
@@ -738,9 +751,26 @@ public final class ImportActivity extends Activity {
         labels.add((on?"Disable ":"Enable ")+plugin);
         actions.add(()->{
             java.util.ArrayList<String> next=readPluginOrder(edition);
-            if(next.contains(plugin))next.remove(plugin);else next.add(plugin);
-            try{writePluginOrder(edition,next);showPluginManager(edition);}
-            catch(Exception e){pluginManagerError(e);}
+            if(next.contains(plugin)){
+                next.remove(plugin);
+                try{writePluginOrder(edition,next);showPluginManager(edition);}
+                catch(Exception e){pluginManagerError(e);}
+            }else{
+                next.add(plugin);
+                String conflictReport=PluginRezScanner.conflictReport(
+                    new File(editionFolder(edition),"Plugins"),next);
+                if(conflictReport.startsWith("RESOURCE CONFLICTS FOUND")){
+                    showPluginPrompt("RESOURCE CONFLICT WARNING",
+                        conflictReport+"\\n\\nEnabling this item may cause resources to override one another. Do you want to enable it anyway?",
+                        "CANCEL","ENABLE ANYWAY",
+                        ()->showPluginActions(edition,plugin),
+                        ()->{try{writePluginOrder(edition,next);showPluginManager(edition);}
+                            catch(Exception e){pluginManagerError(e);}});
+                }else{
+                    try{writePluginOrder(edition,next);showPluginManager(edition);}
+                    catch(Exception e){pluginManagerError(e);}
+                }
+            }
         });
         if(on&&at>0){
             labels.add("Move earlier in load order");

@@ -555,8 +555,9 @@ public final class ImportActivity extends Activity {
 
     private void showPluginResources(){
         showStyledMenu("PLUG-IN RESOURCES",
-            new String[]{"Escape Velocity Community & Downloads","Guy's EV Stuff — ports and plug-ins","Ambrosia Garden — community resources","EV Classic converted plug-ins discussion","EV Override converted plug-ins discussion","Cythera Guides — EV Nova archive","Back"},
+            new String[]{"Escape Velocity Project — Our website","Escape Velocity Community & Downloads","Guy's EV Stuff — ports and plug-ins","Ambrosia Garden — community resources","EV Classic converted plug-ins discussion","EV Override converted plug-ins discussion","Cythera Guides — EV Nova archive","Back"},
             new Runnable[]{
+                ()->openPluginResource("https://beano299.github.io/escape-velocity-project/"),
                 ()->openPluginResource("https://escape-velocity.games/"),
                 ()->openPluginResource("https://andrews05.github.io/evstuff/"),
                 ()->openPluginResource("https://community.ambrosia.garden/d/5-resources"),
@@ -1112,14 +1113,22 @@ public final class ImportActivity extends Activity {
     /** Use included documentation as-is, with a short readable excerpt for the info screen. */
     private String pluginDescription(String documentation){
         if(documentation==null||documentation.trim().isEmpty())
-            return "No description was included with this plug-in.";
-        String value=documentation.replaceAll("\\\\s+"," ").trim();
+            return "No readable description file was found in this plug-in. Check its bundled manual or project page for details.";
+        String value=documentation
+            .replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>"," ")
+            .replaceAll("(?s)<[^>]+>"," ")
+            .replaceAll("(?m)^\\s*(?:#{1,6}|[-=*]{3,})\\s*"," ")
+            .replaceAll("&nbsp;"," ").replaceAll("&amp;","&")
+            .replaceAll("&lt;","<").replaceAll("&gt;",">")
+            .replaceAll("\\s+"," ").trim();
         if(value.length()>620){
             int cut=value.lastIndexOf(' ',620);
             if(cut<400)cut=620;
             value=value.substring(0,cut).trim()+"…";
         }
-        return value;
+        return value.isEmpty()
+            ?"No readable description text was found in the bundled documentation."
+            :value;
     }
 
     /** Read only a bounded documentation prefix; plug-in folders may contain very large files. */
@@ -1164,16 +1173,22 @@ public final class ImportActivity extends Activity {
         String lower=file.getName().toLowerCase(Locale.ROOT);
         // Use an actual README/description file. RTF licences and arbitrary text
         // assets are not descriptions and must never be shown as raw markup.
-        boolean descriptionFile=lower.startsWith("readme")
-            ||lower.startsWith("description.")||lower.startsWith("about.");
-        boolean plainText=lower.endsWith(".txt")||lower.endsWith(".md")||lower.endsWith(".nfo");
-        if(docs.length()<1600&&descriptionFile&&plainText){
+        boolean descriptionFile=lower.contains("readme")
+            ||lower.contains("description")||lower.contains("about")
+            ||lower.contains("manual")||lower.contains("overview")
+            ||lower.contains("install")||lower.startsWith("info");
+        boolean readable=lower.endsWith(".txt")||lower.endsWith(".md")||lower.endsWith(".nfo")
+            ||lower.endsWith(".rtf")||lower.endsWith(".html")||lower.endsWith(".htm");
+        if(docs.length()<12000&&descriptionFile&&readable&&!lower.contains("license")){
             try{
-                byte[] bytes=readFilePrefix(file,8192);
+                byte[] bytes=readFilePrefix(file,16384);
                 String content=new String(bytes,"UTF-8")
                     .replaceAll("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]"," ")
                     .replaceAll("\\s+"," ").trim();
-                if(!content.isEmpty())docs.append(content.substring(0,Math.min(content.length(),1600-docs.length())));
+                if(!content.isEmpty()){
+                    if(docs.length()>0)docs.append(" ");
+                    docs.append(content.substring(0,Math.min(content.length(),12000-docs.length())));
+                }
             }catch(Exception ignored){}
         }
     }

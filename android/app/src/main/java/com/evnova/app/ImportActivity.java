@@ -780,7 +780,7 @@ public final class ImportActivity extends Activity {
             // Persist the disabled/removed state first. If file deletion fails,
             // the plug-in remains installed but safely disabled.
             writePluginOrder(edition,next);
-            deletePluginTree(target);
+            deletePluginTree(target,target);
             showPluginManager(edition);
         }catch(Exception e){
             new AlertDialog.Builder(this).setTitle("UNINSTALL INCOMPLETE")
@@ -790,11 +790,15 @@ public final class ImportActivity extends Activity {
         }
     }
 
-    private void deletePluginTree(File file)throws Exception{
+    private void deletePluginTree(File file,File root)throws Exception{
+        String rootPath=root.getCanonicalPath();
+        String filePath=file.getCanonicalPath();
+        if(!filePath.equals(rootPath)&&!filePath.startsWith(rootPath+File.separator))
+            throw new Exception("A file points outside the selected plug-in folder; deletion was stopped.");
         if(file.isDirectory()){
             File[] children=file.listFiles();
             if(children==null)throw new Exception("Cannot read "+file.getName()+".");
-            for(File child:children)deletePluginTree(child);
+            for(File child:children)deletePluginTree(child,root);
         }
         if(!file.delete())throw new Exception("Cannot delete "+file.getName()+".");
     }

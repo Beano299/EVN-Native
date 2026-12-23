@@ -768,30 +768,40 @@ public final class ImportActivity extends Activity {
         panel.setPadding(dp(16),dp(12),dp(16),dp(12));
         panel.setBackground(panelBackground(0xFF071A2D));
 
+        LinearLayout header=new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
         TextView heading=new TextView(this);
         heading.setText(plugin);
         heading.setTextColor(0xFF75DDFB);
         heading.setTextSize(17);
         heading.setTypeface(Typeface.DEFAULT_BOLD);
-        heading.setGravity(Gravity.CENTER);
+        heading.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER);
         heading.setMaxLines(2);
-        panel.addView(heading,new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,dp(44)));
+        header.addView(heading,new LinearLayout.LayoutParams(0,dp(48),1f));
+        Button topBack=new Button(this);
+        topBack.setText("← BACK");
+        topBack.setAllCaps(false);
+        topBack.setTextSize(12);
+        topBack.setTextColor(Color.WHITE);
+        topBack.setBackground(panelBackground(0xFF174D72));
+        header.addView(topBack,new LinearLayout.LayoutParams(dp(88),dp(42)));
+        panel.addView(header,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(48)));
+        topBack.setOnClickListener(v->showPluginActions(edition,plugin));
 
-        if(artwork!=null){
-            android.graphics.Bitmap bitmap=decodePluginArtwork(artwork);
-            if(bitmap!=null){
-                ImageView cover=new ImageView(this);
-                cover.setImageBitmap(bitmap);
-                cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                cover.setAdjustViewBounds(true);
-                cover.setContentDescription(plugin+" artwork");
-                LinearLayout.LayoutParams imageParams=new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,dp(170));
-                imageParams.topMargin=dp(6);
-                imageParams.bottomMargin=dp(8);
-                panel.addView(cover,imageParams);
-            }
+        android.graphics.Bitmap artworkBitmap=artwork==null?null:decodePluginArtwork(artwork);
+        if(artworkBitmap!=null){
+            ImageView cover=new ImageView(this);
+            cover.setImageBitmap(artworkBitmap);
+            cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            cover.setAdjustViewBounds(true);
+            cover.setContentDescription(plugin+" artwork");
+            LinearLayout.LayoutParams imageParams=new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,dp(170));
+            imageParams.topMargin=dp(6);
+            imageParams.bottomMargin=dp(8);
+            panel.addView(cover,imageParams);
         }else{
             UniverseArt fallback=new UniverseArt(this,"PLUG-IN");
             LinearLayout.LayoutParams imageParams=new LinearLayout.LayoutParams(
@@ -880,7 +890,8 @@ public final class ImportActivity extends Activity {
         }
         String name=file.getName().toLowerCase(Locale.ROOT);
         boolean supported=name.endsWith(".png")||name.endsWith(".jpg")
-            ||name.endsWith(".jpeg")||name.endsWith(".webp");
+            ||name.endsWith(".jpeg")||name.endsWith(".webp")
+            ||name.endsWith(".gif")||name.endsWith(".bmp");
         if(!supported||file.length()<=0||file.length()>25165824L)return;
         int score=10;
         if(name.contains("cover")||name.contains("artwork")||name.contains("keyart"))score+=100;

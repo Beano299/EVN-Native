@@ -761,45 +761,163 @@ public final class ImportActivity extends Activity {
         collectPluginInfo(root,stats,docs);
         String hints=pluginDependencyHints(docs.toString());
         boolean enabled=readPluginOrder(edition).contains(plugin);
-        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
-        java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
+        File artwork=findPluginArtwork(root);
+        String description=pluginDescription(docs.toString());
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16),dp(12),dp(16),dp(12));
+        panel.setBackground(panelBackground(0xFF071A2D));
 
-        labels.add("1. PLUG-IN OVERVIEW"); actions.add(null);
-        labels.add("Game edition: "+edition); actions.add(null);
-        labels.add("Plug-in name: "+plugin); actions.add(null);
-        labels.add("Current status: "+(enabled?"ENABLED":"DISABLED")); actions.add(null);
+        TextView heading=new TextView(this);
+        heading.setText(plugin);
+        heading.setTextColor(0xFF75DDFB);
+        heading.setTextSize(17);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setGravity(Gravity.CENTER);
+        heading.setMaxLines(2);
+        panel.addView(heading,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(44)));
 
-        labels.add("2. INSTALLED CONTENT"); actions.add(null);
-        labels.add("Files and folders: "+stats[0]); actions.add(null);
-        labels.add(".REZ resource files: "+stats[1]); actions.add(null);
-        labels.add("Total installed size: "+android.text.format.Formatter.formatShortFileSize(this,stats[2])); actions.add(null);
-
-        labels.add("3. COMPATIBILITY"); actions.add(null);
-        labels.add("Installed in the "+edition+" plug-ins folder."); actions.add(null);
-        labels.add("Resource-level compatibility has not been verified."); actions.add(null);
-
-        labels.add("4. DEPENDENCIES AND CONFLICTS"); actions.add(null);
-        if(hints.isEmpty()){
-            labels.add("No clear dependency or conflict statements were found in the scanned documentation.");
-            actions.add(null);
-        }else{
-            String[] entries=hints.split("\\n");
-            for(String entry:entries){labels.add(entry.trim());actions.add(null);}
-            labels.add("These are documentation hints only, not verified compatibility results.");actions.add(null);
-        }
-
-        if(docs.length()>0){
-            labels.add("5. DOCUMENTATION EXCERPT"); actions.add(null);
-            String excerpt=docs.toString().trim();
-            int max=900;
-            for(int offset=0;offset<excerpt.length()&&offset<1800;offset+=max){
-                int finish=Math.min(excerpt.length(),Math.min(offset+max,1800));
-                labels.add(excerpt.substring(offset,finish).trim());actions.add(null);
+        if(artwork!=null){
+            android.graphics.Bitmap bitmap=decodePluginArtwork(artwork);
+            if(bitmap!=null){
+                ImageView cover=new ImageView(this);
+                cover.setImageBitmap(bitmap);
+                cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                cover.setAdjustViewBounds(true);
+                cover.setContentDescription(plugin+" artwork");
+                LinearLayout.LayoutParams imageParams=new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,dp(170));
+                imageParams.topMargin=dp(6);
+                imageParams.bottomMargin=dp(8);
+                panel.addView(cover,imageParams);
             }
+        }else{
+            UniverseArt fallback=new UniverseArt(this,"PLUG-IN");
+            LinearLayout.LayoutParams imageParams=new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,dp(145));
+            imageParams.topMargin=dp(6);
+            imageParams.bottomMargin=dp(8);
+            panel.addView(fallback,imageParams);
         }
-        labels.add("Back to plug-in details");actions.add(()->showPluginActions(edition,plugin));
-        showStyledMenu("PLUG-IN INFORMATION — "+edition.toUpperCase(Locale.ROOT),
-            labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
+
+        TextView descriptionLabel=new TextView(this);
+        descriptionLabel.setText("DESCRIPTION");
+        descriptionLabel.setTextColor(0xFF75DDFB);
+        descriptionLabel.setTextSize(12);
+        descriptionLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        panel.addView(descriptionLabel);
+        TextView descriptionView=new TextView(this);
+        descriptionView.setText(description);
+        descriptionView.setTextColor(0xFFEAF3FA);
+        descriptionView.setTextSize(13);
+        descriptionView.setLineSpacing(dp(2),1f);
+        descriptionView.setPadding(0,dp(4),0,dp(10));
+        panel.addView(descriptionView);
+
+        StringBuilder details=new StringBuilder();
+        details.append("GAME EDITION  ").append(edition).append("\n");
+        details.append("STATUS  ").append(enabled?"ENABLED":"DISABLED").append("\n");
+        details.append("FILES  ").append(stats[0]).append("   •   .REZ FILES  ").append(stats[1]).append("\n");
+        details.append("SIZE  ").append(android.text.format.Formatter.formatShortFileSize(this,stats[2])).append("\n\n");
+        details.append("COMPATIBILITY\nInstalled in the selected game's plug-ins folder. Resource-level compatibility has not been verified.\n\n");
+        details.append("DEPENDENCIES & CONFLICTS\n");
+        if(hints.isEmpty())details.append("No clear dependency or conflict statements were found in the scanned documentation.");
+        else details.append(hints).append("\n\nThese are documentation hints only, not verified compatibility results.");
+        TextView detailsView=new TextView(this);
+        detailsView.setText(details.toString());
+        detailsView.setTextColor(0xFFB8CFDE);
+        detailsView.setTextSize(12);
+        detailsView.setLineSpacing(dp(3),1f);
+        detailsView.setPadding(0,dp(8),0,dp(8));
+
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.addView(detailsView,new ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams scrollParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
+        scrollParams.topMargin=dp(4);
+        panel.addView(scroll,scrollParams);
+
+        Button close=new Button(this);
+        close.setText("BACK TO PLUG-IN DETAILS");
+        close.setAllCaps(false);
+        close.setTextColor(Color.WHITE);
+        close.setBackground(panelBackground(0xFF174D72));
+        LinearLayout.LayoutParams closeParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(44));
+        closeParams.topMargin=dp(8);
+        panel.addView(close,closeParams);
+
+        AlertDialog dialog=new AlertDialog.Builder(this).create();
+        close.setOnClickListener(v->{dialog.dismiss();showPluginActions(edition,plugin);});
+        dialog.setView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int maxWidth=Math.min(getResources().getDisplayMetrics().widthPixels-dp(40),dp(560));
+            int maxHeight=(int)(getResources().getDisplayMetrics().heightPixels*.82f);
+            dialog.getWindow().setLayout(maxWidth,maxHeight);
+        }
+    }
+
+    /** Prefer named cover art, then other usable images included with the plug-in. */
+    private File findPluginArtwork(File root){
+        File[] best={null};
+        int[] bestScore={Integer.MIN_VALUE};
+        findPluginArtwork(root,best,bestScore);
+        return best[0];
+    }
+
+    private void findPluginArtwork(File file,File[] best,int[] bestScore){
+        if(file==null||!file.exists())return;
+        if(file.isDirectory()){
+            File[] children=file.listFiles();
+            if(children!=null)for(File child:children)findPluginArtwork(child,best,bestScore);
+            return;
+        }
+        String name=file.getName().toLowerCase(Locale.ROOT);
+        boolean supported=name.endsWith(".png")||name.endsWith(".jpg")
+            ||name.endsWith(".jpeg")||name.endsWith(".webp");
+        if(!supported||file.length()<=0||file.length()>25165824L)return;
+        int score=10;
+        if(name.contains("cover")||name.contains("artwork")||name.contains("keyart"))score+=100;
+        if(name.contains("banner")||name.contains("title")||name.contains("preview"))score+=65;
+        if(name.contains("logo"))score+=35;
+        if(name.contains("icon")||name.contains("thumb"))score-=25;
+        if(file.length()<4096)score-=20;
+        if(score>bestScore[0]){bestScore[0]=score;best[0]=file;}
+    }
+
+    /** Decode large archive artwork at a bounded size for the handheld display. */
+    private android.graphics.Bitmap decodePluginArtwork(File file){
+        try{
+            android.graphics.BitmapFactory.Options bounds=new android.graphics.BitmapFactory.Options();
+            bounds.inJustDecodeBounds=true;
+            android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath(),bounds);
+            if(bounds.outWidth<=0||bounds.outHeight<=0)return null;
+            int sample=1;
+            while(bounds.outWidth/sample>1200||bounds.outHeight/sample>800)sample*=2;
+            android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+            options.inSampleSize=sample;
+            options.inPreferredConfig=android.graphics.Bitmap.Config.RGB_565;
+            return android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath(),options);
+        }catch(Exception ignored){return null;}
+    }
+
+    /** Use included documentation as-is, with a short readable excerpt for the info screen. */
+    private String pluginDescription(String documentation){
+        if(documentation==null||documentation.trim().isEmpty())
+            return "No description was included with this plug-in.";
+        String value=documentation.replaceAll("\\\\s+"," ").trim();
+        if(value.length()>620){
+            int cut=value.lastIndexOf(' ',620);
+            if(cut<400)cut=620;
+            value=value.substring(0,cut).trim()+"…";
+        }
+        return value;
     }
 
     /** Read only a bounded documentation prefix; plug-in folders may contain very large files. */

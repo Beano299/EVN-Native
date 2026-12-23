@@ -2216,7 +2216,7 @@ public final class ImportActivity extends Activity {
         if(resourceReport.startsWith("RESOURCE CONFLICTS FOUND")
                 ||resourceReport.startsWith("RESOURCE SCAN INCOMPLETE")){
             showPluginPrompt("RESOURCE CHECK BEFORE LAUNCH",
-                resourceReport+"\\n\\nThe game may resolve overlapping resources according to its own precedence rules. Launch anyway?",
+                resourceReport+"\n\nThe game may resolve overlapping resources according to its own precedence rules. Launch anyway?",
                 "CANCEL","LAUNCH ANYWAY",
                 ()->showScreen(),
                 ()->startGameActivity(edition));

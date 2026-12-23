@@ -21,6 +21,7 @@ on:
       - experimental/open-pilot-handoff-diagnostics
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
+      - feature/plugin-manager-phase-8
     paths:
       - '.github/workflows/android-odin2-apk.yml'
       - 'android/app/src/main/assets/maps/**'

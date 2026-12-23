@@ -26,6 +26,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.*;
 import java.util.Random;
+import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -1664,19 +1665,75 @@ public final class ImportActivity extends Activity {
                 ()->showPluginHome()});
     }
 
+    /** Fingerprint the complete set of .rez payloads, independent of ZIP filename or wrapper folder. */
+    private String rezSetFingerprint(File root)throws Exception{
+        java.util.ArrayList<File> rezFiles=new java.util.ArrayList<>();
+        collectRezFiles(root,root.getCanonicalFile(),rezFiles);
+        if(rezFiles.isEmpty())throw new Exception("No .rez resource files were found.");
+        if(rezFiles.size()>5000)throw new Exception("Too many .rez files to check for duplicates safely.");
+        java.util.ArrayList<String> hashes=new java.util.ArrayList<>();
+        long total=0;
+        for(File file:rezFiles){
+            total+=file.length();
+            if(total>536870912L)throw new Exception("The plug-in's .rez files are too large to fingerprint safely.");
+            MessageDigest digest=MessageDigest.getInstance("SHA-256");
+            try(InputStream in=new BufferedInputStream(new FileInputStream(file))){
+                byte[] buffer=new byte[65536];int n;
+                while((n=in.read(buffer))!=-1)digest.update(buffer,0,n);
+            }
+            StringBuilder hex=new StringBuilder();
+            for(byte value:digest.digest())hex.append(String.format(Locale.ROOT,"%02x",value&0xff));
+            hashes.add(hex.toString());
+        }
+        java.util.Collections.sort(hashes);
+        MessageDigest combined=MessageDigest.getInstance("SHA-256");
+        for(String hash:hashes)combined.update(hash.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        StringBuilder result=new StringBuilder();
+        for(byte value:combined.digest())result.append(String.format(Locale.ROOT,"%02x",value&0xff));
+        return hashes.size()+":"+result.toString();
+    }
+
+    private void collectRezFiles(File current,File canonicalRoot,java.util.List<File> output)throws Exception{
+        File canonical=current.getCanonicalFile();
+        if(!canonical.toPath().startsWith(canonicalRoot.toPath()))
+            throw new Exception("A linked path points outside the plug-in folder.");
+        if(current.isDirectory()){
+            File[] children=current.listFiles();
+            if(children==null)throw new Exception("Cannot read the plug-in files for duplicate checking.");
+            java.util.Arrays.sort(children,(a,b)->a.getName().compareToIgnoreCase(b.getName()));
+            for(File child:children)collectRezFiles(child,canonicalRoot,output);
+        }else if(current.isFile()&&current.getName().toLowerCase(Locale.ROOT).endsWith(".rez")){
+            output.add(current);
+        }
+    }
+
+    private String findInstalledDuplicate(File plugins,String fingerprint)throws Exception{
+        File[] installed=plugins.listFiles();
+        if(installed==null)return null;
+        for(File candidate:installed){
+            if(!candidate.isDirectory())continue;
+            String existing=rezSetFingerprint(candidate);
+            if(fingerprint.equals(existing))return candidate.getName();
+        }
+        return null;
+    }
+
     private String installPluginZip(Uri uri,String edition)throws Exception{
         File temp=new File(getCacheDir(),"plugin-inspect-install");deleteTree(temp);
         if(!temp.mkdirs())throw new Exception("Cannot prepare the temporary import folder.");
         try{
             extractZip(uri,temp);
             if(!containsSuffix(temp,".rez"))throw new Exception("No .rez resource files were found.");
+            File plugins=new File(editionFolder(edition),"Plugins");
+            if(!plugins.exists()&&!plugins.mkdirs())throw new Exception("Cannot create this game's Plug-ins folder.");
+            String fingerprint=rezSetFingerprint(temp);
+            String duplicate=findInstalledDuplicate(plugins,fingerprint);
+            if(duplicate!=null)return "This plug-in is already installed for "+edition+" as \""+duplicate+"\". No files were copied and the existing plug-in was left unchanged.";
             String raw=displayName(uri);
             if(raw==null||raw.trim().isEmpty())raw="Imported Plug-in";
             int slash=raw.lastIndexOf('/');if(slash>=0)raw=raw.substring(slash+1);
             raw=raw.replaceAll("(?i)\\.zip$","").replaceAll("[^A-Za-z0-9 _().-]","_").trim();
             if(raw.isEmpty())raw="Imported Plug-in";
-            File plugins=new File(editionFolder(edition),"Plugins");
-            if(!plugins.exists()&&!plugins.mkdirs())throw new Exception("Cannot create this game's Plug-ins folder.");
             File destination=new File(plugins,raw);int suffix=2;
             while(destination.exists())destination=new File(plugins,raw+" ("+(suffix++)+")");
             copyTree(temp,destination);

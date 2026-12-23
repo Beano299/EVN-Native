@@ -86,8 +86,13 @@ final class PluginRezScanner {
         }
         StringBuilder out = new StringBuilder();
         if (pairs.isEmpty()) {
-            out.append("NO RESOURCE CONFLICTS DETECTED\n\n");
-            out.append("No duplicate resource type/ID pairs were found between the enabled plug-ins that could be scanned.\n");
+            if (scan.limited || !scan.unreadable.isEmpty()) {
+                out.append("RESOURCE SCAN INCOMPLETE\n\n");
+                out.append("The scanner could not verify every enabled .rez file, so absence of conflicts cannot be confirmed.\n");
+            } else {
+                out.append("NO RESOURCE CONFLICTS DETECTED\n\n");
+                out.append("No duplicate resource type/ID pairs were found between the enabled plug-ins that could be scanned.\n");
+            }
         } else {
             out.append("RESOURCE CONFLICTS FOUND\n\n");
             int shownPairs = 0;
@@ -122,6 +127,10 @@ final class PluginRezScanner {
             String plugin = loadOrder.get(position);
             File entry = new File(root, plugin);
             try {
+                if (java.nio.file.Files.isSymbolicLink(entry.toPath())) {
+                    addWarning(scan, plugin + ": symbolic-link entries are not scanned.");
+                    continue;
+                }
                 File canonical = entry.getCanonicalFile();
                 if (!canonical.getParentFile().equals(root) || !canonical.exists()) continue;
                 if (canonical.isDirectory()) {
@@ -162,6 +171,10 @@ final class PluginRezScanner {
         for (File child : children) {
             if (scan.limited) return;
             try {
+                if (java.nio.file.Files.isSymbolicLink(child.toPath())) {
+                    addWarning(scan, plugin + ": a symbolic-link item was skipped.");
+                    continue;
+                }
                 File canonical = child.getCanonicalFile();
                 File canonicalParent = folder.getCanonicalFile();
                 if (!canonical.toPath().startsWith(pluginRoot.toPath())

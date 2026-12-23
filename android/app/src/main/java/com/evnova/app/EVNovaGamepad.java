@@ -444,8 +444,15 @@ public final class EVNovaGamepad {
             s.setAdapter(ad);
             styleSpinner(s, ctx);
             s.setSelection(bindings.get(SLOTS[i], A_NONE));
-            row.addView(s, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            panel.addView(row);
+            LinearLayout.LayoutParams bindingBoxParams = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            int bindingGap = Math.max(1, (int) (3 * d + 0.5f));
+            bindingBoxParams.setMargins(bindingGap, bindingGap, bindingGap, bindingGap);
+            row.addView(s, bindingBoxParams);
+            LinearLayout.LayoutParams bindingRowParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bindingRowParams.bottomMargin = Math.max(1, (int) (2 * d + 0.5f));
+            panel.addView(row, bindingRowParams);
             spinners[i] = s;
         }
 

@@ -42,7 +42,7 @@ final class PluginRezScanner {
         }
         Scan scan = scanEnabled(pluginsRoot, loadOrder);
         StringBuilder out = new StringBuilder();
-        out.append("RESOURCE OVERLAPS\\n");
+        out.append("RESOURCE OVERLAPS\n");
         int shown = 0;
         for (Map.Entry<String, LinkedHashMap<String, String>> entry : scan.owners.entrySet()) {
             LinkedHashMap<String, String> owners = entry.getValue();
@@ -55,12 +55,12 @@ final class PluginRezScanner {
                 out.append(owner);
                 first = false;
             }
-            out.append('\\n');
+            out.append('\n');
         }
         if (shown == 0) {
-            out.append("No duplicate resource type/ID pairs involving this enabled plug-in were found in the scanned .rez maps.\\n");
+            out.append("No duplicate resource type/ID pairs involving this enabled plug-in were found in the scanned .rez maps.\n");
         } else if (shown > 30) {
-            out.append("Further overlaps omitted from this summary.\\n");
+            out.append("Further overlaps omitted from this summary.\n");
         }
         appendScanStatus(out, scan);
         return out.toString();
@@ -86,25 +86,25 @@ final class PluginRezScanner {
         }
         StringBuilder out = new StringBuilder();
         if (pairs.isEmpty()) {
-            out.append("NO RESOURCE CONFLICTS DETECTED\\n\\n");
-            out.append("No duplicate resource type/ID pairs were found between the enabled plug-ins that could be scanned.\\n");
+            out.append("NO RESOURCE CONFLICTS DETECTED\n\n");
+            out.append("No duplicate resource type/ID pairs were found between the enabled plug-ins that could be scanned.\n");
         } else {
-            out.append("RESOURCE CONFLICTS FOUND\\n\\n");
+            out.append("RESOURCE CONFLICTS FOUND\n\n");
             int shownPairs = 0;
             for (Map.Entry<String, List<String>> pair : pairs.entrySet()) {
                 if (shownPairs++ >= 20) break;
-                out.append(pair.getKey()).append("\\n");
-                out.append("  ").append(pair.getValue().size()).append(" shared resource type/ID pair(s)\\n");
+                out.append(pair.getKey()).append("\n");
+                out.append("  ").append(pair.getValue().size()).append(" shared resource type/ID pair(s)\n");
                 for (int i = 0; i < pair.getValue().size() && i < 8; i++) {
-                    out.append("  • ").append(pair.getValue().get(i)).append('\\n');
+                    out.append("  • ").append(pair.getValue().get(i)).append('\n');
                 }
-                if (pair.getValue().size() > 8) out.append("  • Additional shared resources omitted.\\n");
-                out.append('\\n');
+                if (pair.getValue().size() > 8) out.append("  • Additional shared resources omitted.\n");
+                out.append('\n');
             }
-            if (shownPairs > 20) out.append("Further plug-in pairs omitted.\\n");
+            if (shownPairs > 20) out.append("Further plug-in pairs omitted.\n");
         }
         appendScanStatus(out, scan);
-        out.append("\\nAn overlap means both plug-ins define the same resource type and ID. It is a potential compatibility issue, not proof of a crash; actual engine override precedence is not verified.");
+        out.append("\nAn overlap means both plug-ins define the same resource type and ID. It is a potential compatibility issue, not proof of a crash; actual engine override precedence is not verified.");
         return out.toString();
     }
 
@@ -139,17 +139,17 @@ final class PluginRezScanner {
     }
 
     private static void appendScanStatus(StringBuilder out, Scan scan) {
-        out.append("\\nScanned ").append(scan.files).append(" .rez file(s) (")
+        out.append("\nScanned ").append(scan.files).append(" .rez file(s) (")
             .append(scan.bytes / (1024L * 1024L)).append(" MiB of index files). ");
-        out.append("Saved load-order positions are shown in plug-in details; actual engine override precedence has not been verified.\\n");
+        out.append("Saved load-order positions are shown in plug-in details; actual engine override precedence has not been verified.\n");
         if (!scan.unreadable.isEmpty()) {
-            out.append("\\nUNREADABLE .REZ FILES\\n");
+            out.append("\nUNREADABLE .REZ FILES\n");
             for (int i = 0; i < scan.unreadable.size() && i < 10; i++) {
-                out.append("• ").append(scan.unreadable.get(i)).append('\\n');
+                out.append("• ").append(scan.unreadable.get(i)).append('\n');
             }
-            if (scan.unreadable.size() > 10) out.append("• Additional unreadable files omitted.\\n");
+            if (scan.unreadable.size() > 10) out.append("• Additional unreadable files omitted.\n");
         }
-        if (scan.limited) out.append("\\nScan stopped at a safety limit. Results may be incomplete.\\n");
+        if (scan.limited) out.append("\nScan stopped at a safety limit. Results may be incomplete.\n");
     }
 
     private static void walkRezFiles(File pluginRoot, File folder, String plugin, int position, Scan scan) {

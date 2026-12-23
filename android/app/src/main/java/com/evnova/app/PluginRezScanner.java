@@ -31,6 +31,7 @@ final class PluginRezScanner {
         final Map<String, LinkedHashMap<String, String>> owners = new LinkedHashMap<>();
         final List<String> unreadable = new ArrayList<>();
         int files;
+        int resourceKeys;
         long bytes;
         boolean limited;
     }
@@ -126,6 +127,11 @@ final class PluginRezScanner {
                     scan.bytes += child.length();
                     try {
                         Set<String> keys = readKeys(child);
+                        if (scan.resourceKeys + keys.size() > 250000) {
+                            scan.limited = true;
+                            return;
+                        }
+                        scan.resourceKeys += keys.size();
                         String source = plugin + " (load position " + position + ", " + child.getName() + ")";
                         for (String key : keys) {
                             LinkedHashMap<String, String> owners = scan.owners.get(key);

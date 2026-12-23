@@ -808,7 +808,10 @@ public final class ImportActivity extends Activity {
         long[] stats={0,0,0};StringBuilder docs=new StringBuilder();
         collectPluginInfo(root,stats,docs);
         String hints=pluginDependencyHints(docs.toString());
-        boolean enabled=readPluginOrder(edition).contains(plugin);
+        java.util.ArrayList<String> loadOrder=readPluginOrder(edition);
+        boolean enabled=loadOrder.contains(plugin);
+        String resourceReport=PluginRezScanner.report(
+            new File(editionFolder(edition),"Plugins"),loadOrder,plugin);
         File artwork=findPluginArtwork(root);
         String description=pluginDescription(docs.toString());
         LinearLayout panel=new LinearLayout(this);
@@ -878,10 +881,10 @@ public final class ImportActivity extends Activity {
         details.append("STATUS  ").append(enabled?"ENABLED":"DISABLED").append("\n");
         details.append("FILES  ").append(stats[0]).append("   •   .REZ FILES  ").append(stats[1]).append("\n");
         details.append("SIZE  ").append(android.text.format.Formatter.formatShortFileSize(this,stats[2])).append("\n\n");
-        details.append("COMPATIBILITY\nInstalled in the selected game's plug-ins folder. Resource-level compatibility has not been verified.\n\n");
-        details.append("DEPENDENCIES & CONFLICTS\n");
+        details.append("RESOURCE MAP CHECK\n").append(resourceReport).append("\n");
+        details.append("DOCUMENTATION HINTS (UNVERIFIED)\n");
         if(hints.isEmpty())details.append("No clear dependency or conflict statements were found in the scanned documentation.");
-        else details.append(hints).append("\n\nThese are documentation hints only, not verified compatibility results.");
+        else details.append(hints).append("\n\nThese statements come from plug-in documentation and are not confirmed compatibility results.");
         TextView detailsView=new TextView(this);
         detailsView.setText(details.toString());
         detailsView.setTextColor(0xFFB8CFDE);

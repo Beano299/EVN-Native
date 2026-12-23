@@ -258,6 +258,9 @@ public final class EVNovaActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // The game activity is always landscape/full-screen. Request immersive mode
+        // before adding the touch overlay so its coordinates use the final viewport.
+        setWindowStyle(true);
         gamepad = new EVNovaGamepad(this);
         if (!mBrokenLibraries && mLayout != null) {
             touchControls = new EVNovaTouchControls(this);

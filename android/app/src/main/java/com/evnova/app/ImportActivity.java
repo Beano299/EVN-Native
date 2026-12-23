@@ -758,36 +758,93 @@ public final class ImportActivity extends Activity {
         showStyledMenu("PLUG-IN DETAILS",labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
     }
 
+    /** App-styled confirmation/notice used by plug-in actions. */
+    private void showPluginPrompt(String title,String message,String negative,String positive,
+            Runnable negativeAction,Runnable positiveAction){
+        AlertDialog dialog=new AlertDialog.Builder(this).create();
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18),dp(16),dp(18),dp(14));
+        panel.setBackground(panelBackground(0xFF071A2D));
+        TextView heading=new TextView(this);
+        heading.setText(title);
+        heading.setTextColor(0xFF75DDFB);
+        heading.setTextSize(17);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setGravity(Gravity.CENTER);
+        panel.addView(heading,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(42)));
+        TextView body=new TextView(this);
+        body.setText(message);
+        body.setTextColor(0xFFEAF3FA);
+        body.setTextSize(14);
+        body.setLineSpacing(dp(3),1f);
+        body.setPadding(dp(4),dp(10),dp(4),dp(16));
+        panel.addView(body,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout buttons=new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setGravity(Gravity.CENTER);
+        if(negative!=null){
+            Button cancel=new Button(this);
+            cancel.setText(negative);cancel.setAllCaps(false);
+            cancel.setTextColor(0xFFB8D9E8);
+            cancel.setBackground(panelBackground(0xFF103653));
+            buttons.addView(cancel,new LinearLayout.LayoutParams(0,dp(44),1f));
+            cancel.setOnClickListener(v->{dialog.dismiss();if(negativeAction!=null)negativeAction.run();});
+        }
+        Button accept=new Button(this);
+        accept.setText(positive);accept.setAllCaps(false);
+        accept.setTextColor(Color.WHITE);
+        accept.setBackground(panelBackground(0xFF174D72));
+        LinearLayout.LayoutParams acceptParams=new LinearLayout.LayoutParams(
+            0,dp(44),1f);
+        if(negative!=null)acceptParams.leftMargin=dp(8);
+        buttons.addView(accept,acceptParams);
+        accept.setOnClickListener(v->{dialog.dismiss();if(positiveAction!=null)positiveAction.run();});
+        panel.addView(buttons);
+        dialog.setView(panel);
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(
+                Math.min(getResources().getDisplayMetrics().widthPixels-dp(40),dp(520)),
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
     /** Ask before removing an installed plug-in and its saved load-order entry. */
     private void confirmUninstallPlugin(String edition,String plugin){
-        new AlertDialog.Builder(this)
-            .setTitle("UNINSTALL PLUG-IN")
-            .setMessage("Uninstall \""+plugin+"\"? Its installed files will be deleted and it will be removed from the enabled load order. Pilot saves and other plug-ins will not be touched.")
-            .setNegativeButton("CANCEL",(d,w)->showPluginActions(edition,plugin))
-            .setPositiveButton("UNINSTALL",(d,w)->uninstallPlugin(edition,plugin))
-            .show();
+        showPluginPrompt("UNINSTALL PLUG-IN",
+            "Uninstall \""+plugin+"\"? Its installed files will be deleted and it will be removed from the enabled load order. Pilot saves and other plug-ins will not be touched.",
+            "CANCEL","UNINSTALL",
+            ()->showPluginActions(edition,plugin),
+            ()->uninstallPlugin(edition,plugin));
     }
 
     private void uninstallPlugin(String edition,String plugin){
         try{
             File pluginsFolder=new File(editionFolder(edition),"Plugins").getCanonicalFile();
             File target=new File(pluginsFolder,plugin).getCanonicalFile();
-            if(!pluginsFolder.isDirectory()||!pluginsFolder.equals(target.getParentFile())
-                ||!target.exists()){
-                throw new Exception("The selected plug-in folder could not be verified.");
+            boolean directChild=pluginsFolder.equals(target.getParentFile());
+            boolean supportedEntry=target.isDirectory()
+                ||target.isFile()&&target.getName().toLowerCase(Locale.ROOT).endsWith(".rez");
+            if(!pluginsFolder.isDirectory()||!directChild||!supportedEntry
+                ||!target.exists()||java.nio.file.Files.isSymbolicLink(target.toPath())){
+                throw new Exception("The selected plug-in entry could not be verified.");
             }
             java.util.ArrayList<String> next=readPluginOrder(edition);
             next.remove(plugin);
-            // Persist the disabled/removed state first. If file deletion fails,
-            // the plug-in remains installed but safely disabled.
+            // Remove it from the enabled list first; if deletion fails it remains safely disabled.
             writePluginOrder(edition,next);
             deletePluginTree(target,target);
             showPluginManager(edition);
         }catch(Exception e){
-            new AlertDialog.Builder(this).setTitle("UNINSTALL INCOMPLETE")
-                .setMessage("The plug-in could not be fully uninstalled: "+e.getMessage()
-                    +"\\n\\nIf it is still installed, it has been removed from the enabled load order.")
-                .setPositiveButton("OK",(d,w)->showPluginManager(edition)).show();
+            showPluginPrompt("UNINSTALL INCOMPLETE",
+                "The plug-in could not be fully uninstalled: "+e.getMessage()
+                    +"\n\nIf it is still installed, it has been removed from the enabled load order.",
+                null,"OK",null,()->showPluginManager(edition));
         }
     }
 
@@ -840,7 +897,7 @@ public final class ImportActivity extends Activity {
         header.addView(topBack,new LinearLayout.LayoutParams(dp(88),dp(42)));
         panel.addView(header,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,dp(48)));
-        topBack.setOnClickListener(v->showPluginActions(edition,plugin));
+        
 
         android.graphics.Bitmap artworkBitmap=artwork==null?null:decodePluginArtwork(artwork);
         if(artworkBitmap!=null){
@@ -913,9 +970,11 @@ public final class ImportActivity extends Activity {
         panel.addView(close,closeParams);
 
         AlertDialog dialog=new AlertDialog.Builder(this).create();
+        topBack.setOnClickListener(v->{dialog.dismiss();showPluginActions(edition,plugin);});
         close.setOnClickListener(v->{dialog.dismiss();showPluginActions(edition,plugin);});
         dialog.setView(panel);
-        dialog.setCanceledOnTouchOutside(true);
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.setOnCancelListener(d->showPluginActions(edition,plugin));
         dialog.show();
         if(dialog.getWindow()!=null){
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
@@ -1023,10 +1082,17 @@ public final class ImportActivity extends Activity {
         stats[0]++;stats[2]+=file.length();
         if(file.getName().toLowerCase(Locale.ROOT).endsWith(".rez"))stats[1]++;
         String lower=file.getName().toLowerCase(Locale.ROOT);
-        if(docs.length()<1600&&(lower.startsWith("readme")||lower.endsWith(".txt")||lower.endsWith(".md")||lower.endsWith(".rtf")||lower.endsWith(".nfo"))){
+        // Use an actual README/description file. RTF licences and arbitrary text
+        // assets are not descriptions and must never be shown as raw markup.
+        boolean descriptionFile=lower.startsWith("readme")
+            ||lower.startsWith("description.")||lower.startsWith("about.");
+        boolean plainText=lower.endsWith(".txt")||lower.endsWith(".md")||lower.endsWith(".nfo");
+        if(docs.length()<1600&&descriptionFile&&plainText){
             try{
                 byte[] bytes=readFilePrefix(file,8192);
-                String content=new String(bytes,"UTF-8").replaceAll("\\[a-zA-Z]+-?\\d* ?"," ").replaceAll("[{}]"," ").replaceAll("\\s+"," ").trim();
+                String content=new String(bytes,"UTF-8")
+                    .replaceAll("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]"," ")
+                    .replaceAll("\\s+"," ").trim();
                 if(!content.isEmpty())docs.append(content.substring(0,Math.min(content.length(),1600-docs.length())));
             }catch(Exception ignored){}
         }

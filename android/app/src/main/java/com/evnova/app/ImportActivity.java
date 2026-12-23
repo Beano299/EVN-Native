@@ -2211,6 +2211,21 @@ public final class ImportActivity extends Activity {
                 .show();
             return;
         }
+        String resourceReport=PluginRezScanner.conflictReport(
+            new File(editionFolder(edition),"Plugins"),readPluginOrder(edition));
+        if(resourceReport.startsWith("RESOURCE CONFLICTS FOUND")
+                ||resourceReport.startsWith("RESOURCE SCAN INCOMPLETE")){
+            showPluginPrompt("RESOURCE CHECK BEFORE LAUNCH",
+                resourceReport+"\\n\\nThe game may resolve overlapping resources according to its own precedence rules. Launch anyway?",
+                "CANCEL","LAUNCH ANYWAY",
+                ()->showScreen(),
+                ()->startGameActivity(edition));
+            return;
+        }
+        startGameActivity(edition);
+    }
+
+    private void startGameActivity(String edition){
         Intent intent=new Intent(this,EVNovaActivity.class);
         intent.putExtra("evnova.edition",edition);
         startActivity(intent);

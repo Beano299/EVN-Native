@@ -142,12 +142,21 @@ final class PluginRezScanner {
                     continue;
                 }
                 File canonical = entry.getCanonicalFile();
-                if (!canonical.getParentFile().equals(root) || !canonical.exists()) continue;
+                if (!canonical.getParentFile().equals(root)) {
+                    addWarning(scan, plugin + ": enabled entry resolves outside the plug-ins folder.");
+                    continue;
+                }
+                if (!canonical.exists()) {
+                    addWarning(scan, plugin + ": enabled entry is missing from the plug-ins folder.");
+                    continue;
+                }
                 if (canonical.isDirectory()) {
                     walkRezFiles(canonical, canonical, plugin, position + 1, scan);
                 } else if (canonical.isFile()
                         && canonical.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".rez")) {
                     scanRezFile(canonical, plugin, position + 1, scan);
+                } else {
+                    addWarning(scan, plugin + ": enabled entry is not a .rez file or plug-in folder.");
                 }
             } catch (IOException e) {
                 addWarning(scan, plugin + ": plug-in entry could not be verified.");

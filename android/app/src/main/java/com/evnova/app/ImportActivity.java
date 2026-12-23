@@ -759,8 +759,8 @@ public final class ImportActivity extends Activity {
                 next.add(plugin);
                 String conflictReport=PluginRezScanner.conflictReport(
                     new File(editionFolder(edition),"Plugins"),next);
-                if(conflictReport.startsWith("RESOURCE CONFLICTS FOUND")){
-                    showPluginPrompt("RESOURCE CONFLICT WARNING",
+                if(conflictReport.startsWith("RESOURCE CONFLICTS FOUND")||conflictReport.startsWith("RESOURCE SCAN INCOMPLETE")){
+                    showPluginPrompt("RESOURCE CONFLICT / SCAN WARNING",
                         conflictReport+"\n\nEnabling this item may cause resources to override one another. Do you want to enable it anyway?",
                         "CANCEL","ENABLE ANYWAY",
                         ()->showPluginActions(edition,plugin),

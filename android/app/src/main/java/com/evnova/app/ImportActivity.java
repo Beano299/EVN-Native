@@ -1741,7 +1741,7 @@ public final class ImportActivity extends Activity {
         long total=0;
         for(File file:rezFiles){
             total+=file.length();
-            if(total>536870912L)throw new Exception("The plug-in's .rez files are too large to fingerprint safely.");
+            if(total>2147483648L)throw new Exception("The plug-in's combined .rez files exceed the 2 GiB fingerprint safety limit.");
             MessageDigest digest=MessageDigest.getInstance("SHA-256");
             try(InputStream in=new BufferedInputStream(new FileInputStream(file))){
                 byte[] buffer=new byte[65536];int n;

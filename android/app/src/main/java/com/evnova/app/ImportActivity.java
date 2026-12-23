@@ -751,8 +751,52 @@ public final class ImportActivity extends Activity {
         }
         labels.add("View plug-in information");
         actions.add(()->showPluginInfo(edition,plugin));
+        labels.add("Uninstall plug-in");
+        actions.add(()->confirmUninstallPlugin(edition,plugin));
         labels.add("Back to plug-in list");actions.add(()->showPluginManager(edition));
         showStyledMenu("PLUG-IN DETAILS",labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
+    }
+
+    /** Ask before removing an installed plug-in and its saved load-order entry. */
+    private void confirmUninstallPlugin(String edition,String plugin){
+        new AlertDialog.Builder(this)
+            .setTitle("UNINSTALL PLUG-IN")
+            .setMessage("Uninstall \""+plugin+"\"? Its installed files will be deleted and it will be removed from the enabled load order. Pilot saves and other plug-ins will not be touched.")
+            .setNegativeButton("CANCEL",(d,w)->showPluginActions(edition,plugin))
+            .setPositiveButton("UNINSTALL",(d,w)->uninstallPlugin(edition,plugin))
+            .show();
+    }
+
+    private void uninstallPlugin(String edition,String plugin){
+        try{
+            File pluginsFolder=new File(editionFolder(edition),"Plugins").getCanonicalFile();
+            File target=new File(pluginsFolder,plugin).getCanonicalFile();
+            if(!pluginsFolder.isDirectory()||!pluginsFolder.equals(target.getParentFile())
+                ||!target.exists()){
+                throw new Exception("The selected plug-in folder could not be verified.");
+            }
+            java.util.ArrayList<String> next=readPluginOrder(edition);
+            next.remove(plugin);
+            // Persist the disabled/removed state first. If file deletion fails,
+            // the plug-in remains installed but safely disabled.
+            writePluginOrder(edition,next);
+            deletePluginTree(target);
+            showPluginManager(edition);
+        }catch(Exception e){
+            new AlertDialog.Builder(this).setTitle("UNINSTALL INCOMPLETE")
+                .setMessage("The plug-in could not be fully uninstalled: "+e.getMessage()
+                    +"\\n\\nIf it is still installed, it has been removed from the enabled load order.")
+                .setPositiveButton("OK",(d,w)->showPluginManager(edition)).show();
+        }
+    }
+
+    private void deletePluginTree(File file)throws Exception{
+        if(file.isDirectory()){
+            File[] children=file.listFiles();
+            if(children==null)throw new Exception("Cannot read "+file.getName()+".");
+            for(File child:children)deletePluginTree(child);
+        }
+        if(!file.delete())throw new Exception("Cannot delete "+file.getName()+".");
     }
 
     private void showPluginInfo(String edition,String plugin){

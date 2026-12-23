@@ -40,29 +40,9 @@ final class PluginRezScanner {
         if (loadOrder == null || !loadOrder.contains(selectedPlugin)) {
             return "This plug-in is disabled, so it is not included in the active resource scan.";
         }
-        Scan scan = new Scan();
-        File root;
-        try {
-            root = pluginsRoot.getCanonicalFile();
-        } catch (IOException e) {
-            return "Resource scan unavailable: the plug-ins folder could not be verified.";
-        }
-
-        for (int position = 0; position < loadOrder.size(); position++) {
-            String plugin = loadOrder.get(position);
-            File folder = new File(root, plugin);
-            try {
-                File canonical = folder.getCanonicalFile();
-                if (!canonical.getParentFile().equals(root) || !canonical.isDirectory()) continue;
-                walkRezFiles(canonical, canonical, plugin, position + 1, scan);
-            } catch (IOException e) {
-                addWarning(scan, plugin + ": plug-in folder could not be verified.");
-            }
-            if (scan.limited) break;
-        }
-
+        Scan scan = scanEnabled(pluginsRoot, loadOrder);
         StringBuilder out = new StringBuilder();
-        out.append("RESOURCE OVERLAPS\n");
+        out.append("RESOURCE OVERLAPS\\n");
         int shown = 0;
         for (Map.Entry<String, LinkedHashMap<String, String>> entry : scan.owners.entrySet()) {
             LinkedHashMap<String, String> owners = entry.getValue();
@@ -75,28 +55,101 @@ final class PluginRezScanner {
                 out.append(owner);
                 first = false;
             }
-            out.append('\n');
+            out.append('\\n');
         }
         if (shown == 0) {
-            out.append("No duplicate resource type/ID pairs involving this enabled plug-in were found in the scanned .rez maps.\n");
+            out.append("No duplicate resource type/ID pairs involving this enabled plug-in were found in the scanned .rez maps.\\n");
         } else if (shown > 30) {
-            out.append("Further overlaps omitted from this summary.\n");
+            out.append("Further overlaps omitted from this summary.\\n");
         }
-        out.append("\nScanned ").append(scan.files).append(" .rez file(s) (")
-            .append(scan.bytes / (1024L * 1024L)).append(" MiB of index files). ");
-        out.append("The saved load-order position is shown above; actual engine override precedence has not been verified.\n");
-
-        if (!scan.unreadable.isEmpty()) {
-            out.append("\nUNREADABLE .REZ FILES\n");
-            for (int i = 0; i < scan.unreadable.size() && i < 10; i++) {
-                out.append("• ").append(scan.unreadable.get(i)).append('\n');
-            }
-            if (scan.unreadable.size() > 10) out.append("• Additional unreadable files omitted.\n");
-        }
-        if (scan.limited) {
-            out.append("\nScan stopped at a safety limit. Results may be incomplete.\n");
-        }
+        appendScanStatus(out, scan);
         return out.toString();
+    }
+
+    /** Aggregate resource overlaps between every pair of enabled Nova plug-ins. */
+    static String conflictReport(File pluginsRoot, List<String> loadOrder) {
+        Scan scan = scanEnabled(pluginsRoot, loadOrder);
+        Map<String, List<String>> pairs = new LinkedHashMap<>();
+        for (Map.Entry<String, LinkedHashMap<String, String>> entry : scan.owners.entrySet()) {
+            List<String> owners = new ArrayList<>(entry.getValue().keySet());
+            for (int i = 0; i < owners.size(); i++) {
+                for (int j = i + 1; j < owners.size(); j++) {
+                    String pair = owners.get(i) + "  ↔  " + owners.get(j);
+                    List<String> keys = pairs.get(pair);
+                    if (keys == null) {
+                        keys = new ArrayList<>();
+                        pairs.put(pair, keys);
+                    }
+                    keys.add(entry.getKey());
+                }
+            }
+        }
+        StringBuilder out = new StringBuilder();
+        if (pairs.isEmpty()) {
+            out.append("NO RESOURCE CONFLICTS DETECTED\\n\\n");
+            out.append("No duplicate resource type/ID pairs were found between the enabled plug-ins that could be scanned.\\n");
+        } else {
+            out.append("RESOURCE CONFLICTS FOUND\\n\\n");
+            int shownPairs = 0;
+            for (Map.Entry<String, List<String>> pair : pairs.entrySet()) {
+                if (shownPairs++ >= 20) break;
+                out.append(pair.getKey()).append("\\n");
+                out.append("  ").append(pair.getValue().size()).append(" shared resource type/ID pair(s)\\n");
+                for (int i = 0; i < pair.getValue().size() && i < 8; i++) {
+                    out.append("  • ").append(pair.getValue().get(i)).append('\\n');
+                }
+                if (pair.getValue().size() > 8) out.append("  • Additional shared resources omitted.\\n");
+                out.append('\\n');
+            }
+            if (shownPairs > 20) out.append("Further plug-in pairs omitted.\\n");
+        }
+        appendScanStatus(out, scan);
+        out.append("\\nAn overlap means both plug-ins define the same resource type and ID. It is a potential compatibility issue, not proof of a crash; actual engine override precedence is not verified.");
+        return out.toString();
+    }
+
+    private static Scan scanEnabled(File pluginsRoot, List<String> loadOrder) {
+        Scan scan = new Scan();
+        if (pluginsRoot == null || loadOrder == null || loadOrder.isEmpty()) return scan;
+        File root;
+        try {
+            root = pluginsRoot.getCanonicalFile();
+        } catch (IOException e) {
+            addWarning(scan, "The plug-ins folder could not be verified.");
+            return scan;
+        }
+        for (int position = 0; position < loadOrder.size(); position++) {
+            String plugin = loadOrder.get(position);
+            File entry = new File(root, plugin);
+            try {
+                File canonical = entry.getCanonicalFile();
+                if (!canonical.getParentFile().equals(root) || !canonical.exists()) continue;
+                if (canonical.isDirectory()) {
+                    walkRezFiles(canonical, canonical, plugin, position + 1, scan);
+                } else if (canonical.isFile()
+                        && canonical.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".rez")) {
+                    scanRezFile(canonical, plugin, position + 1, scan);
+                }
+            } catch (IOException e) {
+                addWarning(scan, plugin + ": plug-in entry could not be verified.");
+            }
+            if (scan.limited) break;
+        }
+        return scan;
+    }
+
+    private static void appendScanStatus(StringBuilder out, Scan scan) {
+        out.append("\\nScanned ").append(scan.files).append(" .rez file(s) (")
+            .append(scan.bytes / (1024L * 1024L)).append(" MiB of index files). ");
+        out.append("Saved load-order positions are shown in plug-in details; actual engine override precedence has not been verified.\\n");
+        if (!scan.unreadable.isEmpty()) {
+            out.append("\\nUNREADABLE .REZ FILES\\n");
+            for (int i = 0; i < scan.unreadable.size() && i < 10; i++) {
+                out.append("• ").append(scan.unreadable.get(i)).append('\\n');
+            }
+            if (scan.unreadable.size() > 10) out.append("• Additional unreadable files omitted.\\n");
+        }
+        if (scan.limited) out.append("\\nScan stopped at a safety limit. Results may be incomplete.\\n");
     }
 
     private static void walkRezFiles(File pluginRoot, File folder, String plugin, int position, Scan scan) {
@@ -119,35 +172,40 @@ final class PluginRezScanner {
                 if (child.isDirectory()) {
                     walkRezFiles(pluginRoot, canonical, plugin, position, scan);
                 } else if (child.isFile() && child.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".rez")) {
-                    if (++scan.files > MAX_REZ_FILES || child.length() > MAX_REZ_BYTES
-                            || scan.bytes + child.length() > MAX_TOTAL_BYTES) {
-                        scan.limited = true;
-                        return;
-                    }
-                    scan.bytes += child.length();
-                    try {
-                        Set<String> keys = readKeys(child);
-                        if (scan.resourceKeys + keys.size() > 250000) {
-                            scan.limited = true;
-                            return;
-                        }
-                        scan.resourceKeys += keys.size();
-                        String source = plugin + " (load position " + position + ", " + child.getName() + ")";
-                        for (String key : keys) {
-                            LinkedHashMap<String, String> owners = scan.owners.get(key);
-                            if (owners == null) {
-                                owners = new LinkedHashMap<>();
-                                scan.owners.put(key, owners);
-                            }
-                            owners.put(plugin, source);
-                        }
-                    } catch (Exception e) {
-                        addWarning(scan, plugin + "/" + child.getName() + ": invalid or unsupported .rez map.");
-                    }
+                    scanRezFile(child, plugin, position, scan);
                 }
             } catch (IOException e) {
                 addWarning(scan, plugin + ": an item could not be verified.");
             }
+        }
+    }
+
+    private static void scanRezFile(File file, String plugin, int position, Scan scan) {
+        if (scan.limited) return;
+        if (++scan.files > MAX_REZ_FILES || file.length() > MAX_REZ_BYTES
+                || scan.bytes + file.length() > MAX_TOTAL_BYTES) {
+            scan.limited = true;
+            return;
+        }
+        scan.bytes += file.length();
+        try {
+            Set<String> keys = readKeys(file);
+            if (scan.resourceKeys + keys.size() > 250000) {
+                scan.limited = true;
+                return;
+            }
+            scan.resourceKeys += keys.size();
+            String source = plugin + " (load position " + position + ", " + file.getName() + ")";
+            for (String key : keys) {
+                LinkedHashMap<String, String> owners = scan.owners.get(key);
+                if (owners == null) {
+                    owners = new LinkedHashMap<>();
+                    scan.owners.put(key, owners);
+                }
+                owners.put(plugin, source);
+            }
+        } catch (Exception e) {
+            addWarning(scan, plugin + "/" + file.getName() + ": invalid or unsupported .rez map.");
         }
     }
 

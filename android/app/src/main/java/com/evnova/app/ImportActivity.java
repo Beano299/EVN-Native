@@ -1669,7 +1669,7 @@ public final class ImportActivity extends Activity {
     private String rezSetFingerprint(File root)throws Exception{
         java.util.ArrayList<File> rezFiles=new java.util.ArrayList<>();
         collectRezFiles(root,root.getCanonicalFile(),rezFiles);
-        if(rezFiles.isEmpty())throw new Exception("No .rez resource files were found.");
+        if(rezFiles.isEmpty())return null;
         if(rezFiles.size()>5000)throw new Exception("Too many .rez files to check for duplicates safely.");
         java.util.ArrayList<String> hashes=new java.util.ArrayList<>();
         long total=0;
@@ -1694,6 +1694,8 @@ public final class ImportActivity extends Activity {
     }
 
     private void collectRezFiles(File current,File canonicalRoot,java.util.List<File> output)throws Exception{
+        if(java.nio.file.Files.isSymbolicLink(current.toPath()))
+            throw new Exception("A linked path was found inside a plug-in folder.");
         File canonical=current.getCanonicalFile();
         if(!canonical.toPath().startsWith(canonicalRoot.toPath()))
             throw new Exception("A linked path points outside the plug-in folder.");

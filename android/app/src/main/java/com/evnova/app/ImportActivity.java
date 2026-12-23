@@ -694,12 +694,50 @@ public final class ImportActivity extends Activity {
 
     /** A dedicated, discoverable view of the saved enabled plug-in order. */
     private void showPluginConflictReport(String edition){
-        String report=PluginRezScanner.conflictReport(
-            new File(editionFolder(edition),"Plugins"),readPluginOrder(edition));
-        showPluginPrompt("RESOURCE CONFLICT CHECK — "+edition.toUpperCase(Locale.ROOT),
-            report,"BACK","REFRESH",
-            ()->showPluginManager(edition),
-            ()->showPluginConflictReport(edition));
+        File pluginsRoot=new File(editionFolder(edition),"Plugins");
+        java.util.ArrayList<String> order=readPluginOrder(edition);
+        java.util.List<String> conflicts=PluginRezScanner.conflictingPlugins(pluginsRoot,order);
+        String scanReport=PluginRezScanner.conflictReport(pluginsRoot,order);
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
+        if(!conflicts.isEmpty()){
+            labels.add("CONFLICT FOUND");
+            actions.add(null);
+            labels.add("These enabled plug-ins share game resources. Disable one to avoid the conflict:");
+            actions.add(null);
+            for(String plugin:conflicts){
+                labels.add("DISABLE  "+plugin);
+                actions.add(()->disablePluginFromConflict(edition,plugin));
+            }
+        }else if(scanReport.startsWith("RESOURCE SCAN INCOMPLETE")){
+            labels.add("COULD NOT CHECK EVERY PLUG-IN");
+            actions.add(null);
+            labels.add("Some .rez files could not be checked. The scan cannot confirm that everything is conflict-free.");
+            actions.add(null);
+        }else{
+            labels.add("NO CONFLICTS FOUND");
+            actions.add(null);
+            labels.add("No shared game resources were found between the enabled plug-ins.");
+            actions.add(null);
+        }
+        labels.add("Refresh conflict check");
+        actions.add(()->showPluginConflictReport(edition));
+        labels.add("Back");
+        actions.add(()->showPluginManager(edition));
+        showStyledMenu("RESOURCE CONFLICT CHECK — "+edition.toUpperCase(Locale.ROOT),
+            labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
+    }
+
+    private void disablePluginFromConflict(String edition,String plugin){
+        try{
+            java.util.ArrayList<String> order=readPluginOrder(edition);
+            if(order.remove(plugin)){
+                writePluginOrder(edition,order);
+            }
+            showPluginConflictReport(edition);
+        }catch(Exception e){
+            pluginManagerError(e);
+        }
     }
 
     private void showPluginLoadOrder(String edition){
@@ -760,9 +798,21 @@ public final class ImportActivity extends Activity {
                 String conflictReport=PluginRezScanner.conflictReport(
                     new File(editionFolder(edition),"Plugins"),next);
                 if(conflictReport.startsWith("RESOURCE CONFLICTS FOUND")||conflictReport.startsWith("RESOURCE SCAN INCOMPLETE")){
-                    showPluginPrompt("RESOURCE CONFLICT / SCAN WARNING",
-                        conflictReport+"\n\nEnabling this item may cause resources to override one another. Do you want to enable it anyway?",
-                        "CANCEL","ENABLE ANYWAY",
+                    java.util.List<String> conflicts=PluginRezScanner.conflictingPlugins(
+                        new File(editionFolder(edition),"Plugins"),next);
+                    String message;
+                    if(!conflicts.isEmpty()){
+                        StringBuilder names=new StringBuilder();
+                        for(String name:conflicts){
+                            if(names.length()>0)names.append(" and ");
+                            names.append(name);
+                        }
+                        message="Conflict detected. "+names+" share game resources.\n\nKeep this plug-in disabled and disable one of the others, or enable it anyway?";
+                    }else{
+                        message="The plug-in files could not all be checked. A conflict may be present.\n\nKeep it disabled, or enable it anyway?";
+                    }
+                    showPluginPrompt("PLUG-IN CONFLICT",
+                        message,"KEEP DISABLED","ENABLE ANYWAY",
                         ()->showPluginActions(edition,plugin),
                         ()->{try{writePluginOrder(edition,next);showPluginManager(edition);}
                             catch(Exception e){pluginManagerError(e);}});

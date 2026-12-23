@@ -113,6 +113,16 @@ final class PluginRezScanner {
         return out.toString();
     }
 
+    /** Returns every enabled plug-in involved in at least one shared resource. */
+    static List<String> conflictingPlugins(File pluginsRoot, List<String> loadOrder) {
+        Scan scan = scanEnabled(pluginsRoot, loadOrder);
+        LinkedHashSet<String> names = new LinkedHashSet<>();
+        for (LinkedHashMap<String, String> owners : scan.owners.values()) {
+            if (owners.size() > 1) names.addAll(owners.keySet());
+        }
+        return new ArrayList<>(names);
+    }
+
     private static Scan scanEnabled(File pluginsRoot, List<String> loadOrder) {
         Scan scan = new Scan();
         if (pluginsRoot == null || loadOrder == null || loadOrder.isEmpty()) return scan;

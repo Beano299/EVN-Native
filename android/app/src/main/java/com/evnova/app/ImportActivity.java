@@ -761,7 +761,7 @@ public final class ImportActivity extends Activity {
                     new File(editionFolder(edition),"Plugins"),next);
                 if(conflictReport.startsWith("RESOURCE CONFLICTS FOUND")){
                     showPluginPrompt("RESOURCE CONFLICT WARNING",
-                        conflictReport+"\\n\\nEnabling this item may cause resources to override one another. Do you want to enable it anyway?",
+                        conflictReport+"\n\nEnabling this item may cause resources to override one another. Do you want to enable it anyway?",
                         "CANCEL","ENABLE ANYWAY",
                         ()->showPluginActions(edition,plugin),
                         ()->{try{writePluginOrder(edition,next);showPluginManager(edition);}

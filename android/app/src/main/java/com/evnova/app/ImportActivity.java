@@ -1065,7 +1065,11 @@ public final class ImportActivity extends Activity {
         }
     }
 
-    /** Prefer named cover art, then other usable images included with the plug-in. */
+    /**
+     * Artwork fallback order: dedicated cover/key art, plug-in promotional art,
+     * named in-game screenshots, then other substantial plug-in artwork.
+     * Deliberately reject UI textures, icons and sprite sheets where possible.
+     */
     private File findPluginArtwork(File root){
         File[] best={null};
         int[] bestScore={Integer.MIN_VALUE};
@@ -1081,16 +1085,51 @@ public final class ImportActivity extends Activity {
             return;
         }
         String name=file.getName().toLowerCase(Locale.ROOT);
+        String path=file.getAbsolutePath().toLowerCase(Locale.ROOT);
         boolean supported=name.endsWith(".png")||name.endsWith(".jpg")
             ||name.endsWith(".jpeg")||name.endsWith(".webp")
             ||name.endsWith(".gif")||name.endsWith(".bmp");
         if(!supported||file.length()<=0||file.length()>25165824L)return;
-        int score=10;
-        if(name.contains("cover")||name.contains("artwork")||name.contains("keyart"))score+=100;
-        if(name.contains("banner")||name.contains("title")||name.contains("preview"))score+=65;
-        if(name.contains("logo"))score+=35;
-        if(name.contains("icon")||name.contains("thumb"))score-=25;
-        if(file.length()<4096)score-=20;
+
+        // Inspect dimensions without allocating the decoded bitmap.
+        BitmapFactory.Options bounds=new BitmapFactory.Options();
+        bounds.inJustDecodeBounds=true;
+        BitmapFactory.decodeFile(file.getAbsolutePath(),bounds);
+        int width=bounds.outWidth,height=bounds.outHeight;
+        if(width<180||height<120)return;
+
+        if(path.contains("/interface/")||path.contains("/ui/")||path.contains("/hud/")
+                ||path.contains("/buttons/")||path.contains("/cursors/")
+                ||name.contains("spritesheet")||name.contains("sprite_sheet")
+                ||name.contains("tilesheet")||name.contains("texture")
+                ||name.contains("button")||name.contains("cursor")
+                ||name.contains("icon")||name.contains("thumbnail"))return;
+
+        int score=20;
+        // Explicit cover artwork should win over every fallback category.
+        if(name.contains("cover")||name.contains("artwork")||name.contains("keyart")
+                ||name.contains("boxart")||name.contains("box_art"))score+=220;
+        // Promotional/title-screen material is the next-best representative image.
+        if(name.contains("banner")||name.contains("title")||name.contains("poster")
+                ||name.contains("promo")||name.contains("logo"))score+=135;
+        // Real gameplay captures are preferred over arbitrary resource images.
+        if(name.contains("screenshot")||name.contains("screen_shot")
+                ||name.contains("in-game")||name.contains("ingame")
+                ||name.contains("gameplay")||name.contains("preview")
+                ||name.contains("galaxy")||name.contains("system")
+                ||name.contains("scene"))score+=110;
+        if(name.contains("background")||name.contains("backdrop"))score+=75;
+
+        // Prefer images large enough to read on a handheld, and landscape captures.
+        if(width>=640&&height>=360)score+=35;
+        else if(width>=400&&height>=240)score+=20;
+        if(width>height)score+=18;
+        if(width>=height*1.45f)score+=12;
+        if(file.length()<4096)score-=30;
+        if(file.length()>120000)score+=8;
+        // Directory names can identify artwork folders, but never outweigh a named cover.
+        if(path.contains("/art/")||path.contains("/artwork/")||path.contains("/screenshots/")
+                ||path.contains("/images/"))score+=12;
         if(score>bestScore[0]){bestScore[0]=score;best[0]=file;}
     }
 

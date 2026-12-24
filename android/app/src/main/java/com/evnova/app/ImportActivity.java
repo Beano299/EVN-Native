@@ -2054,11 +2054,22 @@ public final class ImportActivity extends Activity {
                                 int split=details.indexOf('\n');
                                 String plugin=split<0?details:details.substring(0,split);
                                 String report=split<0?"":details.substring(split+1);
+                                java.util.ArrayList<String> proposedOrder=readPluginOrder(edition);
+                                proposedOrder.add(plugin);
+                                java.util.List<String> conflicting=PluginRezScanner.conflictingPlugins(
+                                    new File(editionFolder(edition),"Plugins"),proposedOrder);
+                                conflicting.remove(plugin);
+                                String conflictNames=String.join(", ",conflicting);
                                 runOnUiThread(()->{
                                     boolean incomplete=report.startsWith("RESOURCE SCAN INCOMPLETE");
-                                    String message=incomplete
-                                        ?"The plug-in could not be fully checked for conflicts. It has been installed successfully and will be left disabled."
-                                        :"A conflict was detected. The plug-in has been installed successfully and will be left disabled.";
+                                    String message;
+                                    if(!conflictNames.isEmpty()){
+                                        message="A conflict was detected with: "+conflictNames+". The plug-in has been installed successfully and will be left disabled.";
+                                    }else if(incomplete){
+                                        message="The plug-in could not be fully checked for conflicts. It has been installed successfully and will be left disabled.";
+                                    }else{
+                                        message="A conflict was detected. The plug-in has been installed successfully and will be left disabled.";
+                                    }
                                     showStyledMenu("PLUG-IN INSTALLED",
                                         new String[]{message,"Back to installed plug-ins"},
                                         new Runnable[]{null,()->showPluginManager(edition)});

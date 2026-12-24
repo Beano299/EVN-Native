@@ -55,6 +55,16 @@ echo "--- Original pilot-loading C translation ---"
 cat generated/pilot-trace/funcs_*.c
 echo "--- End pilot-loading C translation ---"
 
+echo "Building the Android ARM64 plug-in artwork decoder..."
+ART_LIB="$ROOT/android/app/src/main/jniLibs/arm64-v8a/libevn_art_android.so"
+if [[ ! -f "$ART_LIB" ]]; then
+    if ! command -v cargo-ndk >/dev/null 2>&1; then
+        cargo install cargo-ndk --locked
+    fi
+    cd "$ROOT"
+    cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --release -p evn-art-android
+fi
+
 echo "Building the Android ARM64 debug APK..."
 ./android/gradlew -p android :app:assembleDebug
 

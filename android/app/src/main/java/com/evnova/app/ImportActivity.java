@@ -960,7 +960,7 @@ public final class ImportActivity extends Activity {
         String resourceReport=PluginRezScanner.report(
             new File(editionFolder(edition),"Plugins"),loadOrder,plugin);
         File artwork=findPluginArtwork(root);
-        String description=pluginDescription(docs.toString());
+        String description=pluginDescription(plugin,docs.toString());
         LinearLayout panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16),dp(12),dp(16),dp(12));
@@ -1109,7 +1109,7 @@ public final class ImportActivity extends Activity {
             bounds.inJustDecodeBounds=true;
             BitmapFactory.decodeFile(preview.getAbsolutePath(),bounds);
             int width=bounds.outWidth,height=bounds.outHeight;
-            if(width<180||height<120)continue;
+            if(width<120||height<80)continue;
             long area=(long)width*height;
             float ratio=(float)width/(float)height;
             long score=area+(ratio>=1.15f&&ratio<=2.05f?1000000L:0L);
@@ -1148,7 +1148,7 @@ public final class ImportActivity extends Activity {
         bounds.inJustDecodeBounds=true;
         BitmapFactory.decodeFile(file.getAbsolutePath(),bounds);
         int width=bounds.outWidth,height=bounds.outHeight;
-        if(width<180||height<120)return;
+        if(width<120||height<80)return;
 
         if(path.contains("/interface/")||path.contains("/ui/")||path.contains("/hud/")
                 ||path.contains("/buttons/")||path.contains("/cursors/")
@@ -1334,24 +1334,85 @@ public final class ImportActivity extends Activity {
     }
 
     /** Use included documentation as-is, with a short readable excerpt for the info screen. */
-    private String pluginDescription(String documentation){
+    /**
+     * Prefer the author's introductory description. Readmes often put installation
+     * steps and version notes before the actual scenario summary, so don't simply
+     * display the first 620 characters of the document.
+     */
+    private String pluginDescription(String plugin,String documentation){
         if(documentation==null||documentation.trim().isEmpty())
-            return "No readable description file was found in this plug-in. Check its bundled manual or project page for details.";
+            return "No readable description was found in the plug-in's readme or manual.";
         String value=documentation
             .replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>"," ")
             .replaceAll("(?s)<[^>]+>"," ")
-            .replaceAll("(?m)^\\s*(?:#{1,6}|[-=*]{3,})\\s*"," ")
             .replaceAll("&nbsp;"," ").replaceAll("&amp;","&")
             .replaceAll("&lt;","<").replaceAll("&gt;",">")
-            .replaceAll("\\s+"," ").trim();
-        if(value.length()>620){
-            int cut=value.lastIndexOf(' ',620);
-            if(cut<400)cut=620;
-            value=value.substring(0,cut).trim()+"…";
+            .replace('\r','\\n');
+        String[] lines=value.split("\\n+");
+        StringBuilder chosen=new StringBuilder();
+        boolean descriptiveSection=false;
+        boolean passedIntro=false;
+        String pluginKey=plugin==null?"":plugin.toLowerCase(Locale.ROOT)
+            .replaceAll("[^a-z0-9]","");
+        for(String raw:lines){
+            String line=raw.replaceAll("(?m)^\\s*(?:#{1,6}|[-=*]{3,})\\s*","")
+                .replaceAll("^[•*\\-]+\\s*","").replaceAll("\\s+"," ").trim();
+            if(line.isEmpty())continue;
+            String lower=line.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]","");
+            if(lower.matches("(installation|instructions for use|instructions|requirements|changes|changes in the new version|changelog|change log|frequently asked questions|faq|credits|about the author|contact|compatibility|known issues)")){
+                if(descriptiveSection)break;
+                passedIntro=true;
+                continue;
+            }
+            if(lower.matches("(description|overview|backstory|story|scenario background|about|about the scenario|about the plugin)")){
+                descriptiveSection=true;
+                passedIntro=true;
+                continue;
+            }
+            if(line.contains("://")||line.matches("(?i).*\\bwww\\..*")
+                    ||line.matches("(?i).*@[a-z0-9.-]+\\.[a-z]{2,}.*")
+                    ||lower.startsWith("author ")||lower.startsWith("created ")
+                    ||lower.startsWith("creation date")||lower.startsWith("revision date")
+                    ||lower.startsWith("version ")){
+                continue;
+            }
+            String compact=lower.replaceAll(" ","");
+            if(!pluginKey.isEmpty()&&(compact.equals(pluginKey)
+                    ||compact.startsWith(pluginKey+"version")
+                    ||compact.matches(".*version[0-9.]+.*")&&compact.contains(pluginKey))){
+                continue;
+            }
+            if(passedIntro&&!descriptiveSection)continue;
+            if(chosen.length()>0)chosen.append(" ");
+            chosen.append(line);
+            if(sentenceCount(chosen.toString())>=3||chosen.length()>=520)break;
         }
-        return value.isEmpty()
-            ?"No readable description text was found in the bundled documentation."
-            :value;
+        // If the document has no marked introduction or story section, use its
+        // first meaningful prose paragraph rather than headings or metadata.
+        if(chosen.length()==0){
+            for(String raw:lines){
+                String line=raw.replaceAll("\\s+"," ").trim();
+                if(line.length()>=45&&!line.matches("(?i).*(https?://|www\\.|@).*")){
+                    chosen.append(line);break;
+                }
+            }
+        }
+        String result=chosen.toString().replaceAll("\\s+"," ").trim();
+        if(result.length()>520){
+            int cut=result.lastIndexOf(' ',520);
+            if(cut<350)cut=520;
+            result=result.substring(0,cut).trim()+"…";
+        }
+        return result.isEmpty()
+            ?"The bundled documentation does not contain a clear introductory description."
+            :result;
+    }
+
+    private int sentenceCount(String text){
+        java.util.regex.Matcher matcher=java.util.regex.Pattern
+            .compile("[.!?](?:[\\"'”’)]|\\s|$)").matcher(text);
+        int count=0;while(matcher.find())count++;
+        return count;
     }
 
     /** Read only a bounded documentation prefix; plug-in folders may contain very large files. */
@@ -1388,34 +1449,47 @@ public final class ImportActivity extends Activity {
     private void collectPluginInfo(File file,long[] stats,StringBuilder docs){
         if(file==null||!file.exists())return;
         if(file.isDirectory()){
-            File[] children=file.listFiles();if(children!=null)for(File child:children)collectPluginInfo(child,stats,docs);
+            File[] children=file.listFiles();
+            if(children!=null){
+                // Prefer the readme over installation notes or supplementary manuals.
+                java.util.Arrays.sort(children,(a,b)->{
+                    String x=a.getName().toLowerCase(Locale.ROOT);
+                    String y=b.getName().toLowerCase(Locale.ROOT);
+                    int px=x.contains("readme")?0:x.contains("description")?1:
+                        x.contains("overview")?2:x.contains("about")?3:x.contains("manual")?4:5;
+                    int py=y.contains("readme")?0:y.contains("description")?1:
+                        y.contains("overview")?2:y.contains("about")?3:y.contains("manual")?4:5;
+                    return Integer.compare(px,py);
+                });
+                for(File child:children)collectPluginInfo(child,stats,docs);
+            }
             return;
         }
         stats[0]++;stats[2]+=file.length();
         if(file.getName().toLowerCase(Locale.ROOT).endsWith(".rez"))stats[1]++;
         String lower=file.getName().toLowerCase(Locale.ROOT);
-        // Use an actual README/description file. RTF licences and arbitrary text
-        // assets are not descriptions and must never be shown as raw markup.
+        // Installation guides are not descriptions; prefer the actual readme,
+        // overview, about or manual. Never display raw RTF control streams.
         boolean descriptionFile=lower.contains("readme")
             ||lower.contains("description")||lower.contains("about")
-            ||lower.contains("manual")||lower.contains("overview")
-            ||lower.contains("install")||lower.startsWith("info");
+            ||lower.contains("manual")||lower.contains("overview")||lower.startsWith("info");
         boolean readable=lower.endsWith(".txt")||lower.endsWith(".md")||lower.endsWith(".nfo")
             ||lower.endsWith(".rtf")||lower.endsWith(".html")||lower.endsWith(".htm");
         if(docs.length()<12000&&descriptionFile&&readable&&!lower.contains("license")){
             try{
-                byte[] bytes=readFilePrefix(file,16384);
+                byte[] bytes=readFilePrefix(file,32768);
                 String content=lower.endsWith(".rtf")
                     ? decodeRtfDocumentation(bytes)
                     : new String(bytes,"UTF-8");
                 content=content.replaceAll("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]"," ")
-                    .replaceAll("\\s+"," ").trim();
-                // Never show an undecoded RTF control stream as plug-in prose.
+                    .replaceAll("[ \\t]+"," ")
+                    .replaceAll(" *\\n *","\\n")
+                    .replaceAll("\\n{3,}","\\n\\n").trim();
                 String probe=content.toLowerCase(Locale.ROOT);
                 if(probe.contains("{\\rtf")||probe.contains("\\ansicpg")
                         ||probe.contains("\\fonttbl")||probe.contains("\\colortbl"))content="";
                 if(!content.isEmpty()){
-                    if(docs.length()>0)docs.append(" ");
+                    if(docs.length()>0)docs.append("\\n\\n");
                     docs.append(content.substring(0,Math.min(content.length(),12000-docs.length())));
                 }
             }catch(Exception ignored){}

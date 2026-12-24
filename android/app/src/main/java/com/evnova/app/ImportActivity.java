@@ -1099,6 +1099,11 @@ public final class ImportActivity extends Activity {
         content.addView(artColumn,artColumnParams);
 
         android.graphics.Bitmap artworkBitmap=artwork==null?null:decodePluginArtwork(artwork);
+        boolean usingEditionFallback=false;
+        if(artworkBitmap==null){
+            artworkBitmap=loadEditionFallbackArtwork(edition);
+            usingEditionFallback=artworkBitmap!=null;
+        }
         if(artworkBitmap!=null){
             ImageView cover=new ImageView(this);
             cover.setImageBitmap(artworkBitmap);
@@ -1113,7 +1118,8 @@ public final class ImportActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
         }
         TextView artworkCaption=new TextView(this);
-        artworkCaption.setText(artworkBitmap==null?"NO PLUG-IN ARTWORK FOUND":"PLUG-IN ARTWORK");
+        artworkCaption.setText(artworkBitmap==null?"NO ARTWORK AVAILABLE":
+            usingEditionFallback?"GAME EDITION ARTWORK":"PLUG-IN / IN-GAME ART");
         artworkCaption.setTextColor(0xFF8FAFC2);
         artworkCaption.setTextSize(10);
         artworkCaption.setGravity(Gravity.CENTER);
@@ -1275,6 +1281,14 @@ public final class ImportActivity extends Activity {
                 ||name.contains("gameplay")||name.contains("preview")
                 ||name.contains("galaxy")||name.contains("system")
                 ||name.contains("scene"))score+=110;
+        // Intro/splash files and named ship or world artwork are useful fallbacks
+        // when a plug-in has no dedicated cover or screenshot.
+        if(name.contains("intro")||name.contains("splash")||name.contains("opening")
+                ||name.contains("welcome"))score+=125;
+        if(name.contains("ship")||name.contains("craft")||name.contains("vessel")
+                ||name.contains("fighter")||name.contains("freighter")
+                ||name.contains("planet")||name.contains("station")
+                ||name.contains("weapon"))score+=95;
         if(name.contains("background")||name.contains("backdrop"))score+=75;
 
         // Prefer images large enough to read on a handheld, and landscape captures.
@@ -1288,6 +1302,16 @@ public final class ImportActivity extends Activity {
         if(path.contains("/art/")||path.contains("/artwork/")||path.contains("/screenshots/")
                 ||path.contains("/images/"))score+=12;
         if(score>bestScore[0]){bestScore[0]=score;best[0]=file;}
+    }
+
+    /** Use matching built-in edition artwork only after the plug-in has no usable art. */
+    private Bitmap loadEditionFallbackArtwork(String edition){
+        String asset=NOVA.equals(edition)?"nova_cover.webp":
+            CLASSIC.equals(edition)?(isRevEnabled()?"rev_cover.webp":"classic_cover.webp"):
+            "override_cover.webp";
+        Bitmap bitmap=loadLauncherBitmap(asset);
+        if(bitmap==null&&CLASSIC.equals(edition))bitmap=createClassicCoverBitmap();
+        return bitmap;
     }
 
     /** Decode large archive artwork at a bounded size for the handheld display. */

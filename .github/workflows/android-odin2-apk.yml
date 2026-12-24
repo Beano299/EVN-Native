@@ -23,6 +23,7 @@ on:
       - feature/launcher-gamepad-settings
       - feature/plugin-manager-phase-8
       - feature/plugin-manager-polish
+      - stable/android-build-2026-12-19
     paths:
       - '.github/workflows/android-odin2-apk.yml'
       - 'android/app/src/main/assets/maps/**'

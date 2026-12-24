@@ -1347,7 +1347,7 @@ public final class ImportActivity extends Activity {
             .replaceAll("(?s)<[^>]+>"," ")
             .replaceAll("&nbsp;"," ").replaceAll("&amp;","&")
             .replaceAll("&lt;","<").replaceAll("&gt;",">")
-            .replace('\r','\\n');
+            .replace('\r','\n');
         String[] lines=value.split("\\n+");
         StringBuilder chosen=new StringBuilder();
         boolean descriptiveSection=false;
@@ -1410,7 +1410,7 @@ public final class ImportActivity extends Activity {
 
     private int sentenceCount(String text){
         java.util.regex.Matcher matcher=java.util.regex.Pattern
-            .compile("[.!?](?:[\\"'”’)]|\\s|$)").matcher(text);
+            .compile("[.!?](?:\\s|$)").matcher(text);
         int count=0;while(matcher.find())count++;
         return count;
     }

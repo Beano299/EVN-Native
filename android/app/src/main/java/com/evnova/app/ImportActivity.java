@@ -1149,6 +1149,130 @@ public final class ImportActivity extends Activity {
         }catch(Exception ignored){return null;}
     }
 
+    /**
+     * Convert RTF readmes to readable text. Plug-in readmes commonly use MacRoman
+     * or Windows-1252 encoding; displaying their bytes as UTF-8 exposes RTF controls.
+     */
+    private String decodeRtfDocumentation(byte[] bytes){
+        String source=new String(bytes,java.nio.charset.StandardCharsets.ISO_8859_1);
+        StringBuilder out=new StringBuilder();
+        java.util.ArrayDeque<RtfState> stack=new java.util.ArrayDeque<>();
+        RtfState state=new RtfState();
+        int fallback=0;
+        for(int i=0;i<source.length();){
+            char c=source.charAt(i++);
+            if(c=='{'){
+                stack.push(state.copy());
+                state.groupStart=true;
+                state.ignorable=false;
+                continue;
+            }
+            if(c=='}'){
+                if(!stack.isEmpty())state=stack.pop();
+                continue;
+            }
+            if(c!='\\'){
+                if(fallback>0){fallback--;continue;}
+                if(!state.skip)out.append(c);
+                state.groupStart=false;
+                continue;
+            }
+            if(i>=source.length())break;
+            char next=source.charAt(i++);
+            if(next=='\\'||next=='{'||next=='}'){
+                if(fallback>0)fallback--;
+                else if(!state.skip)out.append(next);
+                state.groupStart=false;
+                continue;
+            }
+            if(next=='\''){
+                if(i+1<source.length()){
+                    try{
+                        int value=Integer.parseInt(source.substring(i,i+2),16);
+                        i+=2;
+                        if(fallback>0)fallback--;
+                        else if(!state.skip)out.append(decodeRtfByte(value,state.codePage));
+                    }catch(Exception ignored){i=Math.min(source.length(),i+2);}
+                }
+                state.groupStart=false;
+                continue;
+            }
+            if(!Character.isLetter(next)){
+                if(next=='*'){state.ignorable=true;continue;}
+                if(next=='~'&&!state.skip)out.append('\u00A0');
+                else if(next=='_'&&!state.skip)out.append('\u2011');
+                else if(next=='-'&&!state.skip)out.append('\u00AD');
+                state.groupStart=false;
+                continue;
+            }
+            int start=i-1;
+            while(i<source.length()&&Character.isLetter(source.charAt(i)))i++;
+            String word=source.substring(start,i).toLowerCase(java.util.Locale.ROOT);
+            boolean negative=false;
+            if(i<source.length()&&source.charAt(i)=='-'){negative=true;i++;}
+            int number=0;boolean hasNumber=false;
+            while(i<source.length()&&Character.isDigit(source.charAt(i))){
+                hasNumber=true;number=Math.min(1000000,number*10+(source.charAt(i++)-'0'));
+            }
+            if(negative)number=-number;
+            if(i<source.length()&&source.charAt(i)==' ')i++;
+
+            if(state.groupStart&&isRtfDestination(word))state.skip=true;
+            state.groupStart=false;
+            if(state.ignorable){state.skip=true;state.ignorable=false;}
+            if("ansicpg".equals(word)&&hasNumber)state.codePage=number;
+            else if("mac".equals(word))state.codePage=10000;
+            else if("ansi".equals(word)&&state.codePage==0)state.codePage=1252;
+            else if("uc".equals(word)&&hasNumber)state.unicodeFallback=Math.max(0,Math.min(8,number));
+            else if("u".equals(word)&&hasNumber){
+                if(!state.skip)out.append((char)(number<0?number+65536:number));
+                fallback=state.unicodeFallback;
+            }else if(!state.skip){
+                if("par".equals(word)||"line".equals(word))out.append('\n');
+                else if("tab".equals(word))out.append('\t');
+                else if("emdash".equals(word))out.append('\u2014');
+                else if("endash".equals(word))out.append('\u2013');
+                else if("bullet".equals(word))out.append('\u2022');
+                else if("lquote".equals(word))out.append('\u2018');
+                else if("rquote".equals(word))out.append('\u2019');
+                else if("ldblquote".equals(word))out.append('\u201C');
+                else if("rdblquote".equals(word))out.append('\u201D');
+            }
+            if("bin".equals(word)&&hasNumber&&number>0)i=Math.min(source.length(),i+number);
+        }
+        return out.toString().replace('\u0000',' ').replaceAll("[ \\\\t]+"," ")
+            .replaceAll(" *\\\\n *","\\\\n").replaceAll("\\\\n{3,}","\\\\n\\\\n").trim();
+    }
+
+    private static final class RtfState{
+        boolean skip;
+        boolean ignorable;
+        boolean groupStart;
+        int codePage=1252;
+        int unicodeFallback=1;
+        RtfState copy(){
+            RtfState s=new RtfState();s.skip=skip;s.ignorable=ignorable;
+            s.groupStart=groupStart;s.codePage=codePage;s.unicodeFallback=unicodeFallback;return s;
+        }
+    }
+
+    private boolean isRtfDestination(String word){
+        return "fonttbl".equals(word)||"colortbl".equals(word)||"stylesheet".equals(word)
+            ||"info".equals(word)||"generator".equals(word)||"pict".equals(word)
+            ||"object".equals(word)||"header".equals(word)||"headerl".equals(word)
+            ||"headerr".equals(word)||"footer".equals(word)||"footerl".equals(word)
+            ||"footerr".equals(word)||"filetbl".equals(word)||"listtable".equals(word)
+            ||"listoverridetable".equals(word)||"xmlnstbl".equals(word)
+            ||"datastore".equals(word)||"themedata".equals(word)||"colorschememapping".equals(word);
+    }
+
+    private char decodeRtfByte(int value,int codePage){
+        try{
+            String charset=codePage==10000?"x-MacRoman":codePage==1252?"windows-1252":"windows-"+codePage;
+            return new String(new byte[]{(byte)value},java.nio.charset.Charset.forName(charset)).charAt(0);
+        }catch(Exception ignored){return (char)value;}
+    }
+
     /** Use included documentation as-is, with a short readable excerpt for the info screen. */
     private String pluginDescription(String documentation){
         if(documentation==null||documentation.trim().isEmpty())
@@ -1221,8 +1345,10 @@ public final class ImportActivity extends Activity {
         if(docs.length()<12000&&descriptionFile&&readable&&!lower.contains("license")){
             try{
                 byte[] bytes=readFilePrefix(file,16384);
-                String content=new String(bytes,"UTF-8")
-                    .replaceAll("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]"," ")
+                String content=lower.endsWith(".rtf")
+                    ? decodeRtfDocumentation(bytes)
+                    : new String(bytes,"UTF-8");
+                content=content.replaceAll("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]"," ")
                     .replaceAll("\\s+"," ").trim();
                 if(!content.isEmpty()){
                     if(docs.length()>0)docs.append(" ");

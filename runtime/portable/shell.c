@@ -1063,7 +1063,9 @@ static void ed_list(void)
         ed.avail[i] = e[i].name, ed.src[i] = e[i].src;
 }
 
-/* the plug-ins chosen, from edition.json; 0 when there's none yet */
+/* The enabled plug-ins, in the order saved in edition.json. Keep unselected plug-ins
+ * afterwards in their normal name order. This makes the saved order the actual mount order,
+ * while old configurations (and newly installed plug-ins) retain their familiar defaults. */
 static int ed_read(void)
 {
     memset(ed.chosen, 0, sizeof ed.chosen);
@@ -1071,6 +1073,7 @@ static int ed_read(void)
     snprintf(p, sizeof p, "%s/edition.json", ed.dir);
     char* s = read_file(p, NULL);
     int had = s != NULL;
+    int order[MAX_PLUG], norder = 0;
     const char* q = s ? strstr(s, "\"plugins\"") : NULL;
     q = q ? strchr(q, '[') : NULL;
     const char* end = q ? strchr(q, ']') : NULL;
@@ -1089,14 +1092,47 @@ static int ed_read(void)
         }
         name[n] = 0;
         for (int i = 0; i < ed.navail; ++i)
-            if (!strcmp(ed.avail[i], name))
+            if (!ed.chosen[i] && !strcmp(ed.avail[i], name))
+            {
                 ed.chosen[i] = 1;
+                if (norder < MAX_PLUG)
+                    order[norder++] = i;
+                break;
+            }
         if (!*a)
             break;
         q = a + 1;
         end = strchr(q, ']');
     }
     free(s);
+
+    if (norder)
+    {
+        char* names[MAX_PLUG];
+        char* sources[MAX_PLUG];
+        int enabled[MAX_PLUG] = {0};
+        int used[MAX_PLUG] = {0};
+        int at = 0;
+        for (int i = 0; i < norder; ++i)
+        {
+            int old = order[i];
+            names[at] = ed.avail[old];
+            sources[at] = ed.src[old];
+            enabled[at] = 1;
+            used[old] = 1;
+            ++at;
+        }
+        for (int i = 0; i < ed.navail; ++i)
+            if (!used[i])
+            {
+                names[at] = ed.avail[i];
+                sources[at] = ed.src[i];
+                ++at;
+            }
+        memcpy(ed.avail, names, (size_t)ed.navail * sizeof names[0]);
+        memcpy(ed.src, sources, (size_t)ed.navail * sizeof sources[0]);
+        memcpy(ed.chosen, enabled, (size_t)ed.navail * sizeof enabled[0]);
+    }
     return had;
 }
 
@@ -1907,21 +1943,10 @@ static void activate(int id)
         sh.modal = M_NONE;
     else if (id == W_PLUG_LOAD)
     {
-        int was[MAX_PLUG], nwas = ed.navail;
-        char* names[MAX_PLUG];
-        for (int i = 0; i < nwas; ++i)
-            was[i] = ed.chosen[i], names[i] = strdup(ed.avail[i]);
-        ed_list(); /* what's there now: the chosen marks follow the names */
+        ed_list();
+        ed_read(); /* reload the saved selection and its explicit load order */
         for (int i = 0; i < ed.navail; ++i)
-        {
-            ed.chosen[i] = 0;
-            for (int k = 0; k < nwas; ++k)
-                if (was[k] && !strcmp(names[k], ed.avail[i]))
-                    ed.chosen[i] = 1;
             ed.pick[i] = ed.chosen[i];
-        }
-        for (int i = 0; i < nwas; ++i)
-            free(names[i]);
         ed.page = 0;
         sh.modal = M_PLUGINS;
     }

@@ -1,0 +1,11 @@
+[package]
+name = "evn-art-android"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+evfiles = { path = "../evfiles" }

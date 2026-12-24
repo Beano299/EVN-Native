@@ -83,3 +83,14 @@ if(EVN_BUILD_GAME)
         -Wno-unused-function -Wno-parentheses-equality -Wno-unreachable-code)
     target_link_libraries(main PRIVATE evn_runtime SDL3::SDL3 android log m)
 endif()
+
+
+# Rust decoder for .rez QuickDraw PICT previews in the plug-in information screen.
+set(EVN_RUST_ART_LIB "${EVN_ROOT}/android/app/src/main/jniLibs/arm64-v8a/libevn_art_android.so")
+if(NOT EXISTS "${EVN_RUST_ART_LIB}")
+    message(FATAL_ERROR "The Rust plug-in artwork decoder was not built before CMake configuration.")
+endif()
+add_library(evn_art_android SHARED IMPORTED)
+set_target_properties(evn_art_android PROPERTIES IMPORTED_LOCATION "${EVN_RUST_ART_LIB}")
+add_library(evn_plugin_art SHARED "${CMAKE_CURRENT_LIST_DIR}/evn_plugin_art_jni.c")
+target_link_libraries(evn_plugin_art PRIVATE evn_art_android log)

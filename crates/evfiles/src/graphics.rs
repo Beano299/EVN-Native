@@ -507,12 +507,59 @@ pub(crate) fn unpack_bits(src: &[u8], want: usize, unit: usize) -> Vec<u8> {
     out
 }
 
+/// Size of a colour QuickDraw PixPat payload (BkPixPat / PnPixPat / FillPixPat).
+/// The colour tile is not needed for a plug-in preview, but its variable-length PixMap,
+/// ColorTable and PixData must be stepped over so the rest of the PICT remains readable.
+fn pixpat_len(d: &[u8], p: usize) -> Result<usize> {
+    let pat_type = be16(d, p)?;
+    let mut at = p + 2 + 8; // patType and the legacy 8-byte monochrome fallback
+    match pat_type {
+        2 => at += 6, // dither pattern: RGBColor
+        1 => {
+            let row_bytes = (be16(d, at)? & 0x3FFF) as usize;
+            let bounds = Rect::read(d, at + 2)?;
+            let height = bounds.height();
+            if height < 0 || height as usize > MAX_DECODE {
+                return bad("invalid PixPat bounds");
+            }
+            at += 2 + 8 + 36; // rowBytes, bounds, and the rest of the 46-byte PixMap
+            let ct_size = be16(d, at + 6)? as i16;
+            if !(0..=255).contains(&ct_size) {
+                return bad("PixPat ColorTable size is out of range");
+            }
+            at += 8 + (ct_size as usize + 1) * 8; // ColorTable and ColorSpec entries
+            if row_bytes < 8 {
+                at += row_bytes.checked_mul(height as usize)
+                    .ok_or_else(|| crate::Error::Format("PixPat pixel data size overflows".into()))?;
+            } else {
+                for _ in 0..height as usize {
+                    let count = if row_bytes > 250 {
+                        let n = be16(d, at)? as usize;
+                        at += 2;
+                        n
+                    } else {
+                        let n = u8_at(d, at)? as usize;
+                        at += 1;
+                        n
+                    };
+                    at = at.checked_add(count)
+                        .ok_or_else(|| crate::Error::Format("PixPat row size overflows".into()))?;
+                }
+            }
+        }
+        other => return bad(format!("unsupported PixPat type {other}")),
+    }
+    slice(d, p, at - p)?;
+    Ok(at - p)
+}
+
 /// How many bytes of data follow a version 2 picture's opcode (Inside Macintosh: Imaging With
 /// QuickDraw, appendix A), for the opcodes that only draw lines, shapes and text, or set the pen.
 fn data_len(op: u16, d: &[u8], p: usize) -> Result<usize> {
     let word = || -> Result<usize> { Ok(be16(d, p)? as usize) };
     Ok(match op {
         0x0000 | 0x0017..=0x0019 | 0x001C | 0x001E => 0,
+        0x0012..=0x0014 => pixpat_len(d, p)?,
         0x0038..=0x003F | 0x0048..=0x004F | 0x0058..=0x005F | 0x0078..=0x007F => 0,
         0x0088..=0x008F | 0x00B0..=0x00CF | 0x8000..=0x80FF => 0,
         0x0004 => 1,
@@ -618,7 +665,6 @@ pub fn pict_layout(d: &[u8]) -> Result<(Image, PictLayout)> {
                 p += 4 + len;
                 (drew, quicktime, layout.quicktime) = (true, true, true);
             }
-            0x0012..=0x0014 => return bad("a pixel pattern"),
             // Everything else, 0x8201 among them: an uncompressed QuickTime image's matte (its
             // see-through parts), before the pixel map that has its pixels.
             _ => {
@@ -1295,6 +1341,24 @@ mod tests {
         d.extend([0x00, 0x11, 0x02, 0xFF, 0x0C, 0x00]);
         d.extend([0; 24]);
         d
+    }
+
+    #[test]
+    fn colour_pixpat_is_skipped_before_later_picture_drawing() {
+        let mut d = picture(2, 2);
+        d.extend([0x00, 0x12]); // BkPixPat
+        d.extend(2u16.to_be_bytes()); // dither pattern
+        d.extend([0xFF; 8]); // legacy monochrome fallback
+        d.extend([0x00, 0x00, 0x00, 0x00, 0x00, 0x00]); // RGBColor
+        d.extend([0x00, 0x1A]); // RGBFgColor
+        d.extend([0xFF, 0x00, 0x00, 0x00, 0x00, 0x00]);
+        d.extend([0x00, 0x51]); // paintRect
+        for v in [0i16, 0, 2, 2] {
+            d.extend(v.to_be_bytes());
+        }
+        d.extend([0x00, 0xFF]); // endPic
+        let img = pict(&d).unwrap();
+        assert_eq!(img.at(0, 0), [255, 0, 0, 255]);
     }
 
     /// A mask drawn the way some plug-ins' are: the coordinates moved, an oval painted in the

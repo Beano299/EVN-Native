@@ -21,6 +21,7 @@ on:
       - experimental/open-pilot-handoff-diagnostics
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
+      - feature/plugin-manager-phase-8
     paths:
       - '.github/workflows/android-odin2-apk.yml'
       - 'android/app/src/main/assets/maps/**'
@@ -28,6 +29,9 @@ on:
       - 'android/app/src/main/java/com/evnova/app/**'
       - 'android/app/src/main/java/org/libsdl/app/**'
       - 'android/app/jni/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
       - 'android/build-debug.sh'
       - 'meta/EV_Nova.ce-r4.patches.json'
       - 'runtime/portable/shell.c'
@@ -118,17 +122,60 @@ jobs:
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
+
+      - name: Build Android plug-in artwork decoder
+        run: |
+          cargo install cargo-ndk --locked
+          cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --release -p evn-art-android
 
       - name: Generate original EV Nova launcher artwork
         run: |
           python3 -m pip install pillow --break-system-packages
           python3 android/create_launcher_icons.py "inputs/EV Nova"
 
-      - name: Generate game C and build APK
-        run: ./android/build-debug.sh "inputs/EV Nova"
+      - name: Build native game recompiler
+        run: cargo build --release -p ev-recomp
+
+      - name: Translate game executable to C
+        env:
+          EVN_SKIP_RECOMPILER_BUILD: "1"
+          EVN_SKIP_APK_BUILD: "1"
+        shell: bash
+        run: |
+          set +e
+          ./android/build-debug.sh "inputs/EV Nova" > "$RUNNER_TEMP/evn-translate.log" 2>&1
+          build_status=$?
+          if [[ "$build_status" -eq 0 ]]; then
+            tail -n 80 "$RUNNER_TEMP/evn-translate.log"
+          else
+            echo "::group::Game translation output (last 220 lines)"
+            tail -n 220 "$RUNNER_TEMP/evn-translate.log"
+            echo "::endgroup::"
+          fi
+          exit "$build_status"
+
+      - name: Build Android APK
+        env:
+          EVN_SKIP_RECOMPILER_BUILD: "1"
+          EVN_SKIP_GAME_TRANSLATION: "1"
+        shell: bash
+        run: |
+          set +e
+          ./android/build-debug.sh "inputs/EV Nova" > "$RUNNER_TEMP/evn-apk.log" 2>&1
+          build_status=$?
+          if [[ "$build_status" -eq 0 ]]; then
+            tail -n 80 "$RUNNER_TEMP/evn-apk.log"
+          else
+            echo "::group::Android APK build output (last 220 lines)"
+            tail -n 220 "$RUNNER_TEMP/evn-apk.log"
+            echo "::endgroup::"
+          fi
+          exit "$build_status"
 
       - name: Upload Odin 2 debug APK
         uses: actions/upload-artifact@v4
@@ -146,6 +193,7 @@ jobs:
 # Rebuild trigger: launcher cover fit, panel foreground frame, Classic Revisited and maps settings.
 # Rebuild trigger: fix rounded launcher image clipping, Classic cover fallback, and scrollable settings submenu.
 # Rebuild trigger: include corrected supplied Classic cover artwork.
+# Rebuild trigger: decode plug-in RTF literal bytes using MacRoman/Windows-1252 and render .rez PICT artwork.
 # Rebuild trigger: fixed blue-panel inner scrolling and compact landscape sizing.
 # Rebuild trigger: fixed blue frames around gamepad/control settings and visible rEV cover title.
 

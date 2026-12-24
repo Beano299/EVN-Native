@@ -262,8 +262,33 @@ public final class EVNovaTouchControls extends View {
             default:return h*.085f;
         }
     }
-    private float cx(int c){return px[c]>=0?px[c]*getWidth():defaultX(c);}
-    private float cy(int c){return py[c]>=0?py[c]*getHeight():defaultY(c);}
+    /**
+     * Keep every control inside the actual overlay bounds. Positions remain
+     * proportional to the current view size, while the edge clamp accounts
+     * for devices with unusual aspect ratios, system insets and short displays.
+     */
+    private float clampToRange(float value,float min,float max){
+        if(max<min)return (min+max)*.5f;
+        return Math.max(min,Math.min(max,value));
+    }
+    private float controlHalfWidth(int c){
+        float r=radius(c);
+        return rectangular(c)?r*1.45f:r;
+    }
+    private float controlHalfHeight(int c){
+        float r=radius(c);
+        return rectangular(c)?r*.78f:r;
+    }
+    private float cx(int c){
+        float half=controlHalfWidth(c)+dp(3);
+        float raw=px[c]>=0?px[c]*getWidth():defaultX(c);
+        return clampToRange(raw,half,getWidth()-half);
+    }
+    private float cy(int c){
+        float half=controlHalfHeight(c)+dp(3);
+        float raw=py[c]>=0?py[c]*getHeight():defaultY(c);
+        return clampToRange(raw,half,getHeight()-half);
+    }
     private float baseRadius(int c){
         switch(c){
             default:return dp(29);

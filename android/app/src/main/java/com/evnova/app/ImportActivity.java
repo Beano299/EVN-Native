@@ -26,13 +26,22 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.*;
 import java.util.Random;
+import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.zip.*;
 
 public final class ImportActivity extends Activity {
-    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112, PICK_PILOT_IMPORT=4113, PICK_PILOT_EXPORT=4114, PICK_MAP=4115, PICK_OVERRIDE_MAP=4116, PICK_CLASSIC_MAP=4117, PICK_TRADERS_MAP=4118;
+    private static final boolean PLUGIN_ART_NATIVE_AVAILABLE;
+    static {
+        boolean available;
+        try { System.loadLibrary("evn_plugin_art"); available=true; }
+        catch (UnsatisfiedLinkError error) { available=false; }
+        PLUGIN_ART_NATIVE_AVAILABLE=available;
+    }
+    private native boolean decodePluginPictNative(String rezPath,String outputPath);
+    private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112, PICK_PILOT_IMPORT=4113, PICK_PILOT_EXPORT=4114, PICK_MAP=4115, PICK_OVERRIDE_MAP=4116, PICK_CLASSIC_MAP=4117, PICK_TRADERS_MAP=4118, PICK_PLUGIN=4119;
     private static final String NOVA="EV Nova";
     private static final String CLASSIC="EV Classic for Nova";
     private static final String OVERRIDE="EV Override for Nova";
@@ -360,6 +369,7 @@ public final class ImportActivity extends Activity {
             else if(hasGameFiles()) { selectedEdition=NOVA; launchGame(NOVA); }
             else chooseZip(PICK_NOVA);
         });
+        addCommand(commandPanel,"🧩   Plug-in Manager",0xFF126A98,()->showPluginHome());
         addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->{
             showStyledMenu("ANDROID SETTINGS / IMPORT",
                 new String[]{
@@ -478,8 +488,1034 @@ public final class ImportActivity extends Activity {
 
     private String gameMenuLabel(String title,boolean installed){return (installed?"✓  ":"＋  ")+title+" Game Files"+(installed?"   INSTALLED":"   NOT INSTALLED");}
 
-    /** Dark cyan command-deck dialog shared by launcher submenus.
-     * The blue frame and heading stay fixed; only the option list scrolls. */
+    /** Dedicated plug-in hub, kept separate from general Android import/settings. */
+    private void showPluginHome(){
+        showStyledMenu("PLUG-IN MANAGER",
+            new String[]{"Import Plug-in ZIP","Installed Plug-ins","Plug-in Guide","Resources & Community Links","Back"},
+            new Runnable[]{()->chooseZip(PICK_PLUGIN),()->showPluginEditionMenu(),()->showPluginGuide(),()->showPluginResources(),()->showScreen()});
+    }
+
+    private void showPluginEditionMenu(){
+        showStyledMenu("INSTALLED PLUG-INS — CHOOSE GAME",
+            new String[]{"EV Nova","EV Classic (including rEV)","EV Override","Back"},
+            new Runnable[]{()->showPluginManager(NOVA),()->showPluginManager(CLASSIC),()->showPluginManager(OVERRIDE),()->showPluginHome()});
+    }
+
+    private void showPluginGuide(){
+        showStyledMenu("PLUG-IN GUIDE",
+            new String[]{
+                "1. Import a plug-in ZIP",
+                "2. Automatic ZIP inspection",
+                "3. Choose the compatible game",
+                "4. Review and install safely",
+                "5. Manage installed plug-ins",
+                "6. Restart and check requirements",
+                "7. EV Classic, rEV and scenario packages",
+                "Back to Plug-in Manager"},
+            new Runnable[]{
+                ()->showPluginGuideStep(1),
+                ()->showPluginGuideStep(2),
+                ()->showPluginGuideStep(3),
+                ()->showPluginGuideStep(4),
+                ()->showPluginGuideStep(5),
+                ()->showPluginGuideStep(6),
+                ()->showPluginGuideStep(7),
+                ()->showPluginHome()});
+    }
+
+    private void showPluginGuideStep(int step){
+        String heading;
+        String detail;
+        switch(step){
+            case 1:
+                heading="1. IMPORT A PLUG-IN ZIP";
+                detail="Choose Import Plug-in ZIP and select the archive from your device. The manager will inspect it before anything is installed.";
+                break;
+            case 2:
+                heading="2. AUTOMATIC ZIP INSPECTION";
+                detail="The manager checks the archive contents for game-edition clues and .rez resource files. Inspection does not install or modify anything.";
+                break;
+            case 3:
+                heading="3. CHOOSE THE COMPATIBLE GAME";
+                detail="If the archive does not clearly identify its edition, choose EV Nova, EV Classic (including optional rEV), or EV Override yourself. Do not guess if the archive documentation specifies a different target.";
+                break;
+            case 4:
+                heading="4. REVIEW AND INSTALL SAFELY";
+                detail="Review the detected game, confidence and archive contents. Confirm only when the target is correct. Files are placed in that game's own Plug-ins folder. Existing files are not overwritten.";
+                break;
+            case 5:
+                heading="5. MANAGE INSTALLED PLUG-INS";
+                detail="Open Installed Plug-ins, select the game edition, then choose a plug-in. You can enable or disable it and move enabled plug-ins earlier or later in load order.";
+                break;
+            case 6:
+                heading="6. RESTART AND CHECK REQUIREMENTS";
+                detail="Restart the game after changing plug-ins. Read the archive's documentation for dependencies, conflicts, installation notes and pilot restrictions. Edition detection is a guide, not a compatibility guarantee.";
+                break;
+            default:
+                heading="7. EV CLASSIC, rEV AND SCENARIO PACKAGES";
+                detail="rEV is an optional plug-in for EV Classic for Nova, not a separate game edition. Complete .nplay scenario packages are imported as game editions, not installed as ordinary plug-ins.";
+                break;
+        }
+        showStyledMenu(heading,
+            new String[]{detail,"Back to Plug-in Guide","Plug-in Manager home"},
+            new Runnable[]{null,()->showPluginGuide(),()->showPluginHome()});
+    }
+
+    private void showPluginResources(){
+        showStyledMenu("PLUG-IN RESOURCES",
+            new String[]{"Escape Velocity Project — Our website","Escape Velocity Community & Downloads","Guy's EV Stuff — ports and plug-ins","Ambrosia Garden — community resources","EV Classic converted plug-ins discussion","EV Override converted plug-ins discussion","Cythera Guides — EV Nova archive","Back"},
+            new Runnable[]{
+                ()->openPluginResource("https://beano299.github.io/escape-velocity-project/"),
+                ()->openPluginResource("https://escape-velocity.games/"),
+                ()->openPluginResource("https://andrews05.github.io/evstuff/"),
+                ()->openPluginResource("https://community.ambrosia.garden/d/5-resources"),
+                ()->openPluginResource("https://community.ambrosia.garden/d/25-i-ported-all-the-ev-classic-plug-ins"),
+                ()->openPluginResource("https://community.ambrosia.garden/d/27-the-evo-plugin-library-has-been-ported-to-the-nova-engine"),
+                ()->openPluginResource("https://www.cytheraguides.com/archives/ambrosia_addons/evn/"),
+                ()->showPluginHome()});
+    }
+
+    private void openPluginResource(String address){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(address)));}
+        catch(Exception e){new AlertDialog.Builder(this).setTitle("Could not open link")
+            .setMessage("No browser is available to open this resource.\\n\\n"+address)
+            .setPositiveButton("OK",(d,w)->showPluginResources()).show();}
+    }
+
+    private java.util.ArrayList<String> readPluginOrder(String edition){
+        java.util.ArrayList<String> order=new java.util.ArrayList<>();
+        File config=new File(editionFolder(edition),"edition.json");
+        if(config.isFile())try(InputStream in=new FileInputStream(config);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+            byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)bytes.write(b,0,n);
+            org.json.JSONObject json=new org.json.JSONObject(bytes.toString("UTF-8"));
+            org.json.JSONArray array=json.optJSONArray("plugins");
+            if(array!=null)for(int i=0;i<array.length();i++){
+                String name=array.optString(i,"");
+                if(!name.isEmpty()&&!order.contains(name))order.add(name);
+            }
+        }catch(Exception ignored){}
+        return order;
+    }
+
+    private byte[] readAllBytes(File file)throws Exception{
+        try(InputStream in=new FileInputStream(file);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+            return out.toByteArray();
+        }
+    }
+
+    private void writePluginOrder(String edition,java.util.List<String> order)throws Exception{
+        File config=new File(editionFolder(edition),"edition.json");
+        File parent=config.getParentFile();
+        if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create the edition settings folder.");
+        org.json.JSONArray array=new org.json.JSONArray();
+        for(String name:order)array.put(name);
+        org.json.JSONObject json=config.isFile()
+            ?new org.json.JSONObject(new String(readAllBytes(config),"UTF-8"))
+            :new org.json.JSONObject();
+        json.put("plugins",array);
+        File temp=new File(parent,"edition.json.tmp");
+        try(FileOutputStream stream=new FileOutputStream(temp);
+            Writer out=new OutputStreamWriter(stream,java.nio.charset.StandardCharsets.UTF_8)){
+            out.write(json.toString(2));out.write("\n");out.flush();stream.getFD().sync();
+        }
+        try{
+            java.nio.file.Files.move(temp.toPath(),config.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }catch(java.nio.file.AtomicMoveNotSupportedException unsupported){
+            File backup=new File(parent,"edition.json.bak");
+            if(backup.exists()&&!backup.delete()){temp.delete();throw new Exception("Cannot prepare the edition settings backup.");}
+            boolean hadConfig=config.isFile();
+            if(hadConfig&&!config.renameTo(backup)){temp.delete();throw new Exception("Cannot protect the existing edition settings file.");}
+            if(!temp.renameTo(config)){
+                if(hadConfig&&!backup.renameTo(config))throw new Exception("Could not save plug-in settings or restore the previous settings file.");
+                temp.delete();throw new Exception("Cannot save the plug-in settings file.");
+            }
+            if(hadConfig)backup.delete();
+        }catch(Exception failure){
+            temp.delete();
+            throw failure;
+        }
+    }
+
+    private java.util.ArrayList<String> installedPluginNames(String edition){
+        java.util.ArrayList<String> names=new java.util.ArrayList<>();
+        File folder=new File(editionFolder(edition),"Plugins");
+        File[] files=folder.listFiles();
+        if(files!=null)for(File f:files){
+            if(f.isDirectory()||f.isFile()&&f.getName().toLowerCase(Locale.ROOT).endsWith(".rez"))names.add(f.getName());
+        }
+        java.util.Collections.sort(names,String.CASE_INSENSITIVE_ORDER);
+        return names;
+    }
+
+    private void showPluginManager(String edition){
+        java.util.ArrayList<String> installed=installedPluginNames(edition);
+        java.util.ArrayList<String> enabled=readPluginOrder(edition);
+        java.util.ArrayList<String> displayOrder=new java.util.ArrayList<>();
+
+        // Show enabled plug-ins in their actual saved load order first. The old
+        // alphabetical list hid the order users were changing with Move earlier/later.
+        for(String name:enabled)if(installed.contains(name)&&!displayOrder.contains(name))displayOrder.add(name);
+        java.util.ArrayList<String> disabled=new java.util.ArrayList<>();
+        for(String name:installed)if(!enabled.contains(name))disabled.add(name);
+        java.util.Collections.sort(disabled,String.CASE_INSENSITIVE_ORDER);
+        displayOrder.addAll(disabled);
+
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
+        labels.add("MANAGE LOAD ORDER — "+enabled.size()+" ENABLED");
+        actions.add(()->showPluginLoadOrder(edition));
+        int position=0;
+        for(String name:displayOrder){
+            boolean on=enabled.contains(name);
+            if(on)position++;
+            final String selected=name;
+            labels.add(on?(position+".  "+name+"   ENABLED"):"—  "+name+"   DISABLED");
+            actions.add(()->showPluginActions(edition,selected));
+        }
+        if(installed.isEmpty()){
+            labels.add("No plug-ins installed");
+            actions.add(null);
+        }else{
+            labels.add("Reset enabled plug-in order");
+            actions.add(()->{
+                java.util.ArrayList<String> sorted=new java.util.ArrayList<>();
+                for(String name:installed)if(enabled.contains(name))sorted.add(name);
+                try{writePluginOrder(edition,sorted);showPluginManager(edition);}
+                catch(Exception e){pluginManagerError(e);}
+            });
+        }
+        labels.add("RESOURCE CONFLICT CHECK");
+        actions.add(()->showPluginConflictReport(edition));
+        labels.add("Import Plug-in ZIP");
+        actions.add(()->chooseZip(PICK_PLUGIN));
+        labels.add("Plug-in Guide");
+        actions.add(()->showPluginGuide());
+        labels.add("Resources & Community Links");
+        actions.add(()->showPluginResources());
+        labels.add("Back");
+        actions.add(()->showPluginEditionMenu());
+        showStyledMenu("PLUG-INS — "+edition.toUpperCase(Locale.ROOT)+" ("+installed.size()+" INSTALLED)",
+            labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
+    }
+
+    /** A dedicated, discoverable view of the saved enabled plug-in order. */
+    private void showPluginConflictReport(String edition){
+        File pluginsRoot=new File(editionFolder(edition),"Plugins");
+        java.util.ArrayList<String> order=readPluginOrder(edition);
+        java.util.List<String> conflicts=PluginRezScanner.conflictingPlugins(pluginsRoot,order);
+        String scanReport=PluginRezScanner.conflictReport(pluginsRoot,order);
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
+        if(!conflicts.isEmpty()){
+            labels.add("CONFLICT FOUND");
+            actions.add(null);
+            labels.add("These enabled plug-ins share game resources. Disable one to avoid the conflict:");
+            actions.add(null);
+            for(String plugin:conflicts){
+                labels.add("DISABLE  "+plugin);
+                actions.add(()->disablePluginFromConflict(edition,plugin));
+            }
+        }else if(scanReport.startsWith("RESOURCE SCAN INCOMPLETE")){
+            labels.add("COULD NOT CHECK EVERY PLUG-IN");
+            actions.add(null);
+            labels.add("Some .rez files could not be checked. The scan cannot confirm that everything is conflict-free.");
+            actions.add(null);
+        }else{
+            labels.add("NO CONFLICTS FOUND");
+            actions.add(null);
+            labels.add("No shared game resources were found between the enabled plug-ins.");
+            actions.add(null);
+        }
+        labels.add("Refresh conflict check");
+        actions.add(()->showPluginConflictReport(edition));
+        labels.add("Back");
+        actions.add(()->showPluginManager(edition));
+        showStyledMenu("RESOURCE CONFLICT CHECK — "+edition.toUpperCase(Locale.ROOT),
+            labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
+    }
+
+    private void disablePluginFromConflict(String edition,String plugin){
+        try{
+            java.util.ArrayList<String> order=readPluginOrder(edition);
+            if(order.remove(plugin)){
+                writePluginOrder(edition,order);
+            }
+            showPluginConflictReport(edition);
+        }catch(Exception e){
+            pluginManagerError(e);
+        }
+    }
+
+    private void showPluginLoadOrder(String edition){
+        java.util.ArrayList<String> order=readPluginOrder(edition);
+        java.util.ArrayList<String> installed=installedPluginNames(edition);
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
+        labels.add("TOP OF LIST LOADS FIRST");
+        actions.add(null);
+        if(order.isEmpty()){
+            labels.add("No enabled plug-ins. Select an installed plug-in to enable it.");
+            actions.add(null);
+        }else{
+            for(int i=0;i<order.size();i++){
+                String name=order.get(i);
+                final String selected=name;
+                labels.add((i+1)+".  "+name+"   ENABLED");
+                actions.add(()->showPluginActions(edition,selected));
+            }
+        }
+        java.util.ArrayList<String> disabled=new java.util.ArrayList<>();
+        for(String name:installed)if(!order.contains(name))disabled.add(name);
+        java.util.Collections.sort(disabled,String.CASE_INSENSITIVE_ORDER);
+        if(!disabled.isEmpty()){
+            labels.add("DISABLED PLUG-INS");
+            actions.add(null);
+            for(String name:disabled){
+                final String selected=name;
+                labels.add("—  "+name+"   DISABLED");
+                actions.add(()->showPluginActions(edition,selected));
+            }
+        }
+        labels.add("Select a plug-in to enable it or change its position.");
+        actions.add(null);
+        labels.add("RESOURCE CONFLICT CHECK");
+        actions.add(()->showPluginConflictReport(edition));
+        labels.add("Back to installed plug-ins");
+        actions.add(()->showPluginManager(edition));
+        showStyledMenu("LOAD ORDER — "+edition.toUpperCase(Locale.ROOT),
+            labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
+    }
+
+    private void showPluginActions(String edition,String plugin){
+        java.util.ArrayList<String> order=readPluginOrder(edition);
+        boolean on=order.contains(plugin);
+        int at=order.indexOf(plugin);
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
+        labels.add((on?"Disable ":"Enable ")+plugin);
+        actions.add(()->{
+            java.util.ArrayList<String> next=readPluginOrder(edition);
+            if(next.contains(plugin)){
+                next.remove(plugin);
+                try{writePluginOrder(edition,next);showPluginManager(edition);}
+                catch(Exception e){pluginManagerError(e);}
+            }else{
+                next.add(plugin);
+                String conflictReport=PluginRezScanner.conflictReport(
+                    new File(editionFolder(edition),"Plugins"),next);
+                if(conflictReport.startsWith("RESOURCE CONFLICTS FOUND")||conflictReport.startsWith("RESOURCE SCAN INCOMPLETE")){
+                    java.util.List<String> conflicts=PluginRezScanner.conflictingPlugins(
+                        new File(editionFolder(edition),"Plugins"),next);
+                    String message;
+                    if(!conflicts.isEmpty()){
+                        StringBuilder names=new StringBuilder();
+                        for(String name:conflicts){
+                            if(names.length()>0)names.append(" and ");
+                            names.append(name);
+                        }
+                        message="Conflict detected. "+names+" share game resources.\n\nKeep this plug-in disabled and disable one of the others, or enable it anyway?";
+                    }else{
+                        message="The plug-in files could not all be checked. A conflict may be present.\n\nKeep it disabled, or enable it anyway?";
+                    }
+                    showPluginPrompt("PLUG-IN CONFLICT",
+                        message,"KEEP DISABLED","ENABLE ANYWAY",
+                        ()->showPluginActions(edition,plugin),
+                        ()->{try{writePluginOrder(edition,next);showPluginManager(edition);}
+                            catch(Exception e){pluginManagerError(e);}});
+                }else{
+                    try{writePluginOrder(edition,next);showPluginManager(edition);}
+                    catch(Exception e){pluginManagerError(e);}
+                }
+            }
+        });
+        if(on&&at>0){
+            labels.add("Move earlier in load order");
+            actions.add(()->movePluginOrder(edition,plugin,-1));
+        }
+        if(on&&at>=0&&at<order.size()-1){
+            labels.add("Move later in load order");
+            actions.add(()->movePluginOrder(edition,plugin,1));
+        }
+        labels.add("View plug-in information");
+        actions.add(()->showPluginInfo(edition,plugin));
+        labels.add("Uninstall plug-in");
+        actions.add(()->confirmUninstallPlugin(edition,plugin));
+        labels.add("Back to plug-in list");actions.add(()->showPluginManager(edition));
+        showStyledMenu("PLUG-IN DETAILS",labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
+    }
+
+    /** App-styled confirmation/notice used by plug-in actions. */
+    private void showPluginPrompt(String title,String message,String negative,String positive,
+            Runnable negativeAction,Runnable positiveAction){
+        AlertDialog dialog=new AlertDialog.Builder(this).create();
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18),dp(16),dp(18),dp(14));
+        panel.setBackground(panelBackground(0xFF071A2D));
+        TextView heading=new TextView(this);
+        heading.setText(title);
+        heading.setTextColor(0xFF75DDFB);
+        heading.setTextSize(17);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setGravity(Gravity.CENTER);
+        panel.addView(heading,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(42)));
+        TextView body=new TextView(this);
+        body.setText(message);
+        body.setTextColor(0xFFEAF3FA);
+        body.setTextSize(14);
+        body.setLineSpacing(dp(3),1f);
+        body.setPadding(dp(4),dp(10),dp(4),dp(16));
+        panel.addView(body,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout buttons=new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setGravity(Gravity.CENTER);
+        if(negative!=null){
+            Button cancel=new Button(this);
+            cancel.setText(negative);cancel.setAllCaps(false);
+            cancel.setTextColor(0xFFB8D9E8);
+            cancel.setBackground(panelBackground(0xFF103653));
+            buttons.addView(cancel,new LinearLayout.LayoutParams(0,dp(44),1f));
+            cancel.setOnClickListener(v->{dialog.dismiss();if(negativeAction!=null)negativeAction.run();});
+        }
+        Button accept=new Button(this);
+        accept.setText(positive);accept.setAllCaps(false);
+        accept.setTextColor(Color.WHITE);
+        accept.setBackground(panelBackground(0xFF174D72));
+        LinearLayout.LayoutParams acceptParams=new LinearLayout.LayoutParams(
+            0,dp(44),1f);
+        if(negative!=null)acceptParams.leftMargin=dp(8);
+        buttons.addView(accept,acceptParams);
+        accept.setOnClickListener(v->{dialog.dismiss();if(positiveAction!=null)positiveAction.run();});
+        panel.addView(buttons);
+        dialog.setView(panel);
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(
+                Math.min(getResources().getDisplayMetrics().widthPixels-dp(40),dp(520)),
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    /** Ask before removing an installed plug-in and its saved load-order entry. */
+    private void confirmUninstallPlugin(String edition,String plugin){
+        showPluginPrompt("UNINSTALL PLUG-IN",
+            "Uninstall \""+plugin+"\"? Its installed files will be deleted and it will be removed from the enabled load order. Pilot saves and other plug-ins will not be touched.",
+            "CANCEL","UNINSTALL",
+            ()->showPluginActions(edition,plugin),
+            ()->uninstallPlugin(edition,plugin));
+    }
+
+    private void uninstallPlugin(String edition,String plugin){
+        try{
+            File pluginsFolder=new File(editionFolder(edition),"Plugins").getCanonicalFile();
+            File target=new File(pluginsFolder,plugin).getCanonicalFile();
+            boolean directChild=pluginsFolder.equals(target.getParentFile());
+            boolean supportedEntry=target.isDirectory()
+                ||target.isFile()&&target.getName().toLowerCase(Locale.ROOT).endsWith(".rez");
+            if(!pluginsFolder.isDirectory()||!directChild||!supportedEntry
+                ||!target.exists()||java.nio.file.Files.isSymbolicLink(target.toPath())){
+                throw new Exception("The selected plug-in entry could not be verified.");
+            }
+            java.util.ArrayList<String> next=readPluginOrder(edition);
+            next.remove(plugin);
+            // Remove it from the enabled list first; if deletion fails it remains safely disabled.
+            writePluginOrder(edition,next);
+            deletePluginTree(target,target);
+            showPluginManager(edition);
+        }catch(Exception e){
+            showPluginPrompt("UNINSTALL INCOMPLETE",
+                "The plug-in could not be fully uninstalled: "+e.getMessage()
+                    +"\n\nIf it is still installed, it has been removed from the enabled load order.",
+                null,"OK",null,()->showPluginManager(edition));
+        }
+    }
+
+    private void deletePluginTree(File file,File root)throws Exception{
+        String rootPath=root.getCanonicalPath();
+        String filePath=file.getCanonicalPath();
+        if(!filePath.equals(rootPath)&&!filePath.startsWith(rootPath+File.separator))
+            throw new Exception("A file points outside the selected plug-in folder; deletion was stopped.");
+        if(file.isDirectory()){
+            File[] children=file.listFiles();
+            if(children==null)throw new Exception("Cannot read "+file.getName()+".");
+            for(File child:children)deletePluginTree(child,root);
+        }
+        if(!file.delete())throw new Exception("Cannot delete "+file.getName()+".");
+    }
+
+    private void showPluginInfo(String edition,String plugin){
+        File root=new File(new File(editionFolder(edition),"Plugins"),plugin);
+        long[] stats={0,0,0};StringBuilder docs=new StringBuilder();
+        collectPluginInfo(root,stats,docs);
+        String hints=pluginDependencyHints(docs.toString());
+        java.util.ArrayList<String> loadOrder=readPluginOrder(edition);
+        boolean enabled=loadOrder.contains(plugin);
+        String resourceReport=PluginRezScanner.report(
+            new File(editionFolder(edition),"Plugins"),loadOrder,plugin);
+        File artwork=findPluginArtwork(root);
+        String description=pluginDescription(plugin,docs.toString());
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16),dp(12),dp(16),dp(12));
+        panel.setBackground(panelBackground(0xFF071A2D));
+
+        LinearLayout header=new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading=new TextView(this);
+        heading.setText(plugin);
+        heading.setTextColor(0xFF75DDFB);
+        heading.setTextSize(17);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER);
+        heading.setMaxLines(2);
+        header.addView(heading,new LinearLayout.LayoutParams(0,dp(48),1f));
+        Button topBack=new Button(this);
+        topBack.setText("← BACK");
+        topBack.setAllCaps(false);
+        topBack.setTextSize(12);
+        topBack.setTextColor(Color.WHITE);
+        topBack.setBackground(panelBackground(0xFF174D72));
+        header.addView(topBack,new LinearLayout.LayoutParams(dp(88),dp(42)));
+        panel.addView(header,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(48)));
+        
+
+        android.graphics.Bitmap artworkBitmap=artwork==null?null:decodePluginArtwork(artwork);
+        if(artworkBitmap!=null){
+            ImageView cover=new ImageView(this);
+            cover.setImageBitmap(artworkBitmap);
+            cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            cover.setAdjustViewBounds(true);
+            cover.setContentDescription(plugin+" artwork");
+            LinearLayout.LayoutParams imageParams=new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,dp(170));
+            imageParams.topMargin=dp(6);
+            imageParams.bottomMargin=dp(8);
+            panel.addView(cover,imageParams);
+        }else{
+            UniverseArt fallback=new UniverseArt(this,"PLUG-IN");
+            LinearLayout.LayoutParams imageParams=new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,dp(145));
+            imageParams.topMargin=dp(6);
+            imageParams.bottomMargin=dp(8);
+            panel.addView(fallback,imageParams);
+        }
+
+        TextView descriptionLabel=new TextView(this);
+        descriptionLabel.setText("DESCRIPTION");
+        descriptionLabel.setTextColor(0xFF75DDFB);
+        descriptionLabel.setTextSize(12);
+        descriptionLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        panel.addView(descriptionLabel);
+        TextView descriptionView=new TextView(this);
+        descriptionView.setText(description);
+        descriptionView.setTextColor(0xFFEAF3FA);
+        descriptionView.setTextSize(13);
+        descriptionView.setLineSpacing(dp(2),1f);
+        descriptionView.setPadding(0,dp(4),0,dp(10));
+        panel.addView(descriptionView);
+
+        StringBuilder details=new StringBuilder();
+        details.append("GAME EDITION  ").append(edition).append("\n");
+        details.append("STATUS  ").append(enabled?"ENABLED":"DISABLED").append("\n");
+        details.append("FILES  ").append(stats[0]).append("   •   .REZ FILES  ").append(stats[1]).append("\n");
+        details.append("SIZE  ").append(android.text.format.Formatter.formatShortFileSize(this,stats[2])).append("\n\n");
+        details.append("RESOURCE MAP CHECK\n").append(resourceReport).append("\n");
+        details.append("DOCUMENTATION HINTS (UNVERIFIED)\n");
+        if(hints.isEmpty())details.append("No clear dependency or conflict statements were found in the scanned documentation.");
+        else details.append(hints).append("\n\nThese statements come from plug-in documentation and are not confirmed compatibility results.");
+        TextView detailsView=new TextView(this);
+        detailsView.setText(details.toString());
+        detailsView.setTextColor(0xFFB8CFDE);
+        detailsView.setTextSize(12);
+        detailsView.setLineSpacing(dp(3),1f);
+        detailsView.setPadding(0,dp(8),0,dp(8));
+
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.addView(detailsView,new ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams scrollParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
+        scrollParams.topMargin=dp(4);
+        panel.addView(scroll,scrollParams);
+
+        Button close=new Button(this);
+        close.setText("BACK TO PLUG-IN DETAILS");
+        close.setAllCaps(false);
+        close.setTextColor(Color.WHITE);
+        close.setBackground(panelBackground(0xFF174D72));
+        LinearLayout.LayoutParams closeParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(44));
+        closeParams.topMargin=dp(8);
+        panel.addView(close,closeParams);
+
+        AlertDialog dialog=new AlertDialog.Builder(this).create();
+        topBack.setOnClickListener(v->{dialog.dismiss();showPluginActions(edition,plugin);});
+        close.setOnClickListener(v->{dialog.dismiss();showPluginActions(edition,plugin);});
+        dialog.setView(panel);
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.setOnCancelListener(d->showPluginActions(edition,plugin));
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int maxWidth=Math.min(getResources().getDisplayMetrics().widthPixels-dp(40),dp(560));
+            int maxHeight=(int)(getResources().getDisplayMetrics().heightPixels*.82f);
+            dialog.getWindow().setLayout(maxWidth,maxHeight);
+        }
+    }
+
+    /**
+     * Artwork fallback order: dedicated cover/key art, plug-in promotional art,
+     * named in-game screenshots, then other substantial plug-in artwork.
+     * Deliberately reject UI textures, icons and sprite sheets where possible.
+     */
+    private File findPluginArtwork(File root){
+        File[] best={null};
+        int[] bestScore={Integer.MIN_VALUE};
+        findPluginArtwork(root,best,bestScore);
+        if(best[0]!=null)return best[0];
+        return findPluginRezArtwork(root);
+    }
+
+    /** Extract a representative PICT from the plug-in's own .rez files using evfiles. */
+    private File findPluginRezArtwork(File root){
+        if(!PLUGIN_ART_NATIVE_AVAILABLE)return null;
+        java.util.ArrayList<File> archives=new java.util.ArrayList<>();
+        collectPluginRezFiles(root,archives);
+        File best=null;
+        long bestScore=-1;
+        int checked=0;
+        for(File archive:archives){
+            if(checked++>=24)break;
+            String cacheName="plugin-art-"+Integer.toHexString(archive.getAbsolutePath().hashCode())
+                +"-"+archive.length()+"-"+archive.lastModified()+".png";
+            File preview=new File(getCacheDir(),cacheName);
+            if(!preview.isFile()||preview.length()==0){
+                if(!decodePluginPictNative(archive.getAbsolutePath(),preview.getAbsolutePath())){
+                    if(preview.exists())preview.delete();
+                    continue;
+                }
+            }
+            BitmapFactory.Options bounds=new BitmapFactory.Options();
+            bounds.inJustDecodeBounds=true;
+            BitmapFactory.decodeFile(preview.getAbsolutePath(),bounds);
+            int width=bounds.outWidth,height=bounds.outHeight;
+            if(width<120||height<80)continue;
+            long area=(long)width*height;
+            float ratio=(float)width/(float)height;
+            long score=area+(ratio>=1.15f&&ratio<=2.05f?1000000L:0L);
+            if(score>bestScore){bestScore=score;best=preview;}
+        }
+        return best;
+    }
+
+    private void collectPluginRezFiles(File file,java.util.List<File> archives){
+        if(file==null||!file.exists()||archives.size()>=24)return;
+        if(file.isDirectory()){
+            File[] children=file.listFiles();
+            if(children!=null)for(File child:children)collectPluginRezFiles(child,archives);
+        }else if(file.getName().toLowerCase(Locale.ROOT).endsWith(".rez")
+                &&file.length()>0&&file.length()<=134217728L){
+            archives.add(file);
+        }
+    }
+
+    private void findPluginArtwork(File file,File[] best,int[] bestScore){
+        if(file==null||!file.exists())return;
+        if(file.isDirectory()){
+            File[] children=file.listFiles();
+            if(children!=null)for(File child:children)findPluginArtwork(child,best,bestScore);
+            return;
+        }
+        String name=file.getName().toLowerCase(Locale.ROOT);
+        String path=file.getAbsolutePath().toLowerCase(Locale.ROOT);
+        boolean supported=name.endsWith(".png")||name.endsWith(".jpg")
+            ||name.endsWith(".jpeg")||name.endsWith(".webp")
+            ||name.endsWith(".gif")||name.endsWith(".bmp");
+        if(!supported||file.length()<=0||file.length()>25165824L)return;
+
+        // Inspect dimensions without allocating the decoded bitmap.
+        BitmapFactory.Options bounds=new BitmapFactory.Options();
+        bounds.inJustDecodeBounds=true;
+        BitmapFactory.decodeFile(file.getAbsolutePath(),bounds);
+        int width=bounds.outWidth,height=bounds.outHeight;
+        if(width<120||height<80)return;
+
+        if(path.contains("/interface/")||path.contains("/ui/")||path.contains("/hud/")
+                ||path.contains("/buttons/")||path.contains("/cursors/")
+                ||name.contains("spritesheet")||name.contains("sprite_sheet")
+                ||name.contains("tilesheet")||name.contains("texture")
+                ||name.contains("button")||name.contains("cursor")
+                ||name.contains("icon")||name.contains("thumbnail"))return;
+
+        int score=20;
+        // Explicit cover artwork should win over every fallback category.
+        if(name.contains("cover")||name.contains("artwork")||name.contains("keyart")
+                ||name.contains("boxart")||name.contains("box_art"))score+=220;
+        // Promotional/title-screen material is the next-best representative image.
+        if(name.contains("banner")||name.contains("title")||name.contains("poster")
+                ||name.contains("promo")||name.contains("logo"))score+=135;
+        // Real gameplay captures are preferred over arbitrary resource images.
+        if(name.contains("screenshot")||name.contains("screen_shot")
+                ||name.contains("in-game")||name.contains("ingame")
+                ||name.contains("gameplay")||name.contains("preview")
+                ||name.contains("galaxy")||name.contains("system")
+                ||name.contains("scene"))score+=110;
+        if(name.contains("background")||name.contains("backdrop"))score+=75;
+
+        // Prefer images large enough to read on a handheld, and landscape captures.
+        if(width>=640&&height>=360)score+=35;
+        else if(width>=400&&height>=240)score+=20;
+        if(width>height)score+=18;
+        if(width>=height*1.45f)score+=12;
+        if(file.length()<4096)score-=30;
+        if(file.length()>120000)score+=8;
+        // Directory names can identify artwork folders, but never outweigh a named cover.
+        if(path.contains("/art/")||path.contains("/artwork/")||path.contains("/screenshots/")
+                ||path.contains("/images/"))score+=12;
+        if(score>bestScore[0]){bestScore[0]=score;best[0]=file;}
+    }
+
+    /** Decode large archive artwork at a bounded size for the handheld display. */
+    private android.graphics.Bitmap decodePluginArtwork(File file){
+        try{
+            android.graphics.BitmapFactory.Options bounds=new android.graphics.BitmapFactory.Options();
+            bounds.inJustDecodeBounds=true;
+            android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath(),bounds);
+            if(bounds.outWidth<=0||bounds.outHeight<=0)return null;
+            int sample=1;
+            while(bounds.outWidth/sample>1200||bounds.outHeight/sample>800)sample*=2;
+            android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+            options.inSampleSize=sample;
+            options.inPreferredConfig=android.graphics.Bitmap.Config.RGB_565;
+            return android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath(),options);
+        }catch(Exception ignored){return null;}
+    }
+
+    /**
+     * Convert RTF readmes to readable text. Plug-in readmes commonly use MacRoman
+     * or Windows-1252 encoding; displaying their bytes as UTF-8 exposes RTF controls.
+     */
+    private String decodeRtfDocumentation(byte[] bytes){
+        String source=new String(bytes,java.nio.charset.StandardCharsets.ISO_8859_1);
+        StringBuilder out=new StringBuilder();
+        java.util.ArrayDeque<RtfState> stack=new java.util.ArrayDeque<>();
+        RtfState state=new RtfState();
+        int fallback=0;
+        for(int i=0;i<source.length();){
+            char c=source.charAt(i++);
+            if(c=='{'){
+                stack.push(state.copy());
+                state.groupStart=true;
+                state.ignorable=false;
+                continue;
+            }
+            if(c=='}'){
+                if(!stack.isEmpty())state=stack.pop();
+                continue;
+            }
+            if(c!='\\'){
+                if(fallback>0){fallback--;continue;}
+                if(!state.skip){
+                    // RTF bytes are not Unicode text. Decode high bytes using the
+                    // document's declared Windows-1252 or MacRoman code page.
+                    if(c<=0x7f)out.append(c);
+                    else out.append(decodeRtfByte(c&0xff,state.codePage));
+                }
+                state.groupStart=false;
+                continue;
+            }
+            if(i>=source.length())break;
+            char next=source.charAt(i++);
+            if(next=='\\'||next=='{'||next=='}'){
+                if(fallback>0)fallback--;
+                else if(!state.skip)out.append(next);
+                state.groupStart=false;
+                continue;
+            }
+            if(next=='\''){
+                if(i+1<source.length()){
+                    try{
+                        int value=Integer.parseInt(source.substring(i,i+2),16);
+                        i+=2;
+                        if(fallback>0)fallback--;
+                        else if(!state.skip)out.append(decodeRtfByte(value,state.codePage));
+                    }catch(Exception ignored){i=Math.min(source.length(),i+2);}
+                }
+                state.groupStart=false;
+                continue;
+            }
+            if(!Character.isLetter(next)){
+                if(next=='*'){state.ignorable=true;continue;}
+                if(next=='~'&&!state.skip)out.append('\u00A0');
+                else if(next=='_'&&!state.skip)out.append('\u2011');
+                else if(next=='-'&&!state.skip)out.append('\u00AD');
+                state.groupStart=false;
+                continue;
+            }
+            int start=i-1;
+            while(i<source.length()&&Character.isLetter(source.charAt(i)))i++;
+            String word=source.substring(start,i).toLowerCase(java.util.Locale.ROOT);
+            boolean negative=false;
+            if(i<source.length()&&source.charAt(i)=='-'){negative=true;i++;}
+            int number=0;boolean hasNumber=false;
+            while(i<source.length()&&Character.isDigit(source.charAt(i))){
+                hasNumber=true;number=Math.min(1000000,number*10+(source.charAt(i++)-'0'));
+            }
+            if(negative)number=-number;
+            if(i<source.length()&&source.charAt(i)==' ')i++;
+
+            if(state.groupStart&&isRtfDestination(word))state.skip=true;
+            state.groupStart=false;
+            if(state.ignorable){state.skip=true;state.ignorable=false;}
+            if("ansicpg".equals(word)&&hasNumber)state.codePage=number;
+            else if("mac".equals(word))state.codePage=10000;
+            else if("ansi".equals(word)&&state.codePage==0)state.codePage=1252;
+            else if("uc".equals(word)&&hasNumber)state.unicodeFallback=Math.max(0,Math.min(8,number));
+            else if("u".equals(word)&&hasNumber){
+                if(!state.skip)out.append((char)(number<0?number+65536:number));
+                fallback=state.unicodeFallback;
+            }else if(!state.skip){
+                if("par".equals(word)||"line".equals(word))out.append('\n');
+                else if("tab".equals(word))out.append('\t');
+                else if("emdash".equals(word))out.append('\u2014');
+                else if("endash".equals(word))out.append('\u2013');
+                else if("bullet".equals(word))out.append('\u2022');
+                else if("lquote".equals(word))out.append('\u2018');
+                else if("rquote".equals(word))out.append('\u2019');
+                else if("ldblquote".equals(word))out.append('\u201C');
+                else if("rdblquote".equals(word))out.append('\u201D');
+            }
+            if("bin".equals(word)&&hasNumber&&number>0)i=Math.min(source.length(),i+number);
+        }
+        String decoded=out.toString().replace('\u0000',' ').replace('\r','\n');
+        return decoded.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]"," ")
+            .replaceAll("[ \\t]+"," ")
+            .replaceAll(" *\\n *","\n")
+            .replaceAll("\\n{3,}","\n\n").trim();
+    }
+
+    private static final class RtfState{
+        boolean skip;
+        boolean ignorable;
+        boolean groupStart;
+        int codePage=1252;
+        int unicodeFallback=1;
+        RtfState copy(){
+            RtfState s=new RtfState();s.skip=skip;s.ignorable=ignorable;
+            s.groupStart=groupStart;s.codePage=codePage;s.unicodeFallback=unicodeFallback;return s;
+        }
+    }
+
+    private boolean isRtfDestination(String word){
+        return "fonttbl".equals(word)||"colortbl".equals(word)||"stylesheet".equals(word)
+            ||"info".equals(word)||"generator".equals(word)||"pict".equals(word)
+            ||"object".equals(word)||"header".equals(word)||"headerl".equals(word)
+            ||"headerr".equals(word)||"footer".equals(word)||"footerl".equals(word)
+            ||"footerr".equals(word)||"filetbl".equals(word)||"listtable".equals(word)
+            ||"listoverridetable".equals(word)||"xmlnstbl".equals(word)
+            ||"datastore".equals(word)||"themedata".equals(word)||"colorschememapping".equals(word);
+    }
+
+    private char decodeRtfByte(int value,int codePage){
+        try{
+            String charset=codePage==10000?"x-MacRoman":codePage==1252?"windows-1252":"windows-"+codePage;
+            return new String(new byte[]{(byte)value},java.nio.charset.Charset.forName(charset)).charAt(0);
+        }catch(Exception ignored){return (char)value;}
+    }
+
+    /** Use included documentation as-is, with a short readable excerpt for the info screen. */
+    /**
+     * Prefer the author's introductory description. Readmes often put installation
+     * steps and version notes before the actual scenario summary, so don't simply
+     * display the first 620 characters of the document.
+     */
+    private String pluginDescription(String plugin,String documentation){
+        if(documentation==null||documentation.trim().isEmpty())
+            return "No readable description was found in the plug-in's readme or manual.";
+        String value=documentation
+            .replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>"," ")
+            .replaceAll("(?s)<[^>]+>"," ")
+            .replaceAll("&nbsp;"," ").replaceAll("&amp;","&")
+            .replaceAll("&lt;","<").replaceAll("&gt;",">")
+            .replace('\r','\n');
+        String[] lines=value.split("\\n+");
+        StringBuilder chosen=new StringBuilder();
+        boolean descriptiveSection=false;
+        boolean passedIntro=false;
+        String pluginKey=plugin==null?"":plugin.toLowerCase(Locale.ROOT)
+            .replaceAll("[^a-z0-9]","");
+        for(String raw:lines){
+            String line=raw.replaceAll("(?m)^\\s*(?:#{1,6}|[-=*]{3,})\\s*","")
+                .replaceAll("^[•*\\-]+\\s*","").replaceAll("\\s+"," ").trim();
+            if(line.isEmpty())continue;
+            String lower=line.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]","");
+            if(lower.matches("(installation|instructions for use|instructions|requirements|changes|changes in the new version|changelog|change log|frequently asked questions|faq|credits|about the author|contact|compatibility|known issues)")){
+                if(descriptiveSection)break;
+                passedIntro=true;
+                continue;
+            }
+            if(lower.matches("(description|overview|backstory|story|scenario background|about|about the scenario|about the plugin)")){
+                descriptiveSection=true;
+                passedIntro=true;
+                continue;
+            }
+            if(line.contains("://")||line.matches("(?i).*\\bwww\\..*")
+                    ||line.matches("(?i).*@[a-z0-9.-]+\\.[a-z]{2,}.*")
+                    ||lower.startsWith("author ")||lower.startsWith("created ")
+                    ||lower.startsWith("creation date")||lower.startsWith("revision date")
+                    ||lower.startsWith("version ")){
+                continue;
+            }
+            String compact=lower.replaceAll(" ","");
+            if(!pluginKey.isEmpty()&&(compact.equals(pluginKey)
+                    ||compact.startsWith(pluginKey+"version")
+                    ||compact.matches(".*version[0-9.]+.*")&&compact.contains(pluginKey))){
+                continue;
+            }
+            if(passedIntro&&!descriptiveSection)continue;
+            if(chosen.length()>0)chosen.append(" ");
+            chosen.append(line);
+            if(sentenceCount(chosen.toString())>=3||chosen.length()>=520)break;
+        }
+        // If the document has no marked introduction or story section, use its
+        // first meaningful prose paragraph rather than headings or metadata.
+        if(chosen.length()==0){
+            for(String raw:lines){
+                String line=raw.replaceAll("\\s+"," ").trim();
+                if(line.length()>=45&&!line.matches("(?i).*(https?://|www\\.|@).*")){
+                    chosen.append(line);break;
+                }
+            }
+        }
+        String result=chosen.toString().replaceAll("\\s+"," ").trim();
+        if(result.length()>520){
+            int cut=result.lastIndexOf(' ',520);
+            if(cut<350)cut=520;
+            result=result.substring(0,cut).trim()+"…";
+        }
+        return result.isEmpty()
+            ?"The bundled documentation does not contain a clear introductory description."
+            :result;
+    }
+
+    private int sentenceCount(String text){
+        java.util.regex.Matcher matcher=java.util.regex.Pattern
+            .compile("[.!?](?:\\s|$)").matcher(text);
+        int count=0;while(matcher.find())count++;
+        return count;
+    }
+
+    /** Read only a bounded documentation prefix; plug-in folders may contain very large files. */
+    private byte[] readFilePrefix(File file,int limit)throws Exception{
+        try(InputStream in=new FileInputStream(file);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] buffer=new byte[2048];int remaining=limit,n;
+            while(remaining>0&&(n=in.read(buffer,0,Math.min(buffer.length,remaining)))!=-1){
+                out.write(buffer,0,n);remaining-=n;
+            }
+            return out.toByteArray();
+        }
+    }
+
+    /** Extract explicit wording from documentation only; these are hints, never compatibility verdicts. */
+    private String pluginDependencyHints(String documentation){
+        if(documentation==null||documentation.trim().isEmpty())return "";
+        java.util.regex.Pattern pattern=java.util.regex.Pattern.compile(
+            "(?i)(?:\\b(?:requires?|required by|depends on|dependency|dependencies)\\b|\\b(?:incompatible with|conflicts? with|do not use with|must not be used with)\\b)[^.!?]{0,110}[.!?]?");
+        java.util.regex.Matcher matcher=pattern.matcher(documentation);
+        StringBuilder result=new StringBuilder();
+        java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();
+        while(matcher.find()&&unique.size()<5){
+            String hint=matcher.group().trim();
+            if(hint.length()>140)hint=hint.substring(0,140)+"…";
+            unique.add(hint);
+        }
+        for(String hint:unique){
+            if(result.length()>0)result.append("\n");
+            result.append("• ").append(hint);
+        }
+        return result.toString();
+    }
+
+    private void collectPluginInfo(File file,long[] stats,StringBuilder docs){
+        if(file==null||!file.exists())return;
+        if(file.isDirectory()){
+            File[] children=file.listFiles();
+            if(children!=null){
+                // Prefer the readme over installation notes or supplementary manuals.
+                java.util.Arrays.sort(children,(a,b)->{
+                    String x=a.getName().toLowerCase(Locale.ROOT);
+                    String y=b.getName().toLowerCase(Locale.ROOT);
+                    int px=x.contains("readme")?0:x.contains("description")?1:
+                        x.contains("overview")?2:x.contains("about")?3:x.contains("manual")?4:5;
+                    int py=y.contains("readme")?0:y.contains("description")?1:
+                        y.contains("overview")?2:y.contains("about")?3:y.contains("manual")?4:5;
+                    return Integer.compare(px,py);
+                });
+                for(File child:children)collectPluginInfo(child,stats,docs);
+            }
+            return;
+        }
+        stats[0]++;stats[2]+=file.length();
+        if(file.getName().toLowerCase(Locale.ROOT).endsWith(".rez"))stats[1]++;
+        String lower=file.getName().toLowerCase(Locale.ROOT);
+        // Installation guides are not descriptions; prefer the actual readme,
+        // overview, about or manual. Never display raw RTF control streams.
+        boolean descriptionFile=lower.contains("readme")
+            ||lower.contains("description")||lower.contains("about")
+            ||lower.contains("manual")||lower.contains("overview")||lower.startsWith("info");
+        boolean readable=lower.endsWith(".txt")||lower.endsWith(".md")||lower.endsWith(".nfo")
+            ||lower.endsWith(".rtf")||lower.endsWith(".html")||lower.endsWith(".htm");
+        if(docs.length()<12000&&descriptionFile&&readable&&!lower.contains("license")){
+            try{
+                byte[] bytes=readFilePrefix(file,32768);
+                String content=lower.endsWith(".rtf")
+                    ? decodeRtfDocumentation(bytes)
+                    : new String(bytes,"UTF-8");
+                content=content.replaceAll("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]"," ")
+                    .replaceAll("[ \\t]+"," ")
+                    .replaceAll(" *\\n *","\\n")
+                    .replaceAll("\\n{3,}","\\n\\n").trim();
+                String probe=content.toLowerCase(Locale.ROOT);
+                if(probe.contains("{\\rtf")||probe.contains("\\ansicpg")
+                        ||probe.contains("\\fonttbl")||probe.contains("\\colortbl"))content="";
+                if(!content.isEmpty()){
+                    if(docs.length()>0)docs.append("\\n\\n");
+                    docs.append(content.substring(0,Math.min(content.length(),12000-docs.length())));
+                }
+            }catch(Exception ignored){}
+        }
+    }
+
+    private void movePluginOrder(String edition,String plugin,int delta){
+        java.util.ArrayList<String> order=readPluginOrder(edition);
+        int at=order.indexOf(plugin),to=at+delta;
+        if(at<0||to<0||to>=order.size()){showPluginManager(edition);return;}
+        java.util.Collections.swap(order,at,to);
+        try{writePluginOrder(edition,order);showPluginManager(edition);}
+        catch(Exception e){pluginManagerError(e);}
+    }
+
+    private void pluginManagerError(Exception e){
+        new AlertDialog.Builder(this).setTitle("PLUG-IN SETTINGS")
+            .setMessage("Could not save the plug-in change: "+e.getMessage())
+            .setPositiveButton("OK",(d,w)->showScreen()).show();
+    }
+
+    private int menuItemHeight(String label){
+        int length=label==null?0:label.length();
+        return dp(length>230?160:length>180?136:length>130?112:length>80?88:length>45?68:48);
+    }
+
     private void showStyledMenu(String heading,String[] labels,Runnable[] actions){
         LinearLayout panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -509,14 +1545,20 @@ public final class ImportActivity extends Activity {
             item.setAllCaps(false);
             item.setTextColor(labels[i].startsWith("✓")?0xFF70F0A0:Color.WHITE);
             item.setTextSize(14);
+            item.setSingleLine(false);
+            item.setMaxLines(6);
             item.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-            item.setPadding(dp(14),0,dp(8),0);
-            item.setBackground(panelBackground(i==labels.length-1?0xFF263F57:0xFF103653));
+            item.setPadding(dp(14),dp(4),dp(8),dp(4));
+            boolean actionable=actions[i]!=null;
+            item.setEnabled(actionable);
+            item.setClickable(actionable);
+            item.setTextColor(actionable?(labels[i].startsWith("✓")?0xFF70F0A0:Color.WHITE):0xFFB8CFDE);
+            item.setBackground(panelBackground(actionable?(i==labels.length-1?0xFF263F57:0xFF103653):0xFF0B263D));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,dp(48));
+                LinearLayout.LayoutParams.MATCH_PARENT,menuItemHeight(labels[i]));
             lp.topMargin=dp(5);
             options.addView(item,lp);
-            item.setOnClickListener(v->{dialog.dismiss();if(actions[index]!=null)actions[index].run();});
+            if(actionable)item.setOnClickListener(v->{dialog.dismiss();actions[index].run();});
         }
 
         ScrollView scroll=new ScrollView(this);
@@ -534,7 +1576,8 @@ public final class ImportActivity extends Activity {
         int screenHeight=getResources().getDisplayMetrics().heightPixels;
         int maxHeight=(int)(screenHeight*0.78f);
         int fixedHeight=dp(14+42+14);
-        int desiredOptionsHeight=labels.length*(dp(48)+dp(5));
+        int desiredOptionsHeight=0;
+        for(String label:labels)desiredOptionsHeight+=menuItemHeight(label)+dp(5);
         int availableOptionsHeight=Math.max(dp(32),maxHeight-fixedHeight);
         int optionsHeight=Math.min(desiredOptionsHeight,availableOptionsHeight);
         int panelHeight=fixedHeight+optionsHeight;
@@ -993,6 +2036,246 @@ public final class ImportActivity extends Activity {
         }
     }
 
+
+    private void showPluginInspection(Uri uri,PluginZipInspector.Result result){
+        if(result.scenarioPackage){
+            String name=result.scenarioName==null||result.scenarioName.isEmpty()?"This archive":result.scenarioName;
+            showStyledMenu("COMPLETE GAME SCENARIO",
+                new String[]{
+                    "1. Archive: "+name,
+                    "2. This is a complete EV Nova-engine scenario package, not an ordinary plug-in.",
+                    "3. Import it using the EV Classic or EV Override edition importer.",
+                    "4. Evidence: "+shortPluginEvidence(result.evidence),
+                    "5. Back to Plug-in Manager"},
+                new Runnable[]{null,null,null,null,()->showPluginHome()});
+            return;
+        }
+        if(result.rezFiles==0){
+            showStyledMenu("ZIP INSPECTION — NOT A PLUG-IN",
+                new String[]{
+                    "1. Result: no .rez resource files were found.",
+                    "2. This archive cannot be installed as an Escape Velocity plug-in.",
+                    "3. Inspection evidence: "+shortPluginEvidence(result.evidence),
+                    "4. Back to Plug-in Manager"},
+                new Runnable[]{null,null,null,()->showPluginHome()});
+            return;
+        }
+        String target=result.isKnown()?result.edition:"Not identified — choose manually";
+        showStyledMenu("PLUG-IN ZIP INSPECTION",
+            new String[]{
+                "1. Detected game: "+target,
+                "2. Detection confidence: "+result.confidence,
+                "3. ZIP entries: "+result.entries,
+                "4. .rez resource files: "+result.rezFiles,
+                "5. Inspection evidence: "+shortPluginEvidence(result.evidence),
+                "6. Older plug-ins may not contain edition metadata. Nothing is installed until you confirm the target game.",
+                result.isKnown()?"7. CONTINUE TO INSTALL":"7. CHOOSE GAME",
+                "8. Cancel"},
+            new Runnable[]{
+                null,null,null,null,null,null,
+                ()->{if(result.isKnown())confirmPluginInstall(uri,result.edition,result.confidence);else choosePluginTarget(uri);},
+                ()->showPluginHome()});
+    }
+
+    private String shortPluginEvidence(String evidence){
+        if(evidence==null||evidence.trim().isEmpty())return "No additional ZIP evidence was available.";
+        String value=evidence.replaceAll("\\s+"," ").trim();
+        return value.length()>180?value.substring(0,177)+"…":value;
+    }
+
+    /** Keep longer inspection explanations readable while matching the launcher's dark cyan theme. */
+    private void showPluginNotice(String title,String message,String positive,Runnable action){
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setMessage(message)
+            .setPositiveButton(positive,(d,w)->{if(action!=null)action.run();})
+            .setNegativeButton("CANCEL",(d,w)->showPluginHome()).create();
+        dialog.setOnShowListener(d->{
+            int cyan=0xFF75DDFB;
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(cyan);
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(0xFFB8D9E8);
+            android.widget.TextView messageView=dialog.findViewById(android.R.id.message);
+            if(messageView!=null){messageView.setTextColor(Color.WHITE);messageView.setTextSize(16);}
+        });
+        dialog.show();
+        dialog.getWindow().setBackgroundDrawable(panelBackground(0xFF071B2B));
+    }
+    private void choosePluginTarget(Uri uri){
+        showStyledMenu("WHICH GAME IS THIS PLUG-IN FOR?",
+            new String[]{"1. EV Nova","2. EV Classic (including optional rEV)","3. EV Override","4. Cancel"},
+            new Runnable[]{
+                ()->confirmPluginInstall(uri,NOVA,"Manually selected"),
+                ()->confirmPluginInstall(uri,CLASSIC,"Manually selected"),
+                ()->confirmPluginInstall(uri,OVERRIDE,"Manually selected"),
+                ()->showPluginHome()});
+    }
+    private void confirmPluginInstall(Uri uri,String edition,String confidence){
+        showStyledMenu("INSTALL PLUG-IN",
+            new String[]{
+                "1. Target game: "+edition,
+                "2. Detection: "+confidence,
+                "3. Install location: this game's own Plug-ins folder.",
+                "4. Existing files will not be overwritten. The plug-in will be enabled after installation.",
+                "5. INSTALL PLUG-IN",
+                "6. Cancel"},
+            new Runnable[]{
+                null,null,null,null,
+                ()->{
+                    statusMessage="Installing plug-in for "+edition+"…";showScreen();
+                    new Thread(()->{
+                        try{
+                            String result=installPluginZip(uri,edition);
+                            if(result.startsWith("INSTALL_REVIEW\n")){
+                                String details=result.substring("INSTALL_REVIEW\n".length());
+                                int split=details.indexOf('\n');
+                                String plugin=split<0?details:details.substring(0,split);
+                                String report=split<0?"":details.substring(split+1);
+                                java.util.ArrayList<String> proposedOrder=readPluginOrder(edition);
+                                proposedOrder.add(plugin);
+                                java.util.List<String> conflicting=PluginRezScanner.conflictingPlugins(
+                                    new File(editionFolder(edition),"Plugins"),proposedOrder);
+                                conflicting.remove(plugin);
+                                String conflictNames=String.join(", ",conflicting);
+                                runOnUiThread(()->{
+                                    boolean incomplete=report.startsWith("RESOURCE SCAN INCOMPLETE");
+                                    String message;
+                                    if(!conflictNames.isEmpty()){
+                                        message="A conflict was detected with: "+conflictNames+". The plug-in has been installed successfully and will be left disabled.";
+                                    }else if(incomplete){
+                                        message="The plug-in could not be fully checked for conflicts. It has been installed successfully and will be left disabled.";
+                                    }else{
+                                        message="A conflict was detected. The plug-in has been installed successfully and will be left disabled.";
+                                    }
+                                    showStyledMenu("PLUG-IN INSTALLED",
+                                        new String[]{message,"Back to installed plug-ins"},
+                                        new Runnable[]{null,()->showPluginManager(edition)});
+                                });
+                            }else{
+                                statusMessage=result;
+                                runOnUiThread(this::showScreen);
+                            }
+                        }catch(Exception e){
+                            statusMessage="Plug-in installation failed: "+e.getMessage();
+                            runOnUiThread(this::showScreen);
+                        }
+                    },"EVNova-Plugin-Install").start();
+                },
+                ()->showPluginHome()});
+    }
+
+    /** Fingerprint the complete set of .rez payloads, independent of ZIP filename or wrapper folder. */
+    private String rezSetFingerprint(File root)throws Exception{
+        java.util.ArrayList<File> rezFiles=new java.util.ArrayList<>();
+        collectRezFiles(root,root.getCanonicalFile(),rezFiles);
+        if(rezFiles.isEmpty())return null;
+        if(rezFiles.size()>5000)throw new Exception("Too many .rez files to check for duplicates safely.");
+        java.util.ArrayList<String> hashes=new java.util.ArrayList<>();
+        long total=0;
+        for(File file:rezFiles){
+            total+=file.length();
+            if(total>2147483648L)throw new Exception("The plug-in's combined .rez files exceed the 2 GiB fingerprint safety limit.");
+            MessageDigest digest=MessageDigest.getInstance("SHA-256");
+            try(InputStream in=new BufferedInputStream(new FileInputStream(file))){
+                byte[] buffer=new byte[65536];int n;
+                while((n=in.read(buffer))!=-1)digest.update(buffer,0,n);
+            }
+            StringBuilder hex=new StringBuilder();
+            for(byte value:digest.digest())hex.append(String.format(Locale.ROOT,"%02x",value&0xff));
+            hashes.add(hex.toString());
+        }
+        java.util.Collections.sort(hashes);
+        MessageDigest combined=MessageDigest.getInstance("SHA-256");
+        for(String hash:hashes)combined.update(hash.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        StringBuilder result=new StringBuilder();
+        for(byte value:combined.digest())result.append(String.format(Locale.ROOT,"%02x",value&0xff));
+        return hashes.size()+":"+result.toString();
+    }
+
+    private void collectRezFiles(File current,File canonicalRoot,java.util.List<File> output)throws Exception{
+        if(java.nio.file.Files.isSymbolicLink(current.toPath()))
+            throw new Exception("A linked path was found inside a plug-in folder.");
+        File canonical=current.getCanonicalFile();
+        if(!canonical.toPath().startsWith(canonicalRoot.toPath()))
+            throw new Exception("A linked path points outside the plug-in folder.");
+        if(current.isDirectory()){
+            File[] children=current.listFiles();
+            if(children==null)throw new Exception("Cannot read the plug-in files for duplicate checking.");
+            java.util.Arrays.sort(children,(a,b)->a.getName().compareToIgnoreCase(b.getName()));
+            for(File child:children)collectRezFiles(child,canonicalRoot,output);
+        }else if(current.isFile()&&current.getName().toLowerCase(Locale.ROOT).endsWith(".rez")){
+            output.add(current);
+        }
+    }
+
+    private String findInstalledDuplicate(File plugins,String fingerprint)throws Exception{
+        File[] installed=plugins.listFiles();
+        if(installed==null)return null;
+        for(File candidate:installed){
+            if(!candidate.isDirectory())continue;
+            String existing=rezSetFingerprint(candidate);
+            if(fingerprint.equals(existing))return candidate.getName();
+        }
+        return null;
+    }
+
+    private String installPluginZip(Uri uri,String edition)throws Exception{
+        File temp=new File(getCacheDir(),"plugin-inspect-install");deleteTree(temp);
+        if(!temp.mkdirs())throw new Exception("Cannot prepare the temporary import folder.");
+        try{
+            extractZip(uri,temp);
+            if(!containsSuffix(temp,".rez"))throw new Exception("No .rez resource files were found.");
+            File plugins=new File(editionFolder(edition),"Plugins");
+            if(!plugins.exists()&&!plugins.mkdirs())throw new Exception("Cannot create this game's Plug-ins folder.");
+            String fingerprint=rezSetFingerprint(temp);
+            String duplicate=findInstalledDuplicate(plugins,fingerprint);
+            if(duplicate!=null)return "This plug-in is already installed for "+edition+" as \""+duplicate+"\". No files were copied and the existing plug-in was left unchanged.";
+            String raw=displayName(uri);
+            if(raw==null||raw.trim().isEmpty())raw="Imported Plug-in";
+            int slash=raw.lastIndexOf('/');if(slash>=0)raw=raw.substring(slash+1);
+            raw=raw.replaceAll("(?i)\\.zip$","").replaceAll("[^A-Za-z0-9 _().-]","_").trim();
+            if(raw.isEmpty())raw="Imported Plug-in";
+            File destination=new File(plugins,raw);int suffix=2;
+            while(destination.exists())destination=new File(plugins,raw+" ("+(suffix++)+")");
+            copyTree(temp,destination);
+            java.util.ArrayList<String> proposedOrder=readPluginOrder(edition);
+            proposedOrder.add(destination.getName());
+            String automaticReport=PluginRezScanner.conflictReport(plugins,proposedOrder);
+            if(automaticReport.startsWith("RESOURCE CONFLICTS FOUND")
+                    ||automaticReport.startsWith("RESOURCE SCAN INCOMPLETE")){
+                // Do not silently activate a plug-in that conflicts or could not be fully scanned.
+                // The install screen will present the report and let the user explicitly opt in.
+                return "INSTALL_REVIEW\n"+destination.getName()+"\n"+automaticReport;
+            }
+            try{enablePluginForEdition(edition,destination.getName());}
+            catch(Exception e){deleteTree(destination);throw e;}
+            return "Installed and automatically checked and enabled "+destination.getName()+" for "+edition+". No resource overlaps were detected. Restart the game to load it.";
+        }finally{deleteTree(temp);}
+    }
+    private void copyTree(File source,File destination)throws Exception{
+        if(source.isDirectory()){
+            if(!destination.exists()&&!destination.mkdirs())throw new Exception("Cannot create "+destination.getName()+".");
+            File[] children=source.listFiles();if(children==null)throw new Exception("Cannot read extracted plug-in files.");
+            for(File child:children)copyTree(child,new File(destination,child.getName()));
+        }else copyFile(source,destination);
+    }
+    private void enablePluginForEdition(String edition,String pluginName)throws Exception{
+        File config=new File(editionFolder(edition),"edition.json");
+        java.util.LinkedHashSet<String> selected=new java.util.LinkedHashSet<>();
+        if(config.isFile()){
+            try(InputStream in=new FileInputStream(config);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+                byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)bytes.write(b,0,n);
+                org.json.JSONArray old=new org.json.JSONObject(bytes.toString("UTF-8")).optJSONArray("plugins");
+                if(old!=null)for(int i=0;i<old.length();i++){String value=old.optString(i,null);if(value!=null)selected.add(value);}
+            }catch(Exception e){throw new Exception("Could not read the existing plug-in settings; no settings were changed.");}
+        }
+        selected.add(pluginName);
+        org.json.JSONArray array=new org.json.JSONArray();for(String name:selected)array.put(name);
+        org.json.JSONObject json=config.isFile()
+            ?new org.json.JSONObject(new String(readAllBytes(config),"UTF-8"))
+            :new org.json.JSONObject();
+        json.put("plugins",array);
+        File parent=config.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create game settings folder.");
+        try(Writer out=new OutputStreamWriter(new FileOutputStream(config),java.nio.charset.StandardCharsets.UTF_8)){out.write(json.toString(2));out.write("\n");}
+    }
+
     private void chooseZip(int requestCode){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/zip");startActivityForResult(intent,requestCode);
@@ -1001,6 +2284,19 @@ public final class ImportActivity extends Activity {
         super.onActivityResult(requestCode,resultCode,data);
         if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();
+        if(requestCode==PICK_PLUGIN){
+            statusMessage="Inspecting plug-in ZIP…";showScreen();
+            new Thread(()->{
+                try{
+                    PluginZipInspector.Result result=PluginZipInspector.inspect(getContentResolver().openInputStream(uri));
+                    runOnUiThread(()->showPluginInspection(uri,result));
+                }catch(Exception e){
+                    statusMessage="Plug-in inspection failed: "+e.getMessage();
+                    runOnUiThread(this::showScreen);
+                }
+            },"EVNova-Plugin-Inspect").start();
+            return;
+        }
         if(requestCode==PICK_MAP||requestCode==PICK_OVERRIDE_MAP||requestCode==PICK_CLASSIC_MAP||requestCode==PICK_TRADERS_MAP){
             final String map=mapForRequest(requestCode);
             statusMessage="Importing galaxy map…";showScreen();
@@ -1221,24 +2517,51 @@ public final class ImportActivity extends Activity {
     }
 
     private void extractZip(Uri uri,File destination)throws Exception{
+        // Bound archive expansion as well as path traversal: a small ZIP must not be
+        // able to exhaust the app's private storage or memory during import.
+        final int maxEntries=20000;
+        final long maxEntryBytes=536870912L; // 512 MiB
+        final long maxTotalBytes=2147483648L; // 2 GiB
+        final int maxPathLength=1024;
         if(!destination.exists()&&!destination.mkdirs())throw new Exception("Cannot create the destination folder.");
-        File root=destination.getCanonicalFile();byte[] buffer=new byte[65536];int entries=0;
+        File root=destination.getCanonicalFile();byte[] buffer=new byte[65536];
+        int entries=0;long totalBytes=0;
+        java.util.HashSet<String> paths=new java.util.HashSet<>();
         InputStream raw=getContentResolver().openInputStream(uri);if(raw==null)throw new Exception("Cannot open selected ZIP.");
         try(ZipInputStream zip=new ZipInputStream(new BufferedInputStream(raw))){
             ZipEntry entry;while((entry=zip.getNextEntry())!=null){
+                if(++entries>maxEntries)throw new Exception("The ZIP contains too many files to import safely.");
                 String name=entry.getName().replace('\\','/');
-                if(name.startsWith("/")||name.equals("..")||name.contains("../"))throw new Exception("Unsafe path in ZIP.");
+                if(name.length()==0||name.length()>maxPathLength||name.indexOf('\0')>=0
+                        ||name.startsWith("/")||name.matches("^[A-Za-z]:.*"))
+                    throw new Exception("Unsafe or excessively long path in ZIP.");
+                String[] parts=name.split("/",-1);
+                for(String part:parts)if("..".equals(part)||".".equals(part))
+                    throw new Exception("Unsafe path in ZIP.");
                 File out=new File(root,name).getCanonicalFile();
                 if(!out.toPath().startsWith(root.toPath()))throw new Exception("Unsafe path in ZIP.");
-                if(entry.isDirectory()){if(!out.exists()&&!out.mkdirs())throw new Exception("Cannot create game folder.");}
-                else{File parent=out.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create game folder.");
-                    try(BufferedOutputStream file=new BufferedOutputStream(new FileOutputStream(out))){int n;while((n=zip.read(buffer))!=-1)file.write(buffer,0,n);}}
-                entries++;zip.closeEntry();
+                String key=out.getPath();
+                if(!paths.add(key))throw new Exception("The ZIP contains duplicate file paths.");
+                if(entry.isDirectory()){
+                    if(!out.exists()&&!out.mkdirs())throw new Exception("Cannot create game folder.");
+                    while(zip.read(buffer)!=-1){}
+                }else{
+                    File parent=out.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new Exception("Cannot create game folder.");
+                    long entryBytes=0;
+                    try(BufferedOutputStream file=new BufferedOutputStream(new FileOutputStream(out))){
+                        int n;while((n=zip.read(buffer))!=-1){
+                            entryBytes+=n;totalBytes+=n;
+                            if(entryBytes>maxEntryBytes)throw new Exception("A file in this ZIP is too large to import safely.");
+                            if(totalBytes>maxTotalBytes)throw new Exception("The expanded ZIP is too large to import safely.");
+                            file.write(buffer,0,n);
+                        }
+                    }
+                }
+                zip.closeEntry();
             }
         }
         if(entries==0)throw new Exception("The ZIP appears to be empty.");
     }
-
     private void installRev(Uri uri)throws Exception{
         File temp=new File(getCacheDir(),"rev-import");deleteTree(temp);
         if(!temp.mkdirs())throw new Exception("Cannot prepare the rEV import folder.");
@@ -1297,6 +2620,21 @@ public final class ImportActivity extends Activity {
                 .show();
             return;
         }
+        String resourceReport=PluginRezScanner.conflictReport(
+            new File(editionFolder(edition),"Plugins"),readPluginOrder(edition));
+        if(resourceReport.startsWith("RESOURCE CONFLICTS FOUND")
+                ||resourceReport.startsWith("RESOURCE SCAN INCOMPLETE")){
+            showPluginPrompt("RESOURCE CHECK BEFORE LAUNCH",
+                resourceReport+"\n\nThe game may resolve overlapping resources according to its own precedence rules. Launch anyway?",
+                "CANCEL","LAUNCH ANYWAY",
+                ()->showScreen(),
+                ()->startGameActivity(edition));
+            return;
+        }
+        startGameActivity(edition);
+    }
+
+    private void startGameActivity(String edition){
         Intent intent=new Intent(this,EVNovaActivity.class);
         intent.putExtra("evnova.edition",edition);
         startActivity(intent);

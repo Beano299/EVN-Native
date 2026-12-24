@@ -838,7 +838,9 @@ public final class ImportActivity extends Activity {
                     java.util.List<String> conflicts=PluginRezScanner.conflictingPlugins(
                         new File(editionFolder(edition),"Plugins"),next);
                     String message;
+                    String warningTitle;
                     if(!conflicts.isEmpty()){
+                        warningTitle="RESOURCE OVERLAP DETECTED";
                         StringBuilder names=new StringBuilder();
                         for(String name:conflicts){
                             if(names.length()>0)names.append(" and ");
@@ -846,9 +848,10 @@ public final class ImportActivity extends Activity {
                         }
                         message="A resource overlap was detected: "+names+" share one or more resource type/ID pairs. This may affect compatibility, but a runtime failure is not confirmed.\n\nKeep this plug-in disabled, or enable it anyway?";
                     }else{
+                        warningTitle="RESOURCE SCAN INCOMPLETE";
                         message="The resource scan was incomplete, so a possible overlap cannot be ruled out.\n\nKeep this plug-in disabled, or enable it anyway?";
                     }
-                    showPluginPrompt("PLUG-IN CONFLICT",
+                    showPluginPrompt(warningTitle,
                         message,"KEEP DISABLED","ENABLE ANYWAY",
                         ()->showPluginActions(edition,plugin),
                         ()->{try{writePluginOrder(edition,next);showPluginManager(edition);}

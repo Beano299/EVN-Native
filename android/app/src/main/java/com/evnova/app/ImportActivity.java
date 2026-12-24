@@ -970,6 +970,7 @@ public final class ImportActivity extends Activity {
             new File(editionFolder(edition),"Plugins"),loadOrder,plugin);
         File artwork=findPluginArtwork(root);
         String description=pluginDescription(plugin,docs.toString());
+
         LinearLayout panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16),dp(12),dp(16),dp(12));
@@ -983,9 +984,9 @@ public final class ImportActivity extends Activity {
         heading.setTextColor(0xFF75DDFB);
         heading.setTextSize(17);
         heading.setTypeface(Typeface.DEFAULT_BOLD);
-        heading.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
         heading.setMaxLines(2);
-        header.addView(heading,new LinearLayout.LayoutParams(0,dp(48),1f));
+        header.addView(heading,new LinearLayout.LayoutParams(0,dp(44),1f));
         Button topBack=new Button(this);
         topBack.setText("← BACK");
         topBack.setAllCaps(false);
@@ -994,8 +995,23 @@ public final class ImportActivity extends Activity {
         topBack.setBackground(panelBackground(0xFF174D72));
         header.addView(topBack,new LinearLayout.LayoutParams(dp(88),dp(42)));
         panel.addView(header,new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,dp(48)));
-        
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(46)));
+
+        LinearLayout content=new LinearLayout(this);
+        content.setOrientation(LinearLayout.HORIZONTAL);
+        content.setGravity(Gravity.TOP);
+        LinearLayout.LayoutParams contentParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
+        contentParams.topMargin=dp(8);
+        panel.addView(content,contentParams);
+
+        LinearLayout artColumn=new LinearLayout(this);
+        artColumn.setOrientation(LinearLayout.VERTICAL);
+        artColumn.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams artColumnParams=new LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.MATCH_PARENT,0.82f);
+        artColumnParams.rightMargin=dp(14);
+        content.addView(artColumn,artColumnParams);
 
         android.graphics.Bitmap artworkBitmap=artwork==null?null:decodePluginArtwork(artwork);
         if(artworkBitmap!=null){
@@ -1004,58 +1020,63 @@ public final class ImportActivity extends Activity {
             cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
             cover.setAdjustViewBounds(true);
             cover.setContentDescription(plugin+" artwork");
-            LinearLayout.LayoutParams imageParams=new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,dp(170));
-            imageParams.topMargin=dp(6);
-            imageParams.bottomMargin=dp(8);
-            panel.addView(cover,imageParams);
+            artColumn.addView(cover,new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
         }else{
             UniverseArt fallback=new UniverseArt(this,"PLUG-IN");
-            LinearLayout.LayoutParams imageParams=new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,dp(145));
-            imageParams.topMargin=dp(6);
-            imageParams.bottomMargin=dp(8);
-            panel.addView(fallback,imageParams);
+            artColumn.addView(fallback,new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
         }
+        TextView artworkCaption=new TextView(this);
+        artworkCaption.setText(artworkBitmap==null?"NO PLUG-IN ARTWORK FOUND":"PLUG-IN ARTWORK");
+        artworkCaption.setTextColor(0xFF8FAFC2);
+        artworkCaption.setTextSize(10);
+        artworkCaption.setGravity(Gravity.CENTER);
+        artworkCaption.setPadding(0,dp(6),0,0);
+        artColumn.addView(artworkCaption);
+
+        LinearLayout infoColumn=new LinearLayout(this);
+        infoColumn.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams infoColumnParams=new LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.MATCH_PARENT,1.18f);
+        content.addView(infoColumn,infoColumnParams);
 
         TextView descriptionLabel=new TextView(this);
-        descriptionLabel.setText("DESCRIPTION");
+        descriptionLabel.setText("WHAT'S INCLUDED");
         descriptionLabel.setTextColor(0xFF75DDFB);
         descriptionLabel.setTextSize(12);
         descriptionLabel.setTypeface(Typeface.DEFAULT_BOLD);
-        panel.addView(descriptionLabel);
+        infoColumn.addView(descriptionLabel);
         TextView descriptionView=new TextView(this);
         descriptionView.setText(description);
         descriptionView.setTextColor(0xFFEAF3FA);
         descriptionView.setTextSize(13);
         descriptionView.setLineSpacing(dp(2),1f);
-        descriptionView.setPadding(0,dp(4),0,dp(10));
-        panel.addView(descriptionView);
+        descriptionView.setPadding(0,dp(5),0,dp(12));
+        infoColumn.addView(descriptionView);
 
         StringBuilder details=new StringBuilder();
-        details.append("GAME EDITION  ").append(edition).append("\n");
-        details.append("STATUS  ").append(enabled?"ENABLED":"DISABLED").append("\n");
-        details.append("FILES  ").append(stats[0]).append("   •   .REZ FILES  ").append(stats[1]).append("\n");
-        details.append("SIZE  ").append(android.text.format.Formatter.formatShortFileSize(this,stats[2])).append("\n\n");
-        details.append("RESOURCE MAP CHECK\n").append(resourceReport).append("\n");
-        details.append("DOCUMENTATION HINTS (UNVERIFIED)\n");
+        details.append("GAME EDITION  ").append(edition).append("\\n");
+        details.append("STATUS  ").append(enabled?"ENABLED":"DISABLED").append("\\n");
+        details.append("FILES  ").append(stats[0]).append("   •   .REZ FILES  ").append(stats[1]).append("\\n");
+        details.append("SIZE  ").append(android.text.format.Formatter.formatShortFileSize(this,stats[2])).append("\\n\\n");
+        details.append("RESOURCE MAP CHECK\\n").append(resourceReport).append("\\n");
+        details.append("DOCUMENTATION HINTS (UNVERIFIED)\\n");
         if(hints.isEmpty())details.append("No clear dependency or conflict statements were found in the scanned documentation.");
-        else details.append(hints).append("\n\nThese statements come from plug-in documentation and are not confirmed compatibility results.");
+        else details.append(hints).append("\\n\\nThese statements come from plug-in documentation and are not confirmed compatibility results.");
+
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
         TextView detailsView=new TextView(this);
         detailsView.setText(details.toString());
         detailsView.setTextColor(0xFFB8CFDE);
         detailsView.setTextSize(12);
         detailsView.setLineSpacing(dp(3),1f);
-        detailsView.setPadding(0,dp(8),0,dp(8));
-
-        ScrollView scroll=new ScrollView(this);
-        scroll.setFillViewport(false);
+        detailsView.setPadding(0,dp(8),dp(4),dp(8));
         scroll.addView(detailsView,new ScrollView.LayoutParams(
             ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
-        LinearLayout.LayoutParams scrollParams=new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
-        scrollParams.topMargin=dp(4);
-        panel.addView(scroll,scrollParams);
+        infoColumn.addView(scroll,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
 
         Button close=new Button(this);
         close.setText("BACK TO PLUG-IN DETAILS");
@@ -1072,12 +1093,13 @@ public final class ImportActivity extends Activity {
         close.setOnClickListener(v->{dialog.dismiss();showPluginActions(edition,plugin);});
         dialog.setView(panel);
         dialog.setCanceledOnTouchOutside(false);
-        dialog.setOnCancelListener(d->showPluginActions(edition,plugin));
+        // Deliberately do not reopen the actions menu from OnCancel: Android Back
+        // should simply dismiss this screen, avoiding the repeated-popup behaviour.
         dialog.show();
         if(dialog.getWindow()!=null){
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            int maxWidth=Math.min(getResources().getDisplayMetrics().widthPixels-dp(40),dp(560));
-            int maxHeight=(int)(getResources().getDisplayMetrics().heightPixels*.82f);
+            int maxWidth=(int)(getResources().getDisplayMetrics().widthPixels*.92f);
+            int maxHeight=(int)(getResources().getDisplayMetrics().heightPixels*.84f);
             dialog.getWindow().setLayout(maxWidth,maxHeight);
         }
     }

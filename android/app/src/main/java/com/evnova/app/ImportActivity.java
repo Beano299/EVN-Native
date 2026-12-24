@@ -1295,8 +1295,8 @@ public final class ImportActivity extends Activity {
         String decoded=out.toString().replace('\u0000',' ').replace('\r','\n');
         return decoded.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]"," ")
             .replaceAll("[ \\t]+"," ")
-            .replaceAll(" *\\n *","\\n")
-            .replaceAll("\\n{3,}","\\n\\n").trim();
+            .replaceAll(" *\\n *","\n")
+            .replaceAll("\\n{3,}","\n\n").trim();
     }
 
     private static final class RtfState{
@@ -1407,8 +1407,8 @@ public final class ImportActivity extends Activity {
                     .replaceAll("\\s+"," ").trim();
                 // Never show an undecoded RTF control stream as plug-in prose.
                 String probe=content.toLowerCase(Locale.ROOT);
-                if(probe.contains("{\\\\rtf")||probe.contains("\\\\ansicpg")
-                        ||probe.contains("\\\\fonttbl")||probe.contains("\\\\colortbl"))content="";
+                if(probe.contains("{\\rtf")||probe.contains("\\ansicpg")
+                        ||probe.contains("\\fonttbl")||probe.contains("\\colortbl"))content="";
                 if(!content.isEmpty()){
                     if(docs.length()>0)docs.append(" ");
                     docs.append(content.substring(0,Math.min(content.length(),12000-docs.length())));

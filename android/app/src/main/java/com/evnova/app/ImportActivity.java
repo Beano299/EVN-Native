@@ -1225,7 +1225,12 @@ public final class ImportActivity extends Activity {
             }
             if(c!='\\'){
                 if(fallback>0){fallback--;continue;}
-                if(!state.skip)out.append(c);
+                if(!state.skip){
+                    // RTF bytes are not Unicode text. Decode high bytes using the
+                    // document's declared Windows-1252 or MacRoman code page.
+                    if(c<=0x7f)out.append(c);
+                    else out.append(decodeRtfByte(c&0xff,state.codePage));
+                }
                 state.groupStart=false;
                 continue;
             }

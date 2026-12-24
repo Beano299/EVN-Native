@@ -155,6 +155,7 @@ jobs:
 # Rebuild trigger: launcher cover fit, panel foreground frame, Classic Revisited and maps settings.
 # Rebuild trigger: fix rounded launcher image clipping, Classic cover fallback, and scrollable settings submenu.
 # Rebuild trigger: include corrected supplied Classic cover artwork.
+# Rebuild trigger: decode plug-in RTF literal bytes using MacRoman/Windows-1252 and render .rez PICT artwork.
 # Rebuild trigger: fixed blue-panel inner scrolling and compact landscape sizing.
 # Rebuild trigger: fixed blue frames around gamepad/control settings and visible rEV cover title.
 

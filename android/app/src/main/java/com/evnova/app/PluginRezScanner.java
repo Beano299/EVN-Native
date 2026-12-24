@@ -38,49 +38,44 @@ final class PluginRezScanner {
 
     static String report(File pluginsRoot, List<String> loadOrder, String selectedPlugin) {
         if (loadOrder == null || !loadOrder.contains(selectedPlugin)) {
-            return "This plug-in is disabled, so it is not included in the active resource scan.";
+            return "This plug-in is disabled, so it is not included in the active resource check.";
         }
         Scan scan = scanEnabled(pluginsRoot, loadOrder);
-        StringBuilder out = new StringBuilder();
-        out.append("RESOURCE OVERLAPS INVOLVING THIS PLUG-IN\n");
-        int shown = 0;
-        for (Map.Entry<String, LinkedHashMap<String, String>> entry : scan.owners.entrySet()) {
-            LinkedHashMap<String, String> owners = entry.getValue();
-            if (owners.size() < 2 || !owners.containsKey(selectedPlugin)) continue;
-            if (shown++ >= 30) break;
-            out.append("• ").append(entry.getKey()).append(" — ");
-            boolean first = true;
-            for (String owner : owners.values()) {
-                if (!first) out.append("; ");
-                out.append(owner);
-                first = false;
+        LinkedHashSet<String> related = new LinkedHashSet<>();
+        for (LinkedHashMap<String, String> owners : scan.owners.values()) {
+            if (owners.size() > 1 && owners.containsKey(selectedPlugin)) {
+                for (String owner : owners.keySet()) {
+                    if (!owner.equals(selectedPlugin)) related.add(owner);
+                }
             }
-            out.append('\n');
         }
-        if (shown == 0) {
-            out.append("No duplicate resource type/ID pairs involving this enabled plug-in were found in the scanned .rez maps.\n");
-        } else if (shown > 30) {
-            out.append("Further overlaps omitted from this summary.\n");
+        StringBuilder out = new StringBuilder();
+        out.append("RESOURCE CHECK\n\n");
+        if (related.isEmpty()) {
+            out.append("No shared game resources were found for this plug-in in the files that could be checked.\n");
+        } else {
+            out.append("This plug-in shares game resources with:\n");
+            for (String name : related) out.append("• ").append(name).append('\n');
+            out.append("\nThis may cause a compatibility issue, but does not mean the game will fail.\n");
+            out.append("If you notice problems, try disabling one of the listed plug-ins.\n");
         }
-        appendScanStatus(out, scan);
+        if (scan.limited || !scan.unreadable.isEmpty()) {
+            out.append("\nSome files could not be checked, so this result may be incomplete.\n");
+        }
         return out.toString();
     }
 
-    /** Aggregate resource overlaps between every pair of enabled Nova plug-ins. */
+    /** Simple, user-facing summary of overlaps between enabled plug-ins. */
     static String conflictReport(File pluginsRoot, List<String> loadOrder) {
         Scan scan = scanEnabled(pluginsRoot, loadOrder);
-        Map<String, List<String>> pairs = new LinkedHashMap<>();
-        for (Map.Entry<String, LinkedHashMap<String, String>> entry : scan.owners.entrySet()) {
-            List<String> owners = new ArrayList<>(entry.getValue().keySet());
-            for (int i = 0; i < owners.size(); i++) {
-                for (int j = i + 1; j < owners.size(); j++) {
-                    String pair = owners.get(i) + "  ↔  " + owners.get(j);
-                    List<String> keys = pairs.get(pair);
-                    if (keys == null) {
-                        keys = new ArrayList<>();
-                        pairs.put(pair, keys);
-                    }
-                    keys.add(entry.getKey());
+        Map<String, Integer> pairs = new LinkedHashMap<>();
+        for (LinkedHashMap<String, String> owners : scan.owners.values()) {
+            List<String> names = new ArrayList<>(owners.keySet());
+            for (int i = 0; i < names.size(); i++) {
+                for (int j = i + 1; j < names.size(); j++) {
+                    String pair = names.get(i) + "  ↔  " + names.get(j);
+                    Integer count = pairs.get(pair);
+                    pairs.put(pair, count == null ? 1 : count + 1);
                 }
             }
         }
@@ -88,28 +83,26 @@ final class PluginRezScanner {
         if (pairs.isEmpty()) {
             if (scan.limited || !scan.unreadable.isEmpty()) {
                 out.append("RESOURCE SCAN INCOMPLETE\n\n");
-                out.append("The scanner could not verify every enabled .rez file, so absence of conflicts cannot be confirmed.\n");
+                out.append("Some plug-in files could not be checked. We cannot confirm that all enabled plug-ins are conflict-free.\n");
             } else {
                 out.append("NO RESOURCE OVERLAPS DETECTED\n\n");
-                out.append("No duplicate resource type/ID pairs were found between the enabled plug-ins that could be scanned.\n");
+                out.append("No shared game resources were found between the enabled plug-ins that could be checked.\n");
             }
         } else {
             out.append("DETECTED RESOURCE OVERLAPS\n\n");
-            int shownPairs = 0;
-            for (Map.Entry<String, List<String>> pair : pairs.entrySet()) {
-                if (shownPairs++ >= 20) break;
-                out.append(pair.getKey()).append("\n");
-                out.append("  ").append(pair.getValue().size()).append(" shared resource type/ID pair(s)\n");
-                for (int i = 0; i < pair.getValue().size() && i < 8; i++) {
-                    out.append("  • ").append(pair.getValue().get(i)).append('\n');
-                }
-                if (pair.getValue().size() > 8) out.append("  • Additional shared resources omitted.\n");
-                out.append('\n');
+            out.append("These plug-ins share game resources and may not work as expected together:\n\n");
+            int shown = 0;
+            for (Map.Entry<String, Integer> pair : pairs.entrySet()) {
+                if (shown++ >= 10) break;
+                out.append("• ").append(pair.getKey()).append('\n');
             }
-            if (shownPairs > 20) out.append("Further plug-in pairs omitted.\n");
+            if (pairs.size() > 10) out.append("• More possible overlaps were found.\n");
+            out.append("\nWhat to do: If you experience problems, try disabling one of the listed plug-ins.\n");
         }
-        appendScanStatus(out, scan);
-        out.append("\nA shared resource type/ID confirms an overlap between the listed plug-ins. It is a potential compatibility issue, not proof of a runtime failure; actual engine override precedence is not verified.");
+        if (scan.limited || !scan.unreadable.isEmpty()) {
+            out.append("\nSome files could not be checked, so this result may be incomplete.\n");
+        }
+        out.append("\nA shared resource is a warning, not proof that a plug-in will cause a game problem. The scanner cannot determine which plug-in takes priority.");
         return out.toString();
     }
 

@@ -54,9 +54,11 @@ if [[ "${EVN_SKIP_GAME_TRANSLATION:-0}" != "1" ]]; then
         --out generated/pilot-trace \
         --functions 0x004CB260,0x004EEF30,0x004EEFC0,0x004F0FB0,0x004F1000,0x00500180,0x005072A0,0x00508510,0x005278D0,0x00527930,0x00527BD0,0x00527C30,0x00527D40,0x00527F10,0x00527FD0,0x00528070,0x00528120,0x00528130,0x00528160,0x00486880,0x004AB8D0,0x004BC5C0 \
         --patches meta/EV_Nova.ce-r4.patches.json
-    echo "--- Original pilot-loading C translation ---"
-    cat generated/pilot-trace/funcs_*.c
-    echo "--- End pilot-loading C translation ---"
+    if [[ "${EVN_DUMP_PILOT_TRACE:-0}" == "1" ]]; then
+        echo "--- Original pilot-loading C translation ---"
+        cat generated/pilot-trace/funcs_*.c
+        echo "--- End pilot-loading C translation ---"
+    fi
 fi
 
 echo "Building the Android ARM64 plug-in artwork decoder..."

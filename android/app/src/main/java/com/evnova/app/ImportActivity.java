@@ -702,39 +702,65 @@ public final class ImportActivity extends Activity {
     }
 
     /** A dedicated, discoverable view of the saved enabled plug-in order. */
+    /** Shows measured resource overlaps separately from unverified documentation hints. */
     private void showPluginConflictReport(String edition){
         File pluginsRoot=new File(editionFolder(edition),"Plugins");
         java.util.ArrayList<String> order=readPluginOrder(edition);
-        java.util.List<String> conflicts=PluginRezScanner.conflictingPlugins(pluginsRoot,order);
+        java.util.List<String> overlaps=PluginRezScanner.conflictingPlugins(pluginsRoot,order);
         String scanReport=PluginRezScanner.conflictReport(pluginsRoot,order);
         java.util.ArrayList<String> labels=new java.util.ArrayList<>();
         java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
-        if(!conflicts.isEmpty()){
-            labels.add("CONFLICT FOUND");
-            actions.add(null);
-            labels.add("These enabled plug-ins share game resources. Disable one to avoid the conflict:");
-            actions.add(null);
-            for(String plugin:conflicts){
-                labels.add("DISABLE  "+plugin);
-                actions.add(()->disablePluginFromConflict(edition,plugin));
+
+        if(!overlaps.isEmpty()){
+            labels.add("DETECTED RESOURCE OVERLAPS"); actions.add(null);
+            labels.add("The scanner found matching resource type/ID pairs in enabled plug-ins. The overlap is confirmed, but a runtime compatibility failure is not: engine override precedence has not been verified."); actions.add(null);
+            for(String line:scanReport.split("\n")){
+                String item=line.trim();
+                if(!item.isEmpty()&&!item.equals("DETECTED RESOURCE OVERLAPS")){labels.add(item);actions.add(null);}
             }
         }else if(scanReport.startsWith("RESOURCE SCAN INCOMPLETE")){
-            labels.add("COULD NOT CHECK EVERY PLUG-IN");
-            actions.add(null);
-            labels.add("Some .rez files could not be checked. The scan cannot confirm that everything is conflict-free.");
-            actions.add(null);
+            labels.add("POSSIBLE RESOURCE ISSUES — SCAN INCOMPLETE"); actions.add(null);
+            labels.add("Some enabled .rez files could not be checked. No overlap was confirmed, but this incomplete scan cannot establish that the plug-ins are conflict-free."); actions.add(null);
+            for(String line:scanReport.split("\n")){
+                String item=line.trim();
+                if(!item.isEmpty()&&!item.equals("RESOURCE SCAN INCOMPLETE")){labels.add(item);actions.add(null);}
+            }
         }else{
-            labels.add("NO CONFLICTS FOUND");
-            actions.add(null);
-            labels.add("No shared game resources were found between the enabled plug-ins.");
-            actions.add(null);
+            labels.add("NO RESOURCE OVERLAPS DETECTED"); actions.add(null);
+            labels.add("No duplicate resource type/ID pairs were found in the enabled .rez files that could be scanned. This does not assess undocumented dependencies or every possible runtime interaction."); actions.add(null);
         }
-        labels.add("Refresh conflict check");
-        actions.add(()->showPluginConflictReport(edition));
-        labels.add("Back");
-        actions.add(()->showPluginManager(edition));
-        showStyledMenu("RESOURCE CONFLICT CHECK — "+edition.toUpperCase(Locale.ROOT),
-            labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
+
+        java.util.LinkedHashSet<String> documentationNotes=new java.util.LinkedHashSet<>();
+        for(String plugin:order){
+            long[] stats={0,0,0};
+            StringBuilder docs=new StringBuilder();
+            collectPluginInfo(new File(pluginsRoot,plugin),stats,docs);
+            String hints=pluginDependencyHints(docs.toString());
+            if(!hints.isEmpty()){
+                for(String hint:hints.split("\n"))
+                    documentationNotes.add(plugin+": "+hint.replaceFirst("^[•*]\\s*",""));
+            }
+        }
+        labels.add("DOCUMENTATION NOTES — UNVERIFIED"); actions.add(null);
+        if(documentationNotes.isEmpty()){
+            labels.add("No explicit dependency or incompatibility statements were found in the enabled plug-ins' scanned documentation."); actions.add(null);
+        }else{
+            labels.add("These statements were extracted from plug-in documentation and are not verified compatibility results:"); actions.add(null);
+            for(String note:documentationNotes){labels.add(note);actions.add(null);}
+        }
+
+        int infoCount=labels.size();
+        if(!overlaps.isEmpty()){
+            labels.add("MANUALLY DISABLE A PLUG-IN"); actions.add(null);
+            for(String plugin:overlaps){
+                labels.add("Disable "+plugin);
+                actions.add(()->disablePluginFromConflict(edition,plugin));
+            }
+        }
+        labels.add("Refresh compatibility check"); actions.add(()->showPluginConflictReport(edition));
+        labels.add("Back"); actions.add(()->showPluginManager(edition));
+        showPluginInstructionMenu("COMPATIBILITY CHECK — "+edition.toUpperCase(Locale.ROOT),
+            labels.toArray(new String[0]),actions.toArray(new Runnable[0]),infoCount);
     }
 
     private void disablePluginFromConflict(String edition,String plugin){
@@ -806,7 +832,7 @@ public final class ImportActivity extends Activity {
                 next.add(plugin);
                 String conflictReport=PluginRezScanner.conflictReport(
                     new File(editionFolder(edition),"Plugins"),next);
-                if(conflictReport.startsWith("RESOURCE CONFLICTS FOUND")||conflictReport.startsWith("RESOURCE SCAN INCOMPLETE")){
+                if(conflictReport.startsWith("DETECTED RESOURCE OVERLAPS")||conflictReport.startsWith("RESOURCE SCAN INCOMPLETE")){
                     java.util.List<String> conflicts=PluginRezScanner.conflictingPlugins(
                         new File(editionFolder(edition),"Plugins"),next);
                     String message;
@@ -816,9 +842,9 @@ public final class ImportActivity extends Activity {
                             if(names.length()>0)names.append(" and ");
                             names.append(name);
                         }
-                        message="Conflict detected. "+names+" share game resources.\n\nKeep this plug-in disabled and disable one of the others, or enable it anyway?";
+                        message="A resource overlap was detected: "+names+" share one or more resource type/ID pairs. This may affect compatibility, but a runtime failure is not confirmed.\n\nKeep this plug-in disabled, or enable it anyway?";
                     }else{
-                        message="The plug-in files could not all be checked. A conflict may be present.\n\nKeep it disabled, or enable it anyway?";
+                        message="The resource scan was incomplete, so a possible overlap cannot be ruled out.\n\nKeep this plug-in disabled, or enable it anyway?";
                     }
                     showPluginPrompt("PLUG-IN CONFLICT",
                         message,"KEEP DISABLED","ENABLE ANYWAY",

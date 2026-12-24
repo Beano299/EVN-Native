@@ -2059,31 +2059,110 @@ public final class ImportActivity extends Activity {
     }
 
 
+    /** Display numbered ZIP/install guidance as one information panel, not separate button-like rows. */
+    private void showPluginInstructionMenu(String heading,String[] labels,Runnable[] actions,int infoCount){
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18),dp(14),dp(18),dp(14));
+        panel.setBackground(panelBackground(0xFF071A2D));
+        TextView title=new TextView(this);
+        title.setText(heading);
+        title.setTextColor(0xFF75DDFB);
+        title.setTextSize(17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0,0,0,dp(12));
+        panel.addView(title,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(42)));
+
+        LinearLayout body=new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout information=new LinearLayout(this);
+        information.setOrientation(LinearLayout.VERTICAL);
+        information.setPadding(dp(14),dp(8),dp(14),dp(8));
+        information.setBackground(panelBackground(0xFF103653));
+        for(int i=0;i<Math.min(infoCount,labels.length);i++){
+            TextView point=new TextView(this);
+            point.setText(labels[i]);
+            point.setTextColor(0xFFEAF3FA);
+            point.setTextSize(14);
+            point.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+            point.setPadding(0,dp(6),0,dp(6));
+            point.setLineSpacing(dp(2),1f);
+            information.addView(point,new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        body.addView(information,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        AlertDialog dialog=new AlertDialog.Builder(this).create();
+        for(int i=infoCount;i<labels.length;i++){
+            final int index=i;
+            if(actions[i]==null)continue;
+            Button action=new Button(this);
+            action.setText(labels[i]);
+            action.setAllCaps(false);
+            action.setTextColor(Color.WHITE);
+            action.setTextSize(14);
+            action.setGravity(Gravity.CENTER);
+            action.setBackground(panelBackground(i==labels.length-1?0xFF263F57:0xFF174D72));
+            LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,dp(46));
+            actionParams.topMargin=dp(7);
+            body.addView(action,actionParams);
+            action.setOnClickListener(v->{dialog.dismiss();actions[index].run();});
+        }
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.addView(body,new ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
+        panel.addView(scroll,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
+
+        int screenHeight=getResources().getDisplayMetrics().heightPixels;
+        int maxHeight=(int)(screenHeight*0.78f);
+        int contentHeight=dp(12);
+        for(int i=0;i<Math.min(infoCount,labels.length);i++)contentHeight+=menuItemHeight(labels[i]);
+        contentHeight+=dp(Math.max(0,infoCount-1)*3);
+        for(int i=infoCount;i<labels.length;i++)if(actions[i]!=null)contentHeight+=dp(53);
+        int panelHeight=Math.min(maxHeight,dp(14+42+14)+contentHeight);
+        dialog.setView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(
+                Math.min(getResources().getDisplayMetrics().widthPixels-dp(48),dp(560)),
+                panelHeight);
+        }
+    }
+
     private void showPluginInspection(Uri uri,PluginZipInspector.Result result){
         if(result.scenarioPackage){
             String name=result.scenarioName==null||result.scenarioName.isEmpty()?"This archive":result.scenarioName;
-            showStyledMenu("COMPLETE GAME SCENARIO",
+            showPluginInstructionMenu("COMPLETE GAME SCENARIO",
                 new String[]{
                     "1. Archive: "+name,
                     "2. This is a complete EV Nova-engine scenario package, not an ordinary plug-in.",
                     "3. Import it using the EV Classic or EV Override edition importer.",
                     "4. Evidence: "+shortPluginEvidence(result.evidence),
                     "5. Back to Plug-in Manager"},
-                new Runnable[]{null,null,null,null,()->showPluginHome()});
+                new Runnable[]{null,null,null,null,()->showPluginHome()},4);
             return;
         }
         if(result.rezFiles==0){
-            showStyledMenu("ZIP INSPECTION — NOT A PLUG-IN",
+            showPluginInstructionMenu("ZIP INSPECTION — NOT A PLUG-IN",
                 new String[]{
                     "1. Result: no .rez resource files were found.",
                     "2. This archive cannot be installed as an Escape Velocity plug-in.",
                     "3. Inspection evidence: "+shortPluginEvidence(result.evidence),
                     "4. Back to Plug-in Manager"},
-                new Runnable[]{null,null,null,()->showPluginHome()});
+                new Runnable[]{null,null,null,()->showPluginHome()},3);
             return;
         }
         String target=result.isKnown()?result.edition:"Not identified — choose manually";
-        showStyledMenu("PLUG-IN ZIP INSPECTION",
+        showPluginInstructionMenu("PLUG-IN ZIP INSPECTION",
             new String[]{
                 "1. Detected game: "+target,
                 "2. Detection confidence: "+result.confidence,
@@ -2096,7 +2175,7 @@ public final class ImportActivity extends Activity {
             new Runnable[]{
                 null,null,null,null,null,null,
                 ()->{if(result.isKnown())confirmPluginInstall(uri,result.edition,result.confidence);else choosePluginTarget(uri);},
-                ()->showPluginHome()});
+                ()->showPluginHome()},6);
     }
 
     private String shortPluginEvidence(String evidence){
@@ -2130,7 +2209,7 @@ public final class ImportActivity extends Activity {
                 ()->showPluginHome()});
     }
     private void confirmPluginInstall(Uri uri,String edition,String confidence){
-        showStyledMenu("INSTALL PLUG-IN",
+        showPluginInstructionMenu("INSTALL PLUG-IN",
             new String[]{
                 "1. Target game: "+edition,
                 "2. Detection: "+confidence,
@@ -2180,7 +2259,7 @@ public final class ImportActivity extends Activity {
                         }
                     },"EVNova-Plugin-Install").start();
                 },
-                ()->showPluginHome()});
+                ()->showPluginHome()},4);
     }
 
     /** Fingerprint the complete set of .rez payloads, independent of ZIP filename or wrapper folder. */

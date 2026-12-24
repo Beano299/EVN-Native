@@ -915,12 +915,18 @@ public final class ImportActivity extends Activity {
     private void uninstallPlugin(String edition,String plugin){
         try{
             File pluginsFolder=new File(editionFolder(edition),"Plugins").getCanonicalFile();
-            File target=new File(pluginsFolder,plugin).getCanonicalFile();
+            File selected=new File(pluginsFolder,plugin);
+            // Check the original directory entry before canonicalisation: canonical
+            // paths resolve symlinks and would otherwise hide a symlinked plug-in.
+            if(java.nio.file.Files.isSymbolicLink(selected.toPath())){
+                throw new Exception("The selected plug-in is a symbolic link; deletion was stopped.");
+            }
+            File target=selected.getCanonicalFile();
             boolean directChild=pluginsFolder.equals(target.getParentFile());
             boolean supportedEntry=target.isDirectory()
                 ||target.isFile()&&target.getName().toLowerCase(Locale.ROOT).endsWith(".rez");
             if(!pluginsFolder.isDirectory()||!directChild||!supportedEntry
-                ||!target.exists()||java.nio.file.Files.isSymbolicLink(target.toPath())){
+                ||!target.exists()){
                 throw new Exception("The selected plug-in entry could not be verified.");
             }
             java.util.ArrayList<String> next=readPluginOrder(edition);
@@ -938,6 +944,9 @@ public final class ImportActivity extends Activity {
     }
 
     private void deletePluginTree(File file,File root)throws Exception{
+        // Never follow links while recursively deleting an imported archive.
+        if(java.nio.file.Files.isSymbolicLink(file.toPath()))
+            throw new Exception("A symbolic link was found inside the plug-in; deletion was stopped.");
         String rootPath=root.getCanonicalPath();
         String filePath=file.getCanonicalPath();
         if(!filePath.equals(rootPath)&&!filePath.startsWith(rootPath+File.separator))

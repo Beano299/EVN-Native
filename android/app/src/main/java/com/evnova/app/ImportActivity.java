@@ -1985,16 +1985,16 @@ public final class ImportActivity extends Activity {
                     new Thread(()->{
                         try{
                             String result=installPluginZip(uri,edition);
-                            if(result.startsWith("INSTALL_REVIEW\\n")){
-                                String details=result.substring("INSTALL_REVIEW\\n".length());
-                                int split=details.indexOf('\\n');
+                            if(result.startsWith("INSTALL_REVIEW\n")){
+                                String details=result.substring("INSTALL_REVIEW\n".length());
+                                int split=details.indexOf('\n');
                                 String plugin=split<0?details:details.substring(0,split);
                                 String report=split<0?"":details.substring(split+1);
                                 runOnUiThread(()->{
                                     boolean incomplete=report.startsWith("RESOURCE SCAN INCOMPLETE");
                                     String message=incomplete
-                                        ?"The plug-in was copied but could not be fully checked against the enabled plug-ins. It has been left disabled.\\n\\n"+report+"\\n\\nKeep it disabled, or enable it anyway?"
-                                        :"The plug-in was copied, but overlapping game resources were detected. It has been left disabled.\\n\\n"+report+"\\n\\nKeep it disabled, or enable it anyway?";
+                                        ?"The plug-in was copied but could not be fully checked against the enabled plug-ins. It has been left disabled.\n\n"+report+"\n\nKeep it disabled, or enable it anyway?"
+                                        :"The plug-in was copied, but overlapping game resources were detected. It has been left disabled.\n\n"+report+"\n\nKeep it disabled, or enable it anyway?";
                                     showPluginPrompt("AUTOMATIC PLUG-IN CONFLICT CHECK",message,
                                         "KEEP DISABLED","ENABLE ANYWAY",
                                         ()->showPluginManager(edition),
@@ -2095,7 +2095,7 @@ public final class ImportActivity extends Activity {
                     ||automaticReport.startsWith("RESOURCE SCAN INCOMPLETE")){
                 // Do not silently activate a plug-in that conflicts or could not be fully scanned.
                 // The install screen will present the report and let the user explicitly opt in.
-                return "INSTALL_REVIEW\\n"+destination.getName()+"\\n"+automaticReport;
+                return "INSTALL_REVIEW\n"+destination.getName()+"\n"+automaticReport;
             }
             try{enablePluginForEdition(edition,destination.getName());}
             catch(Exception e){deleteTree(destination);throw e;}

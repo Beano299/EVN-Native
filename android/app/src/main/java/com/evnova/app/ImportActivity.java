@@ -650,9 +650,37 @@ public final class ImportActivity extends Activity {
         return names;
     }
 
+    private java.util.ArrayList<String> missingEnabledPlugins(String edition,java.util.List<String> installed){
+        java.util.ArrayList<String> missing=new java.util.ArrayList<>();
+        for(String name:readPluginOrder(edition))if(!installed.contains(name))missing.add(name);
+        return missing;
+    }
+
+    private void confirmRemoveMissingPluginEntries(String edition,java.util.List<String> expectedMissing){
+        if(expectedMissing==null||expectedMissing.isEmpty()){showPluginManager(edition);return;}
+        StringBuilder message=new StringBuilder("These entries are enabled in saved settings but their plug-in files are missing. This only cleans the saved list; it does not delete files.\\n\\n");
+        for(String name:expectedMissing)message.append("• ").append(name).append('\\n');
+        message.append("\\nRemove these missing entries?");
+        showPluginPrompt("CLEAN MISSING PLUG-IN ENTRIES",message.toString(),"CANCEL","REMOVE ENTRIES",
+            ()->showPluginManager(edition),()->{
+                try{
+                    java.util.ArrayList<String> installedNow=installedPluginNames(edition);
+                    java.util.ArrayList<String> current=readPluginOrder(edition);
+                    java.util.ArrayList<String> missingNow=missingEnabledPlugins(edition,installedNow);
+                    if(!missingNow.equals(expectedMissing)){
+                        showPluginPrompt("PLUG-IN LIST CHANGED","The saved list or installed files changed while this confirmation was open. Nothing was removed. Review the manager again.",null,"OK",()->showPluginManager(edition),()->showPluginManager(edition));
+                        return;
+                    }
+                    current.removeAll(expectedMissing);
+                    writePluginOrder(edition,current);
+                    showPluginManager(edition);
+                }catch(Exception e){pluginManagerError(edition,e);}
+            });
+    }
+
     private void showPluginManager(String edition){
         java.util.ArrayList<String> installed=installedPluginNames(edition);
-        java.util.ArrayList<String> enabled=readPluginOrder(edition);
+        java.util.ArrayList<String> enabled=readPluginOrder(edition);\n        java.util.ArrayList<String> missing=missingEnabledPlugins(edition,installed);\n        int installedEnabled=enabled.size()-missing.size();
         java.util.ArrayList<String> displayOrder=new java.util.ArrayList<>();
 
         // Show enabled plug-ins in their actual saved load order first. The old
@@ -665,7 +693,7 @@ public final class ImportActivity extends Activity {
 
         java.util.ArrayList<String> labels=new java.util.ArrayList<>();
         java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
-        labels.add("MANAGE LOAD ORDER — "+enabled.size()+" ENABLED");
+        labels.add("MANAGE LOAD ORDER — "+installedEnabled+" ENABLED");
         actions.add(()->showPluginLoadOrder(edition));
         int position=0;
         for(String name:displayOrder){
@@ -674,6 +702,11 @@ public final class ImportActivity extends Activity {
             final String selected=name;
             labels.add(on?(position+".  "+name+"   ENABLED"):"—  "+name+"   DISABLED");
             actions.add(()->showPluginActions(edition,selected));
+        }
+        if(!missing.isEmpty()){
+            labels.add("MISSING FROM STORAGE — "+missing.size()+" SAVED ENTRY/ENTRIES");actions.add(null);
+            for(String name:missing){labels.add("⚠  "+name+"   FILES MISSING");actions.add(null);}
+            labels.add("Clean missing plug-in entries");actions.add(()->confirmRemoveMissingPluginEntries(edition,missing));
         }
         if(installed.isEmpty()){
             labels.add("No plug-ins installed");
@@ -774,7 +807,7 @@ public final class ImportActivity extends Activity {
 
     private void showPluginLoadOrder(String edition){
         java.util.ArrayList<String> order=readPluginOrder(edition);
-        java.util.ArrayList<String> installed=installedPluginNames(edition);
+        java.util.ArrayList<String> installed=installedPluginNames(edition);\n        java.util.ArrayList<String> missing=missingEnabledPlugins(edition,installed);
         java.util.ArrayList<String> labels=new java.util.ArrayList<>();
         java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
         labels.add("TOP OF LIST LOADS FIRST");
@@ -789,6 +822,11 @@ public final class ImportActivity extends Activity {
                 labels.add((i+1)+".  "+name+"   ENABLED");
                 actions.add(()->showPluginActions(edition,selected));
             }
+        }
+        if(!missing.isEmpty()){
+            labels.add("MISSING FROM STORAGE — NOT LOADABLE");actions.add(null);
+            for(String name:missing){labels.add("⚠  "+name+"   FILES MISSING");actions.add(null);}
+            labels.add("Clean missing plug-in entries");actions.add(()->confirmRemoveMissingPluginEntries(edition,missing));
         }
         java.util.ArrayList<String> disabled=new java.util.ArrayList<>();
         for(String name:installed)if(!order.contains(name))disabled.add(name);

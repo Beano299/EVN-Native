@@ -936,9 +936,15 @@ public final class ImportActivity extends Activity {
             deletePluginTree(target,target);
             showPluginManager(edition);
         }catch(Exception e){
+            boolean safelyDisabled=false;
+            try{safelyDisabled=!readPluginOrder(edition).contains(plugin);}
+            catch(Exception ignored){}
+            String status=safelyDisabled
+                ?"The plug-in has been removed from the enabled load order, but some files may remain."
+                :"The enabled load order could not be verified or changed. No further deletion was attempted.";
             showPluginPrompt("UNINSTALL INCOMPLETE",
                 "The plug-in could not be fully uninstalled: "+e.getMessage()
-                    +"\n\nIf it is still installed, it has been removed from the enabled load order.",
+                    +"\n\n"+status,
                 null,"OK",null,()->showPluginManager(edition));
         }
     }
@@ -1042,7 +1048,7 @@ public final class ImportActivity extends Activity {
         content.addView(infoColumn,infoColumnParams);
 
         TextView descriptionLabel=new TextView(this);
-        descriptionLabel.setText("WHAT'S INCLUDED");
+        descriptionLabel.setText("DESCRIPTION");
         descriptionLabel.setTextColor(0xFF75DDFB);
         descriptionLabel.setTextSize(12);
         descriptionLabel.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1060,8 +1066,8 @@ public final class ImportActivity extends Activity {
         details.append("STATUS  ").append(enabled?"ENABLED":"DISABLED").append("\n");
         details.append("FILES  ").append(stats[0]).append("   •   .REZ FILES  ").append(stats[1]).append("\n");
         details.append("SIZE  ").append(android.text.format.Formatter.formatShortFileSize(this,stats[2])).append("\n\n");
-        details.append("RESOURCE MAP CHECK\n").append(resourceReport).append("\n");
-        details.append("DOCUMENTATION HINTS (UNVERIFIED)\n");
+        details.append("AUTOMATED RESOURCE CHECK\n").append(resourceReport).append("\n");
+        details.append("DOCUMENTATION NOTES (UNVERIFIED)\n");
         if(hints.isEmpty())details.append("No clear dependency or conflict statements were found in the scanned documentation.");
         else details.append(hints).append("\n\nThese statements come from plug-in documentation and are not confirmed compatibility results.");
 

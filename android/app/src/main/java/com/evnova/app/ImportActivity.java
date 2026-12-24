@@ -1572,10 +1572,10 @@ public final class ImportActivity extends Activity {
 
         String neighbour=order.get(to);
         String direction=delta<0?"earlier":"later";
-        String message="Move "+plugin+" "+direction+" in the saved load order?\\n\\n"
-            +"Current position: "+(at+1)+"\\n"
-            +"New position: "+(to+1)+"\\n"
-            +"The adjacent plug-in is: "+neighbour+"\\n"
+        String message="Move "+plugin+" "+direction+" in the saved load order?\n\n"
+            +"Current position: "+(at+1)+"\n"
+            +"New position: "+(to+1)+"\n"
+            +"The adjacent plug-in is: "+neighbour+"\n"
             +"This changes the saved list position only. Actual engine resource-override precedence is not verified by this tool.";
         showPluginPrompt("REVIEW LOAD-ORDER CHANGE",message,
             "CANCEL","CONFIRM MOVE",

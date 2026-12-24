@@ -1343,6 +1343,24 @@ mod tests {
         d
     }
 
+    #[test]
+    fn colour_pixpat_is_skipped_before_later_picture_drawing() {
+        let mut d = picture(2, 2);
+        d.extend([0x00, 0x12]); // BkPixPat
+        d.extend(2u16.to_be_bytes()); // dither pattern
+        d.extend([0xFF; 8]); // legacy monochrome fallback
+        d.extend([0x00, 0x00, 0x00, 0x00, 0x00, 0x00]); // RGBColor
+        d.extend([0x00, 0x1A]); // RGBFgColor
+        d.extend([0xFF, 0x00, 0x00, 0x00, 0x00, 0x00]);
+        d.extend([0x00, 0x51]); // paintRect
+        for v in [0i16, 0, 2, 2] {
+            d.extend(v.to_be_bytes());
+        }
+        d.extend([0x00, 0xFF]); // endPic
+        let img = pict(&d).unwrap();
+        assert_eq!(img.at(0, 0), [255, 0, 0, 255]);
+    }
+
     /// A mask drawn the way some plug-ins' are: the coordinates moved, an oval painted in the
     /// background colour, and a rectangle framed around it.
     #[test]

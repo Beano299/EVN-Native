@@ -659,7 +659,7 @@ public final class ImportActivity extends Activity {
     private void confirmRemoveMissingPluginEntries(String edition,java.util.List<String> expectedMissing){
         if(expectedMissing==null||expectedMissing.isEmpty()){showPluginManager(edition);return;}
         StringBuilder message=new StringBuilder("These entries are enabled in saved settings but their plug-in files are missing. This only cleans the saved list; it does not delete files.\\n\\n");
-        for(String name:expectedMissing)message.append("• ").append(name).append('\\n');
+        for(String name:expectedMissing)message.append("• ").append(name).append('\n');
         message.append("\\nRemove these missing entries?");
         showPluginPrompt("CLEAN MISSING PLUG-IN ENTRIES",message.toString(),"CANCEL","REMOVE ENTRIES",
             ()->showPluginManager(edition),()->{
@@ -680,7 +680,9 @@ public final class ImportActivity extends Activity {
 
     private void showPluginManager(String edition){
         java.util.ArrayList<String> installed=installedPluginNames(edition);
-        java.util.ArrayList<String> enabled=readPluginOrder(edition);\n        java.util.ArrayList<String> missing=missingEnabledPlugins(edition,installed);\n        int installedEnabled=enabled.size()-missing.size();
+        java.util.ArrayList<String> enabled=readPluginOrder(edition);
+        java.util.ArrayList<String> missing=missingEnabledPlugins(edition,installed);
+        int installedEnabled=enabled.size()-missing.size();
         java.util.ArrayList<String> displayOrder=new java.util.ArrayList<>();
 
         // Show enabled plug-ins in their actual saved load order first. The old
@@ -807,7 +809,8 @@ public final class ImportActivity extends Activity {
 
     private void showPluginLoadOrder(String edition){
         java.util.ArrayList<String> order=readPluginOrder(edition);
-        java.util.ArrayList<String> installed=installedPluginNames(edition);\n        java.util.ArrayList<String> missing=missingEnabledPlugins(edition,installed);
+        java.util.ArrayList<String> installed=installedPluginNames(edition);
+        java.util.ArrayList<String> missing=missingEnabledPlugins(edition,installed);
         java.util.ArrayList<String> labels=new java.util.ArrayList<>();
         java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
         labels.add("TOP OF LIST LOADS FIRST");

@@ -42,7 +42,7 @@ final class PluginRezScanner {
         }
         Scan scan = scanEnabled(pluginsRoot, loadOrder);
         StringBuilder out = new StringBuilder();
-        out.append("RESOURCE OVERLAPS\n");
+        out.append("RESOURCE OVERLAPS INVOLVING THIS PLUG-IN\n");
         int shown = 0;
         for (Map.Entry<String, LinkedHashMap<String, String>> entry : scan.owners.entrySet()) {
             LinkedHashMap<String, String> owners = entry.getValue();
@@ -90,11 +90,11 @@ final class PluginRezScanner {
                 out.append("RESOURCE SCAN INCOMPLETE\n\n");
                 out.append("The scanner could not verify every enabled .rez file, so absence of conflicts cannot be confirmed.\n");
             } else {
-                out.append("NO RESOURCE CONFLICTS DETECTED\n\n");
+                out.append("NO RESOURCE OVERLAPS DETECTED\n\n");
                 out.append("No duplicate resource type/ID pairs were found between the enabled plug-ins that could be scanned.\n");
             }
         } else {
-            out.append("RESOURCE CONFLICTS FOUND\n\n");
+            out.append("DETECTED RESOURCE OVERLAPS\n\n");
             int shownPairs = 0;
             for (Map.Entry<String, List<String>> pair : pairs.entrySet()) {
                 if (shownPairs++ >= 20) break;
@@ -109,7 +109,7 @@ final class PluginRezScanner {
             if (shownPairs > 20) out.append("Further plug-in pairs omitted.\n");
         }
         appendScanStatus(out, scan);
-        out.append("\nAn overlap means both plug-ins define the same resource type and ID. It is a potential compatibility issue, not proof of a crash; actual engine override precedence is not verified.");
+        out.append("\nA shared resource type/ID confirms an overlap between the listed plug-ins. It is a potential compatibility issue, not proof of a runtime failure; actual engine override precedence is not verified.");
         return out.toString();
     }
 

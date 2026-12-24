@@ -1572,11 +1572,11 @@ public final class ImportActivity extends Activity {
                 null,"OK",null,()->showPluginManager(edition));
             return;
         }
-        StringBuilder preview=new StringBuilder("Reset the saved enabled plug-in order to alphabetical order?\\n\\n");
-        preview.append("Current order: ").append(currentOrder.size()).append(" enabled\\n");
+        StringBuilder preview=new StringBuilder("Reset the saved enabled plug-in order to alphabetical order?\n\n");
+        preview.append("Current order: ").append(currentOrder.size()).append(" enabled\n");
         preview.append("Proposed order:");
-        for(int i=0;i<sorted.size();i++)preview.append("\\n").append(i+1).append(". ").append(sorted.get(i));
-        preview.append("\\n\\nThis changes saved list positions only. Actual engine resource-override precedence is not verified.");
+        for(int i=0;i<sorted.size();i++)preview.append("\n").append(i+1).append(". ").append(sorted.get(i));
+        preview.append("\n\nThis changes saved list positions only. Actual engine resource-override precedence is not verified.");
         showPluginPrompt("REVIEW LOAD-ORDER RESET",preview.toString(),
             "CANCEL","RESET ORDER",
             ()->showPluginManager(edition),

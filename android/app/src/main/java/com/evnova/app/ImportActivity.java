@@ -2832,7 +2832,7 @@ public final class ImportActivity extends Activity {
         }
         String resourceReport=PluginRezScanner.conflictReport(
             new File(editionFolder(edition),"Plugins"),readPluginOrder(edition));
-        if(resourceReport.startsWith("RESOURCE CONFLICTS FOUND")
+        if(resourceReport.startsWith("DETECTED RESOURCE OVERLAPS")
                 ||resourceReport.startsWith("RESOURCE SCAN INCOMPLETE")){
             showPluginPrompt("RESOURCE CHECK BEFORE LAUNCH",
                 resourceReport+"\n\nThe game may resolve overlapping resources according to its own precedence rules. Launch anyway?",

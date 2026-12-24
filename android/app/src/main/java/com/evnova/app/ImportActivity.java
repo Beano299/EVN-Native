@@ -1515,9 +1515,11 @@ public final class ImportActivity extends Activity {
     }
 
     private void pluginManagerError(Exception e){
-        new AlertDialog.Builder(this).setTitle("PLUG-IN SETTINGS")
-            .setMessage("Could not save the plug-in change: "+e.getMessage())
-            .setPositiveButton("OK",(d,w)->showScreen()).show();
+        String reason=e==null||e.getMessage()==null
+            ?"An unexpected error occurred.":e.getMessage();
+        showPluginPrompt("PLUG-IN SETTINGS",
+            "Could not save the plug-in change.\n\n"+reason,
+            null,"OK",null,()->showScreen());
     }
 
     private int menuItemHeight(String label){

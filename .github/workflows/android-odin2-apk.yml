@@ -138,7 +138,19 @@ jobs:
           python3 -m pip install pillow --break-system-packages
           python3 android/create_launcher_icons.py "inputs/EV Nova"
 
-      - name: Generate game C and build APK
+      - name: Build native game recompiler
+        run: cargo build --release -p ev-recomp
+
+      - name: Translate game executable to C
+        env:
+          EVN_SKIP_RECOMPILER_BUILD: "1"
+          EVN_SKIP_APK_BUILD: "1"
+        run: ./android/build-debug.sh "inputs/EV Nova"
+
+      - name: Build Android APK
+        env:
+          EVN_SKIP_RECOMPILER_BUILD: "1"
+          EVN_SKIP_GAME_TRANSLATION: "1"
         run: ./android/build-debug.sh "inputs/EV Nova"
 
       - name: Upload Odin 2 debug APK

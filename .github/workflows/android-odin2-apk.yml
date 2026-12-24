@@ -145,13 +145,37 @@ jobs:
         env:
           EVN_SKIP_RECOMPILER_BUILD: "1"
           EVN_SKIP_APK_BUILD: "1"
-        run: ./android/build-debug.sh "inputs/EV Nova"
+        shell: bash
+        run: |
+          set +e
+          ./android/build-debug.sh "inputs/EV Nova" > "$RUNNER_TEMP/evn-translate.log" 2>&1
+          build_status=$?
+          if [[ "$build_status" -eq 0 ]]; then
+            tail -n 80 "$RUNNER_TEMP/evn-translate.log"
+          else
+            echo "::group::Game translation output (last 220 lines)"
+            tail -n 220 "$RUNNER_TEMP/evn-translate.log"
+            echo "::endgroup::"
+          fi
+          exit "$build_status"
 
       - name: Build Android APK
         env:
           EVN_SKIP_RECOMPILER_BUILD: "1"
           EVN_SKIP_GAME_TRANSLATION: "1"
-        run: ./android/build-debug.sh "inputs/EV Nova"
+        shell: bash
+        run: |
+          set +e
+          ./android/build-debug.sh "inputs/EV Nova" > "$RUNNER_TEMP/evn-apk.log" 2>&1
+          build_status=$?
+          if [[ "$build_status" -eq 0 ]]; then
+            tail -n 80 "$RUNNER_TEMP/evn-apk.log"
+          else
+            echo "::group::Android APK build output (last 220 lines)"
+            tail -n 220 "$RUNNER_TEMP/evn-apk.log"
+            echo "::endgroup::"
+          fi
+          exit "$build_status"
 
       - name: Upload Odin 2 debug APK
         uses: actions/upload-artifact@v4

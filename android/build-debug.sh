@@ -31,29 +31,33 @@ cd "$ROOT"
 mkdir -p generated/images/ce-r4
 cp "$GAME_EXE" generated/images/ce-r4/EV_Nova.exe
 
-echo "Building the native recompiler..."
-cargo build --release -p ev-recomp
+if [[ "${EVN_SKIP_RECOMPILER_BUILD:-0}" != "1" ]]; then
+    echo "Building the native recompiler..."
+    cargo build --release -p ev-recomp
+fi
 
-echo "Translating the verified CE r4 executable to C..."
-target/release/ev-recomp recomp \
-    --meta meta/EV_Nova.ce-r4.meta.json \
-    --image generated/images/ce-r4/EV_Nova.exe \
-    --retail generated/images/ce-r4/EV_Nova.exe \
-    --out generated/c --all --stats \
-    --patches meta/EV_Nova.ce-r4.patches.json \
-    --hooks nearest_begin=0x004A43DE,nearest_hit=0x004A4773,nearest_twin=0x004A4A24,nearest_twin=0x004A4A30,nearest_finish=0x004A4424
+if [[ "${EVN_SKIP_GAME_TRANSLATION:-0}" != "1" ]]; then
+    echo "Translating the verified CE r4 executable to C..."
+    target/release/ev-recomp recomp \
+        --meta meta/EV_Nova.ce-r4.meta.json \
+        --image generated/images/ce-r4/EV_Nova.exe \
+        --retail generated/images/ce-r4/EV_Nova.exe \
+        --out generated/c --all --stats \
+        --patches meta/EV_Nova.ce-r4.patches.json \
+        --hooks nearest_begin=0x004A43DE,nearest_hit=0x004A4773,nearest_twin=0x004A4A24,nearest_twin=0x004A4A30,nearest_finish=0x004A4424
 
-echo "Extracting pilot stream callbacks plus title-menu dispatch and screen-loop functions..."
-target/release/ev-recomp recomp \
-    --meta meta/EV_Nova.ce-r4.meta.json \
-    --image generated/images/ce-r4/EV_Nova.exe \
-    --retail generated/images/ce-r4/EV_Nova.exe \
-    --out generated/pilot-trace \
-    --functions 0x004CB260,0x004EEF30,0x004EEFC0,0x004F0FB0,0x004F1000,0x00500180,0x005072A0,0x00508510,0x005278D0,0x00527930,0x00527BD0,0x00527C30,0x00527D40,0x00527F10,0x00527FD0,0x00528070,0x00528120,0x00528130,0x00528160,0x00486880,0x004AB8D0,0x004BC5C0 \
-    --patches meta/EV_Nova.ce-r4.patches.json
-echo "--- Original pilot-loading C translation ---"
-cat generated/pilot-trace/funcs_*.c
-echo "--- End pilot-loading C translation ---"
+    echo "Extracting pilot stream callbacks plus title-menu dispatch and screen-loop functions..."
+    target/release/ev-recomp recomp \
+        --meta meta/EV_Nova.ce-r4.meta.json \
+        --image generated/images/ce-r4/EV_Nova.exe \
+        --retail generated/images/ce-r4/EV_Nova.exe \
+        --out generated/pilot-trace \
+        --functions 0x004CB260,0x004EEF30,0x004EEFC0,0x004F0FB0,0x004F1000,0x00500180,0x005072A0,0x00508510,0x005278D0,0x00527930,0x00527BD0,0x00527C30,0x00527D40,0x00527F10,0x00527FD0,0x00528070,0x00528120,0x00528130,0x00528160,0x00486880,0x004AB8D0,0x004BC5C0 \
+        --patches meta/EV_Nova.ce-r4.patches.json
+    echo "--- Original pilot-loading C translation ---"
+    cat generated/pilot-trace/funcs_*.c
+    echo "--- End pilot-loading C translation ---"
+fi
 
 echo "Building the Android ARM64 plug-in artwork decoder..."
 ART_LIB="$ROOT/android/app/src/main/jniLibs/arm64-v8a/libevn_art_android.so"
@@ -65,7 +69,8 @@ if [[ ! -f "$ART_LIB" ]]; then
     cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --release -p evn-art-android
 fi
 
-echo "Building the Android ARM64 debug APK..."
-./android/gradlew -p android :app:assembleDebug
-
-echo "APK: $ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
+if [[ "${EVN_SKIP_APK_BUILD:-0}" != "1" ]]; then
+    echo "Building the Android ARM64 debug APK..."
+    ./android/gradlew -p android :app:assembleDebug
+    echo "APK: $ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
+fi

@@ -1371,9 +1371,21 @@ public final class ImportActivity extends Activity {
         String value=documentation
             .replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>"," ")
             .replaceAll("(?s)<[^>]+>"," ")
+            // Normalize common Markdown so links and formatting do not leak into the description.
+            .replaceAll("(?m)^\\s*(\x60\x60\x60|~~~).*$"," ")
+            .replaceAll("!\\[([^\\]]*)\\]\\([^)]*\\)","$1")
+            .replaceAll("\\[([^\\]]+)\\]\\([^)]*\\)","$1")
+            .replaceAll("<https?://[^>]+>"," ")
+            .replaceAll("(?m)^\\s*>\\s?","")
+            .replaceAll("(?m)^\\s*[-*_]{3,}\\s*$"," ")
+            .replaceAll("(?<!\\\\)[*_]{1,3}([^*_]+)(?<!\\\\)[*_]{1,3}","$1")
+            .replaceAll("\x60([^\x60]+)\x60","$1")
+            .replaceAll("(?m)^\\s*[-+*]\\s+","")
+            .replaceAll("(?m)^\\s*\\d+[.)]\\s+","")
             .replaceAll("&nbsp;"," ").replaceAll("&amp;","&")
             .replaceAll("&lt;","<").replaceAll("&gt;",">")
-            .replace('\r','\n');
+            .replaceAll("&quot;","\\\"").replaceAll("&#39;","'")
+            .replace('\\r','\\n');
         String[] lines=value.split("\\n+");
         StringBuilder chosen=new StringBuilder();
         boolean descriptiveSection=false;

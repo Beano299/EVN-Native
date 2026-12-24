@@ -1372,7 +1372,7 @@ public final class ImportActivity extends Activity {
             .replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>"," ")
             .replaceAll("(?s)<[^>]+>"," ")
             // Normalize common Markdown so links and formatting do not leak into the description.
-            .replaceAll("(?m)^\\s*(```|~~~).*$"," ")
+            .replaceAll("(?s)\\x60{3}.*?\\x60{3}|~~~.*?~~~"," ")
             .replaceAll("!\\[([^\\]]*)\\]\\([^)]*\\)","$1")
             .replaceAll("\\[([^\\]]+)\\]\\([^)]*\\)","$1")
             .replaceAll("<https?://[^>]+>"," ")

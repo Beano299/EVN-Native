@@ -578,7 +578,7 @@ public final class ImportActivity extends Activity {
     private void openPluginResource(String address){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(address)));}
         catch(Exception e){new AlertDialog.Builder(this).setTitle("Could not open link")
-            .setMessage("No browser is available to open this resource.\\n\\n"+address)
+            .setMessage("No browser is available to open this resource.\n\n"+address)
             .setPositiveButton("OK",(d,w)->showPluginResources()).show();}
     }
 
@@ -650,9 +650,39 @@ public final class ImportActivity extends Activity {
         return names;
     }
 
+    private java.util.ArrayList<String> missingEnabledPlugins(String edition,java.util.List<String> installed){
+        java.util.ArrayList<String> missing=new java.util.ArrayList<>();
+        for(String name:readPluginOrder(edition))if(!installed.contains(name))missing.add(name);
+        return missing;
+    }
+
+    private void confirmRemoveMissingPluginEntries(String edition,java.util.List<String> expectedMissing){
+        if(expectedMissing==null||expectedMissing.isEmpty()){showPluginManager(edition);return;}
+        StringBuilder message=new StringBuilder("These entries are enabled in saved settings but their plug-in files are missing. This only cleans the saved list; it does not delete files.\n\n");
+        for(String name:expectedMissing)message.append("• ").append(name).append('\n');
+        message.append("\nRemove these missing entries?");
+        showPluginPrompt("CLEAN MISSING PLUG-IN ENTRIES",message.toString(),"CANCEL","REMOVE ENTRIES",
+            ()->showPluginManager(edition),()->{
+                try{
+                    java.util.ArrayList<String> installedNow=installedPluginNames(edition);
+                    java.util.ArrayList<String> current=readPluginOrder(edition);
+                    java.util.ArrayList<String> missingNow=missingEnabledPlugins(edition,installedNow);
+                    if(!missingNow.equals(expectedMissing)){
+                        showPluginPrompt("PLUG-IN LIST CHANGED","The saved list or installed files changed while this confirmation was open. Nothing was removed. Review the manager again.",null,"OK",()->showPluginManager(edition),()->showPluginManager(edition));
+                        return;
+                    }
+                    current.removeAll(expectedMissing);
+                    writePluginOrder(edition,current);
+                    showPluginManager(edition);
+                }catch(Exception e){pluginManagerError(edition,e);}
+            });
+    }
+
     private void showPluginManager(String edition){
         java.util.ArrayList<String> installed=installedPluginNames(edition);
         java.util.ArrayList<String> enabled=readPluginOrder(edition);
+        java.util.ArrayList<String> missing=missingEnabledPlugins(edition,installed);
+        int installedEnabled=enabled.size()-missing.size();
         java.util.ArrayList<String> displayOrder=new java.util.ArrayList<>();
 
         // Show enabled plug-ins in their actual saved load order first. The old
@@ -665,7 +695,7 @@ public final class ImportActivity extends Activity {
 
         java.util.ArrayList<String> labels=new java.util.ArrayList<>();
         java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
-        labels.add("MANAGE LOAD ORDER — "+enabled.size()+" ENABLED");
+        labels.add("MANAGE LOAD ORDER — "+installedEnabled+" ENABLED");
         actions.add(()->showPluginLoadOrder(edition));
         int position=0;
         for(String name:displayOrder){
@@ -675,17 +705,17 @@ public final class ImportActivity extends Activity {
             labels.add(on?(position+".  "+name+"   ENABLED"):"—  "+name+"   DISABLED");
             actions.add(()->showPluginActions(edition,selected));
         }
+        if(!missing.isEmpty()){
+            labels.add("MISSING FROM STORAGE — "+missing.size()+" SAVED ENTRY/ENTRIES");actions.add(null);
+            for(String name:missing){labels.add("⚠  "+name+"   FILES MISSING");actions.add(null);}
+            labels.add("Clean missing plug-in entries");actions.add(()->confirmRemoveMissingPluginEntries(edition,missing));
+        }
         if(installed.isEmpty()){
             labels.add("No plug-ins installed");
             actions.add(null);
         }else{
             labels.add("Reset enabled plug-in order");
-            actions.add(()->{
-                java.util.ArrayList<String> sorted=new java.util.ArrayList<>();
-                for(String name:installed)if(enabled.contains(name))sorted.add(name);
-                try{writePluginOrder(edition,sorted);showPluginManager(edition);}
-                catch(Exception e){pluginManagerError(e);}
-            });
+            actions.add(()->confirmResetPluginOrder(edition,installed,enabled));
         }
         labels.add("RESOURCE CONFLICT CHECK");
         actions.add(()->showPluginConflictReport(edition));
@@ -702,39 +732,67 @@ public final class ImportActivity extends Activity {
     }
 
     /** A dedicated, discoverable view of the saved enabled plug-in order. */
+    /** Shows measured resource overlaps separately from unverified documentation hints. */
     private void showPluginConflictReport(String edition){
         File pluginsRoot=new File(editionFolder(edition),"Plugins");
         java.util.ArrayList<String> order=readPluginOrder(edition);
-        java.util.List<String> conflicts=PluginRezScanner.conflictingPlugins(pluginsRoot,order);
+        java.util.List<String> overlaps=PluginRezScanner.conflictingPlugins(pluginsRoot,order);
         String scanReport=PluginRezScanner.conflictReport(pluginsRoot,order);
         java.util.ArrayList<String> labels=new java.util.ArrayList<>();
         java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
-        if(!conflicts.isEmpty()){
-            labels.add("CONFLICT FOUND");
-            actions.add(null);
-            labels.add("These enabled plug-ins share game resources. Disable one to avoid the conflict:");
-            actions.add(null);
-            for(String plugin:conflicts){
-                labels.add("DISABLE  "+plugin);
-                actions.add(()->disablePluginFromConflict(edition,plugin));
+
+        if(!overlaps.isEmpty()){
+            labels.add("DETECTED RESOURCE OVERLAPS"); actions.add(null);
+            labels.add("The scanner found matching resource type/ID pairs in enabled plug-ins. The overlap is confirmed, but a runtime compatibility failure is not: engine override precedence has not been verified."); actions.add(null);
+            for(String line:scanReport.split("\n")){
+                String item=line.trim();
+                if(!item.isEmpty()&&!item.equals("DETECTED RESOURCE OVERLAPS")){labels.add(item);actions.add(null);}
             }
         }else if(scanReport.startsWith("RESOURCE SCAN INCOMPLETE")){
-            labels.add("COULD NOT CHECK EVERY PLUG-IN");
-            actions.add(null);
-            labels.add("Some .rez files could not be checked. The scan cannot confirm that everything is conflict-free.");
-            actions.add(null);
+            labels.add("POSSIBLE RESOURCE ISSUES — SCAN INCOMPLETE"); actions.add(null);
+            labels.add("Some enabled .rez files could not be checked. No overlap was confirmed, but this incomplete scan cannot establish that the plug-ins are conflict-free."); actions.add(null);
+            for(String line:scanReport.split("\n")){
+                String item=line.trim();
+                if(!item.isEmpty()&&!item.equals("RESOURCE SCAN INCOMPLETE")){labels.add(item);actions.add(null);}
+            }
         }else{
-            labels.add("NO CONFLICTS FOUND");
-            actions.add(null);
-            labels.add("No shared game resources were found between the enabled plug-ins.");
-            actions.add(null);
+            labels.add("NO RESOURCE OVERLAPS DETECTED"); actions.add(null);
+            labels.add("No duplicate resource type/ID pairs were found in the enabled .rez files that could be scanned. This does not assess undocumented dependencies or every possible runtime interaction."); actions.add(null);
         }
-        labels.add("Refresh conflict check");
-        actions.add(()->showPluginConflictReport(edition));
-        labels.add("Back");
-        actions.add(()->showPluginManager(edition));
-        showStyledMenu("RESOURCE CONFLICT CHECK — "+edition.toUpperCase(Locale.ROOT),
-            labels.toArray(new String[0]),actions.toArray(new Runnable[0]));
+
+        java.util.LinkedHashSet<String> documentationNotes=new java.util.LinkedHashSet<>();
+        for(String plugin:order){
+            long[] stats={0,0,0};
+            StringBuilder docs=new StringBuilder();
+            collectPluginInfo(new File(pluginsRoot,plugin),stats,docs);
+            String hints=pluginDependencyHints(docs.toString());
+            if(!hints.isEmpty()){
+                for(String hint:hints.split("\n"))
+                    documentationNotes.add(plugin+": "+hint.replaceFirst("^[•*]\\s*",""));
+            }
+        }
+        labels.add("DOCUMENTATION NOTES — UNVERIFIED"); actions.add(null);
+        if(documentationNotes.isEmpty()){
+            labels.add("No explicit dependency or incompatibility statements were found in the enabled plug-ins' scanned documentation."); actions.add(null);
+        }else{
+            labels.add("These statements were extracted from plug-in documentation and are not verified compatibility results:"); actions.add(null);
+            for(String note:documentationNotes){labels.add(note);actions.add(null);}
+        }
+
+        if(!overlaps.isEmpty()){
+            labels.add("MANUALLY DISABLE A PLUG-IN"); actions.add(null);
+        }
+        int infoCount=labels.size();
+        if(!overlaps.isEmpty()){
+            for(String plugin:overlaps){
+                labels.add("Disable "+plugin);
+                actions.add(()->disablePluginFromConflict(edition,plugin));
+            }
+        }
+        labels.add("Refresh compatibility check"); actions.add(()->showPluginConflictReport(edition));
+        labels.add("Back"); actions.add(()->showPluginManager(edition));
+        showPluginInstructionMenu("COMPATIBILITY CHECK — "+edition.toUpperCase(Locale.ROOT),
+            labels.toArray(new String[0]),actions.toArray(new Runnable[0]),infoCount);
     }
 
     private void disablePluginFromConflict(String edition,String plugin){
@@ -745,13 +803,14 @@ public final class ImportActivity extends Activity {
             }
             showPluginConflictReport(edition);
         }catch(Exception e){
-            pluginManagerError(e);
+            pluginManagerError(edition,e);
         }
     }
 
     private void showPluginLoadOrder(String edition){
         java.util.ArrayList<String> order=readPluginOrder(edition);
         java.util.ArrayList<String> installed=installedPluginNames(edition);
+        java.util.ArrayList<String> missing=missingEnabledPlugins(edition,installed);
         java.util.ArrayList<String> labels=new java.util.ArrayList<>();
         java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
         labels.add("TOP OF LIST LOADS FIRST");
@@ -766,6 +825,11 @@ public final class ImportActivity extends Activity {
                 labels.add((i+1)+".  "+name+"   ENABLED");
                 actions.add(()->showPluginActions(edition,selected));
             }
+        }
+        if(!missing.isEmpty()){
+            labels.add("MISSING FROM STORAGE — NOT LOADABLE");actions.add(null);
+            for(String name:missing){labels.add("⚠  "+name+"   FILES MISSING");actions.add(null);}
+            labels.add("Clean missing plug-in entries");actions.add(()->confirmRemoveMissingPluginEntries(edition,missing));
         }
         java.util.ArrayList<String> disabled=new java.util.ArrayList<>();
         for(String name:installed)if(!order.contains(name))disabled.add(name);
@@ -801,33 +865,36 @@ public final class ImportActivity extends Activity {
             if(next.contains(plugin)){
                 next.remove(plugin);
                 try{writePluginOrder(edition,next);showPluginManager(edition);}
-                catch(Exception e){pluginManagerError(e);}
+                catch(Exception e){pluginManagerError(edition,e);}
             }else{
                 next.add(plugin);
                 String conflictReport=PluginRezScanner.conflictReport(
                     new File(editionFolder(edition),"Plugins"),next);
-                if(conflictReport.startsWith("RESOURCE CONFLICTS FOUND")||conflictReport.startsWith("RESOURCE SCAN INCOMPLETE")){
+                if(conflictReport.startsWith("DETECTED RESOURCE OVERLAPS")||conflictReport.startsWith("RESOURCE SCAN INCOMPLETE")){
                     java.util.List<String> conflicts=PluginRezScanner.conflictingPlugins(
                         new File(editionFolder(edition),"Plugins"),next);
                     String message;
+                    String warningTitle;
                     if(!conflicts.isEmpty()){
+                        warningTitle="RESOURCE OVERLAP DETECTED";
                         StringBuilder names=new StringBuilder();
                         for(String name:conflicts){
                             if(names.length()>0)names.append(" and ");
                             names.append(name);
                         }
-                        message="Conflict detected. "+names+" share game resources.\n\nKeep this plug-in disabled and disable one of the others, or enable it anyway?";
+                        message="A resource overlap was detected: "+names+" share one or more resource type/ID pairs. This may affect compatibility, but a runtime failure is not confirmed.\n\nKeep this plug-in disabled, or enable it anyway?";
                     }else{
-                        message="The plug-in files could not all be checked. A conflict may be present.\n\nKeep it disabled, or enable it anyway?";
+                        warningTitle="RESOURCE SCAN INCOMPLETE";
+                        message="The resource scan was incomplete, so a possible overlap cannot be ruled out.\n\nKeep this plug-in disabled, or enable it anyway?";
                     }
-                    showPluginPrompt("PLUG-IN CONFLICT",
+                    showPluginPrompt(warningTitle,
                         message,"KEEP DISABLED","ENABLE ANYWAY",
                         ()->showPluginActions(edition,plugin),
                         ()->{try{writePluginOrder(edition,next);showPluginManager(edition);}
-                            catch(Exception e){pluginManagerError(e);}});
+                            catch(Exception e){pluginManagerError(edition,e);}});
                 }else{
                     try{writePluginOrder(edition,next);showPluginManager(edition);}
-                    catch(Exception e){pluginManagerError(e);}
+                    catch(Exception e){pluginManagerError(edition,e);}
                 }
             }
         });
@@ -869,7 +936,19 @@ public final class ImportActivity extends Activity {
         body.setTextSize(14);
         body.setLineSpacing(dp(3),1f);
         body.setPadding(dp(4),dp(10),dp(4),dp(16));
-        panel.addView(body,new LinearLayout.LayoutParams(
+        ScrollView messageScroll=new ScrollView(this){
+            @Override protected void onMeasure(int widthMeasureSpec,int heightMeasureSpec){
+                int available=getResources().getDisplayMetrics().heightPixels-dp(160);
+                int maxHeight=Math.max(dp(120),Math.min(dp(360),available));
+                super.onMeasure(widthMeasureSpec,MeasureSpec.makeMeasureSpec(
+                    maxHeight,MeasureSpec.AT_MOST));
+            }
+        };
+        messageScroll.setFillViewport(false);
+        messageScroll.setVerticalScrollBarEnabled(true);
+        messageScroll.addView(body,new ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
+        panel.addView(messageScroll,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout buttons=new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
@@ -915,12 +994,18 @@ public final class ImportActivity extends Activity {
     private void uninstallPlugin(String edition,String plugin){
         try{
             File pluginsFolder=new File(editionFolder(edition),"Plugins").getCanonicalFile();
-            File target=new File(pluginsFolder,plugin).getCanonicalFile();
+            File selected=new File(pluginsFolder,plugin);
+            // Check the original directory entry before canonicalisation: canonical
+            // paths resolve symlinks and would otherwise hide a symlinked plug-in.
+            if(java.nio.file.Files.isSymbolicLink(selected.toPath())){
+                throw new Exception("The selected plug-in is a symbolic link; deletion was stopped.");
+            }
+            File target=selected.getCanonicalFile();
             boolean directChild=pluginsFolder.equals(target.getParentFile());
             boolean supportedEntry=target.isDirectory()
                 ||target.isFile()&&target.getName().toLowerCase(Locale.ROOT).endsWith(".rez");
             if(!pluginsFolder.isDirectory()||!directChild||!supportedEntry
-                ||!target.exists()||java.nio.file.Files.isSymbolicLink(target.toPath())){
+                ||!target.exists()){
                 throw new Exception("The selected plug-in entry could not be verified.");
             }
             java.util.ArrayList<String> next=readPluginOrder(edition);
@@ -930,14 +1015,23 @@ public final class ImportActivity extends Activity {
             deletePluginTree(target,target);
             showPluginManager(edition);
         }catch(Exception e){
+            boolean safelyDisabled=false;
+            try{safelyDisabled=!readPluginOrder(edition).contains(plugin);}
+            catch(Exception ignored){}
+            String status=safelyDisabled
+                ?"The plug-in has been removed from the enabled load order, but some files may remain."
+                :"The enabled load order could not be verified or changed. No further deletion was attempted.";
             showPluginPrompt("UNINSTALL INCOMPLETE",
                 "The plug-in could not be fully uninstalled: "+e.getMessage()
-                    +"\n\nIf it is still installed, it has been removed from the enabled load order.",
+                    +"\n\n"+status,
                 null,"OK",null,()->showPluginManager(edition));
         }
     }
 
     private void deletePluginTree(File file,File root)throws Exception{
+        // Never follow links while recursively deleting an imported archive.
+        if(java.nio.file.Files.isSymbolicLink(file.toPath()))
+            throw new Exception("A symbolic link was found inside the plug-in; deletion was stopped.");
         String rootPath=root.getCanonicalPath();
         String filePath=file.getCanonicalPath();
         if(!filePath.equals(rootPath)&&!filePath.startsWith(rootPath+File.separator))
@@ -961,6 +1055,7 @@ public final class ImportActivity extends Activity {
             new File(editionFolder(edition),"Plugins"),loadOrder,plugin);
         File artwork=findPluginArtwork(root);
         String description=pluginDescription(plugin,docs.toString());
+
         LinearLayout panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16),dp(12),dp(16),dp(12));
@@ -974,9 +1069,9 @@ public final class ImportActivity extends Activity {
         heading.setTextColor(0xFF75DDFB);
         heading.setTextSize(17);
         heading.setTypeface(Typeface.DEFAULT_BOLD);
-        heading.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
         heading.setMaxLines(2);
-        header.addView(heading,new LinearLayout.LayoutParams(0,dp(48),1f));
+        header.addView(heading,new LinearLayout.LayoutParams(0,dp(44),1f));
         Button topBack=new Button(this);
         topBack.setText("← BACK");
         topBack.setAllCaps(false);
@@ -985,90 +1080,106 @@ public final class ImportActivity extends Activity {
         topBack.setBackground(panelBackground(0xFF174D72));
         header.addView(topBack,new LinearLayout.LayoutParams(dp(88),dp(42)));
         panel.addView(header,new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,dp(48)));
-        
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(46)));
+
+        LinearLayout content=new LinearLayout(this);
+        content.setOrientation(LinearLayout.HORIZONTAL);
+        content.setGravity(Gravity.TOP);
+        LinearLayout.LayoutParams contentParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
+        contentParams.topMargin=dp(8);
+        panel.addView(content,contentParams);
+
+        LinearLayout artColumn=new LinearLayout(this);
+        artColumn.setOrientation(LinearLayout.VERTICAL);
+        artColumn.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams artColumnParams=new LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.MATCH_PARENT,0.82f);
+        artColumnParams.rightMargin=dp(14);
+        content.addView(artColumn,artColumnParams);
 
         android.graphics.Bitmap artworkBitmap=artwork==null?null:decodePluginArtwork(artwork);
+        boolean usingEditionFallback=false;
+        if(artworkBitmap==null){
+            artworkBitmap=loadEditionFallbackArtwork(edition);
+            usingEditionFallback=artworkBitmap!=null;
+        }
         if(artworkBitmap!=null){
             ImageView cover=new ImageView(this);
             cover.setImageBitmap(artworkBitmap);
             cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
             cover.setAdjustViewBounds(true);
             cover.setContentDescription(plugin+" artwork");
-            LinearLayout.LayoutParams imageParams=new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,dp(170));
-            imageParams.topMargin=dp(6);
-            imageParams.bottomMargin=dp(8);
-            panel.addView(cover,imageParams);
+            artColumn.addView(cover,new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
         }else{
             UniverseArt fallback=new UniverseArt(this,"PLUG-IN");
-            LinearLayout.LayoutParams imageParams=new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,dp(145));
-            imageParams.topMargin=dp(6);
-            imageParams.bottomMargin=dp(8);
-            panel.addView(fallback,imageParams);
+            artColumn.addView(fallback,new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
         }
+        TextView artworkCaption=new TextView(this);
+        artworkCaption.setText(artworkBitmap==null?"NO ARTWORK AVAILABLE":
+            usingEditionFallback?"GAME EDITION ARTWORK":"PLUG-IN / IN-GAME ART");
+        artworkCaption.setTextColor(0xFF8FAFC2);
+        artworkCaption.setTextSize(10);
+        artworkCaption.setGravity(Gravity.CENTER);
+        artworkCaption.setPadding(0,dp(6),0,0);
+        artColumn.addView(artworkCaption);
+
+        LinearLayout infoColumn=new LinearLayout(this);
+        infoColumn.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams infoColumnParams=new LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.MATCH_PARENT,1.18f);
+        content.addView(infoColumn,infoColumnParams);
 
         TextView descriptionLabel=new TextView(this);
         descriptionLabel.setText("DESCRIPTION");
         descriptionLabel.setTextColor(0xFF75DDFB);
         descriptionLabel.setTextSize(12);
         descriptionLabel.setTypeface(Typeface.DEFAULT_BOLD);
-        panel.addView(descriptionLabel);
+        infoColumn.addView(descriptionLabel);
         TextView descriptionView=new TextView(this);
         descriptionView.setText(description);
         descriptionView.setTextColor(0xFFEAF3FA);
         descriptionView.setTextSize(13);
         descriptionView.setLineSpacing(dp(2),1f);
-        descriptionView.setPadding(0,dp(4),0,dp(10));
-        panel.addView(descriptionView);
+        descriptionView.setPadding(0,dp(5),0,dp(12));
+        infoColumn.addView(descriptionView);
 
         StringBuilder details=new StringBuilder();
         details.append("GAME EDITION  ").append(edition).append("\n");
         details.append("STATUS  ").append(enabled?"ENABLED":"DISABLED").append("\n");
         details.append("FILES  ").append(stats[0]).append("   •   .REZ FILES  ").append(stats[1]).append("\n");
         details.append("SIZE  ").append(android.text.format.Formatter.formatShortFileSize(this,stats[2])).append("\n\n");
-        details.append("RESOURCE MAP CHECK\n").append(resourceReport).append("\n");
-        details.append("DOCUMENTATION HINTS (UNVERIFIED)\n");
+        details.append("AUTOMATED RESOURCE CHECK\n").append(resourceReport).append("\n");
+        details.append("DOCUMENTATION NOTES (UNVERIFIED)\n");
         if(hints.isEmpty())details.append("No clear dependency or conflict statements were found in the scanned documentation.");
         else details.append(hints).append("\n\nThese statements come from plug-in documentation and are not confirmed compatibility results.");
+
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
         TextView detailsView=new TextView(this);
         detailsView.setText(details.toString());
         detailsView.setTextColor(0xFFB8CFDE);
         detailsView.setTextSize(12);
         detailsView.setLineSpacing(dp(3),1f);
-        detailsView.setPadding(0,dp(8),0,dp(8));
-
-        ScrollView scroll=new ScrollView(this);
-        scroll.setFillViewport(false);
+        detailsView.setPadding(0,dp(8),dp(4),dp(8));
         scroll.addView(detailsView,new ScrollView.LayoutParams(
             ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
-        LinearLayout.LayoutParams scrollParams=new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
-        scrollParams.topMargin=dp(4);
-        panel.addView(scroll,scrollParams);
-
-        Button close=new Button(this);
-        close.setText("BACK TO PLUG-IN DETAILS");
-        close.setAllCaps(false);
-        close.setTextColor(Color.WHITE);
-        close.setBackground(panelBackground(0xFF174D72));
-        LinearLayout.LayoutParams closeParams=new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,dp(44));
-        closeParams.topMargin=dp(8);
-        panel.addView(close,closeParams);
+        infoColumn.addView(scroll,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
 
         AlertDialog dialog=new AlertDialog.Builder(this).create();
         topBack.setOnClickListener(v->{dialog.dismiss();showPluginActions(edition,plugin);});
-        close.setOnClickListener(v->{dialog.dismiss();showPluginActions(edition,plugin);});
         dialog.setView(panel);
         dialog.setCanceledOnTouchOutside(false);
-        dialog.setOnCancelListener(d->showPluginActions(edition,plugin));
+        // Deliberately do not reopen the actions menu from OnCancel: Android Back
+        // should simply dismiss this screen, avoiding the repeated-popup behaviour.
         dialog.show();
         if(dialog.getWindow()!=null){
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            int maxWidth=Math.min(getResources().getDisplayMetrics().widthPixels-dp(40),dp(560));
-            int maxHeight=(int)(getResources().getDisplayMetrics().heightPixels*.82f);
+            int maxWidth=(int)(getResources().getDisplayMetrics().widthPixels*.92f);
+            int maxHeight=(int)(getResources().getDisplayMetrics().heightPixels*.84f);
             dialog.getWindow().setLayout(maxWidth,maxHeight);
         }
     }
@@ -1170,6 +1281,14 @@ public final class ImportActivity extends Activity {
                 ||name.contains("gameplay")||name.contains("preview")
                 ||name.contains("galaxy")||name.contains("system")
                 ||name.contains("scene"))score+=110;
+        // Intro/splash files and named ship or world artwork are useful fallbacks
+        // when a plug-in has no dedicated cover or screenshot.
+        if(name.contains("intro")||name.contains("splash")||name.contains("opening")
+                ||name.contains("welcome"))score+=125;
+        if(name.contains("ship")||name.contains("craft")||name.contains("vessel")
+                ||name.contains("fighter")||name.contains("freighter")
+                ||name.contains("planet")||name.contains("station")
+                ||name.contains("weapon"))score+=95;
         if(name.contains("background")||name.contains("backdrop"))score+=75;
 
         // Prefer images large enough to read on a handheld, and landscape captures.
@@ -1183,6 +1302,16 @@ public final class ImportActivity extends Activity {
         if(path.contains("/art/")||path.contains("/artwork/")||path.contains("/screenshots/")
                 ||path.contains("/images/"))score+=12;
         if(score>bestScore[0]){bestScore[0]=score;best[0]=file;}
+    }
+
+    /** Use matching built-in edition artwork only after the plug-in has no usable art. */
+    private Bitmap loadEditionFallbackArtwork(String edition){
+        String asset=NOVA.equals(edition)?"nova_cover.webp":
+            CLASSIC.equals(edition)?(isRevEnabled()?"rev_cover.webp":"classic_cover.webp"):
+            "override_cover.webp";
+        Bitmap bitmap=loadLauncherBitmap(asset);
+        if(bitmap==null&&CLASSIC.equals(edition))bitmap=createClassicCoverBitmap();
+        return bitmap;
     }
 
     /** Decode large archive artwork at a bounded size for the handheld display. */
@@ -1298,10 +1427,10 @@ public final class ImportActivity extends Activity {
             if("bin".equals(word)&&hasNumber&&number>0)i=Math.min(source.length(),i+number);
         }
         String decoded=out.toString().replace('\u0000',' ').replace('\r','\n');
-        return decoded.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]"," ")
+        return decoded.replaceAll("[\\p{Cntrl}&&[^\n\\t]]"," ")
             .replaceAll("[ \\t]+"," ")
-            .replaceAll(" *\\n *","\n")
-            .replaceAll("\\n{3,}","\n\n").trim();
+            .replaceAll(" *\n *","\n")
+            .replaceAll("\n{3,}","\n\n").trim();
     }
 
     private static final class RtfState{
@@ -1345,10 +1474,22 @@ public final class ImportActivity extends Activity {
         String value=documentation
             .replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>"," ")
             .replaceAll("(?s)<[^>]+>"," ")
+            // Normalize common Markdown so links and formatting do not leak into the description.
+            .replaceAll("(?s)\\x60{3}.*?\\x60{3}|~~~.*?~~~"," ")
+            .replaceAll("!\\[([^\\]]*)\\]\\([^)]*\\)","$1")
+            .replaceAll("\\[([^\\]]+)\\]\\([^)]*\\)","$1")
+            .replaceAll("<https?://[^>]+>"," ")
+            .replaceAll("(?m)^\\s*>\\s?","")
+            .replaceAll("(?m)^\\s*[-*_]{3,}\\s*$"," ")
+            .replaceAll("(?<!\\\\)[*_]{1,3}([^*_]+)(?<!\\\\)[*_]{1,3}","$1")
+            .replaceAll("`([^`]+)`","$1")
+            .replaceAll("(?m)^\\s*[-+*]\\s+","")
+            .replaceAll("(?m)^\\s*\\d+[.)]\\s+","")
             .replaceAll("&nbsp;"," ").replaceAll("&amp;","&")
             .replaceAll("&lt;","<").replaceAll("&gt;",">")
+            .replaceAll("&quot;","\\\"").replaceAll("&#39;","'")
             .replace('\r','\n');
-        String[] lines=value.split("\\n+");
+        String[] lines=value.split("\n+");
         StringBuilder chosen=new StringBuilder();
         boolean descriptiveSection=false;
         boolean passedIntro=false;
@@ -1483,32 +1624,87 @@ public final class ImportActivity extends Activity {
                     : new String(bytes,"UTF-8");
                 content=content.replaceAll("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]"," ")
                     .replaceAll("[ \\t]+"," ")
-                    .replaceAll(" *\\n *","\\n")
-                    .replaceAll("\\n{3,}","\\n\\n").trim();
+                    .replaceAll(" *\n *","\n")
+                    .replaceAll("\n{3,}","\n\n").trim();
                 String probe=content.toLowerCase(Locale.ROOT);
                 if(probe.contains("{\\rtf")||probe.contains("\\ansicpg")
                         ||probe.contains("\\fonttbl")||probe.contains("\\colortbl"))content="";
                 if(!content.isEmpty()){
-                    if(docs.length()>0)docs.append("\\n\\n");
+                    if(docs.length()>0)docs.append("\n\n");
                     docs.append(content.substring(0,Math.min(content.length(),12000-docs.length())));
                 }
             }catch(Exception ignored){}
         }
     }
 
+    /** Confirm the alphabetical reset and reject stale load-order updates. */
+    private void confirmResetPluginOrder(String edition,java.util.List<String> installed,
+            java.util.List<String> currentOrder){
+        java.util.ArrayList<String> sorted=new java.util.ArrayList<>();
+        for(String name:installed)if(currentOrder.contains(name))sorted.add(name);
+        java.util.Collections.sort(sorted,String.CASE_INSENSITIVE_ORDER);
+        if(sorted.equals(currentOrder)){
+            showPluginPrompt("LOAD ORDER ALREADY RESET",
+                "The enabled plug-ins are already in alphabetical order. No change is needed.",
+                null,"OK",null,()->showPluginManager(edition));
+            return;
+        }
+        StringBuilder preview=new StringBuilder("Reset the saved enabled plug-in order to alphabetical order?\n\n");
+        preview.append("Current order: ").append(currentOrder.size()).append(" enabled\n");
+        preview.append("Proposed order:");
+        for(int i=0;i<sorted.size();i++)preview.append("\n").append(i+1).append(". ").append(sorted.get(i));
+        preview.append("\n\nThis changes saved list positions only. Actual engine resource-override precedence is not verified.");
+        showPluginPrompt("REVIEW LOAD-ORDER RESET",preview.toString(),
+            "CANCEL","RESET ORDER",
+            ()->showPluginManager(edition),
+            ()->{
+                java.util.ArrayList<String> latest=readPluginOrder(edition);
+                if(!latest.equals(currentOrder)){
+                    showPluginPrompt("LOAD ORDER CHANGED",
+                        "The saved load order changed while this confirmation was open. No reset was made. Reopen the load-order list and try again.",
+                        null,"OK",null,()->showPluginLoadOrder(edition));
+                    return;
+                }
+                try{writePluginOrder(edition,sorted);showPluginManager(edition);}
+                catch(Exception e){pluginManagerError(edition,e);}
+            });
+    }
+
     private void movePluginOrder(String edition,String plugin,int delta){
         java.util.ArrayList<String> order=readPluginOrder(edition);
         int at=order.indexOf(plugin),to=at+delta;
-        if(at<0||to<0||to>=order.size()){showPluginManager(edition);return;}
-        java.util.Collections.swap(order,at,to);
-        try{writePluginOrder(edition,order);showPluginManager(edition);}
-        catch(Exception e){pluginManagerError(e);}
+        if(at<0||to<0||to>=order.size()){showPluginLoadOrder(edition);return;}
+
+        String neighbour=order.get(to);
+        String direction=delta<0?"earlier":"later";
+        String message="Move "+plugin+" "+direction+" in the saved load order?\n\n"
+            +"Current position: "+(at+1)+"\n"
+            +"New position: "+(to+1)+"\n"
+            +"The adjacent plug-in is: "+neighbour+"\n"
+            +"This changes the saved list position only. Actual engine resource-override precedence is not verified by this tool.";
+        showPluginPrompt("REVIEW LOAD-ORDER CHANGE",message,
+            "CANCEL","CONFIRM MOVE",
+            ()->showPluginActions(edition,plugin),
+            ()->{
+                java.util.ArrayList<String> latest=readPluginOrder(edition);
+                if(!latest.equals(order)){
+                    showPluginPrompt("LOAD ORDER CHANGED",
+                        "The saved load order changed while this confirmation was open. No change was made. Reopen the load-order list and try again.",
+                        null,"OK",null,()->showPluginLoadOrder(edition));
+                    return;
+                }
+                java.util.Collections.swap(latest,at,to);
+                try{writePluginOrder(edition,latest);showPluginLoadOrder(edition);}
+                catch(Exception e){pluginManagerError(edition,e);}
+            });
     }
 
-    private void pluginManagerError(Exception e){
-        new AlertDialog.Builder(this).setTitle("PLUG-IN SETTINGS")
-            .setMessage("Could not save the plug-in change: "+e.getMessage())
-            .setPositiveButton("OK",(d,w)->showScreen()).show();
+    private void pluginManagerError(String edition,Exception e){
+        String reason=e==null||e.getMessage()==null
+            ?"An unexpected error occurred.":e.getMessage();
+        showPluginPrompt("PLUG-IN SETTINGS",
+            "Could not save the plug-in change.\n\n"+reason,
+            null,"OK",null,()->showPluginManager(edition));
     }
 
     private int menuItemHeight(String label){
@@ -2037,31 +2233,110 @@ public final class ImportActivity extends Activity {
     }
 
 
+    /** Display numbered ZIP/install guidance as one information panel, not separate button-like rows. */
+    private void showPluginInstructionMenu(String heading,String[] labels,Runnable[] actions,int infoCount){
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18),dp(14),dp(18),dp(14));
+        panel.setBackground(panelBackground(0xFF071A2D));
+        TextView title=new TextView(this);
+        title.setText(heading);
+        title.setTextColor(0xFF75DDFB);
+        title.setTextSize(17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0,0,0,dp(12));
+        panel.addView(title,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(42)));
+
+        LinearLayout body=new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout information=new LinearLayout(this);
+        information.setOrientation(LinearLayout.VERTICAL);
+        information.setPadding(dp(14),dp(8),dp(14),dp(8));
+        information.setBackground(panelBackground(0xFF103653));
+        for(int i=0;i<Math.min(infoCount,labels.length);i++){
+            TextView point=new TextView(this);
+            point.setText(labels[i]);
+            point.setTextColor(0xFFEAF3FA);
+            point.setTextSize(14);
+            point.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+            point.setPadding(0,dp(6),0,dp(6));
+            point.setLineSpacing(dp(2),1f);
+            information.addView(point,new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        body.addView(information,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        AlertDialog dialog=new AlertDialog.Builder(this).create();
+        for(int i=infoCount;i<labels.length;i++){
+            final int index=i;
+            if(actions[i]==null)continue;
+            Button action=new Button(this);
+            action.setText(labels[i]);
+            action.setAllCaps(false);
+            action.setTextColor(Color.WHITE);
+            action.setTextSize(14);
+            action.setGravity(Gravity.CENTER);
+            action.setBackground(panelBackground(i==labels.length-1?0xFF263F57:0xFF174D72));
+            LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,dp(46));
+            actionParams.topMargin=dp(7);
+            body.addView(action,actionParams);
+            action.setOnClickListener(v->{dialog.dismiss();actions[index].run();});
+        }
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.addView(body,new ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
+        panel.addView(scroll,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
+
+        int screenHeight=getResources().getDisplayMetrics().heightPixels;
+        int maxHeight=(int)(screenHeight*0.78f);
+        int contentHeight=dp(12);
+        for(int i=0;i<Math.min(infoCount,labels.length);i++)contentHeight+=menuItemHeight(labels[i]);
+        contentHeight+=dp(Math.max(0,infoCount-1)*3);
+        for(int i=infoCount;i<labels.length;i++)if(actions[i]!=null)contentHeight+=dp(53);
+        int panelHeight=Math.min(maxHeight,dp(14+42+14)+contentHeight);
+        dialog.setView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(
+                Math.min(getResources().getDisplayMetrics().widthPixels-dp(48),dp(560)),
+                panelHeight);
+        }
+    }
+
     private void showPluginInspection(Uri uri,PluginZipInspector.Result result){
         if(result.scenarioPackage){
             String name=result.scenarioName==null||result.scenarioName.isEmpty()?"This archive":result.scenarioName;
-            showStyledMenu("COMPLETE GAME SCENARIO",
+            showPluginInstructionMenu("COMPLETE GAME SCENARIO",
                 new String[]{
                     "1. Archive: "+name,
                     "2. This is a complete EV Nova-engine scenario package, not an ordinary plug-in.",
                     "3. Import it using the EV Classic or EV Override edition importer.",
                     "4. Evidence: "+shortPluginEvidence(result.evidence),
                     "5. Back to Plug-in Manager"},
-                new Runnable[]{null,null,null,null,()->showPluginHome()});
+                new Runnable[]{null,null,null,null,()->showPluginHome()},4);
             return;
         }
         if(result.rezFiles==0){
-            showStyledMenu("ZIP INSPECTION — NOT A PLUG-IN",
+            showPluginInstructionMenu("ZIP INSPECTION — NOT A PLUG-IN",
                 new String[]{
                     "1. Result: no .rez resource files were found.",
                     "2. This archive cannot be installed as an Escape Velocity plug-in.",
                     "3. Inspection evidence: "+shortPluginEvidence(result.evidence),
                     "4. Back to Plug-in Manager"},
-                new Runnable[]{null,null,null,()->showPluginHome()});
+                new Runnable[]{null,null,null,()->showPluginHome()},3);
             return;
         }
         String target=result.isKnown()?result.edition:"Not identified — choose manually";
-        showStyledMenu("PLUG-IN ZIP INSPECTION",
+        showPluginInstructionMenu("PLUG-IN ZIP INSPECTION",
             new String[]{
                 "1. Detected game: "+target,
                 "2. Detection confidence: "+result.confidence,
@@ -2074,7 +2349,7 @@ public final class ImportActivity extends Activity {
             new Runnable[]{
                 null,null,null,null,null,null,
                 ()->{if(result.isKnown())confirmPluginInstall(uri,result.edition,result.confidence);else choosePluginTarget(uri);},
-                ()->showPluginHome()});
+                ()->showPluginHome()},6);
     }
 
     private String shortPluginEvidence(String evidence){
@@ -2108,7 +2383,7 @@ public final class ImportActivity extends Activity {
                 ()->showPluginHome()});
     }
     private void confirmPluginInstall(Uri uri,String edition,String confidence){
-        showStyledMenu("INSTALL PLUG-IN",
+        showPluginInstructionMenu("INSTALL PLUG-IN",
             new String[]{
                 "1. Target game: "+edition,
                 "2. Detection: "+confidence,
@@ -2158,7 +2433,7 @@ public final class ImportActivity extends Activity {
                         }
                     },"EVNova-Plugin-Install").start();
                 },
-                ()->showPluginHome()});
+                ()->showPluginHome()},4);
     }
 
     /** Fingerprint the complete set of .rez payloads, independent of ZIP filename or wrapper folder. */
@@ -2238,7 +2513,7 @@ public final class ImportActivity extends Activity {
             java.util.ArrayList<String> proposedOrder=readPluginOrder(edition);
             proposedOrder.add(destination.getName());
             String automaticReport=PluginRezScanner.conflictReport(plugins,proposedOrder);
-            if(automaticReport.startsWith("RESOURCE CONFLICTS FOUND")
+            if(automaticReport.startsWith("DETECTED RESOURCE OVERLAPS")
                     ||automaticReport.startsWith("RESOURCE SCAN INCOMPLETE")){
                 // Do not silently activate a plug-in that conflicts or could not be fully scanned.
                 // The install screen will present the report and let the user explicitly opt in.
@@ -2622,7 +2897,7 @@ public final class ImportActivity extends Activity {
         }
         String resourceReport=PluginRezScanner.conflictReport(
             new File(editionFolder(edition),"Plugins"),readPluginOrder(edition));
-        if(resourceReport.startsWith("RESOURCE CONFLICTS FOUND")
+        if(resourceReport.startsWith("DETECTED RESOURCE OVERLAPS")
                 ||resourceReport.startsWith("RESOURCE SCAN INCOMPLETE")){
             showPluginPrompt("RESOURCE CHECK BEFORE LAUNCH",
                 resourceReport+"\n\nThe game may resolve overlapping resources according to its own precedence rules. Launch anyway?",

@@ -56,7 +56,8 @@ if [[ "${EVN_SKIP_GAME_TRANSLATION:-0}" != "1" ]]; then
         --patches meta/EV_Nova.ce-r4.patches.json
     if [[ "${EVN_DUMP_PILOT_TRACE:-0}" == "1" ]]; then
         echo "--- Original pilot-loading C translation ---"
-        cat generated/pilot-trace/funcs_*.c
+        echo "Generated pilot-trace C files (source retained in generated/pilot-trace):"
+    find generated/pilot-trace -maxdepth 1 -type f -name 'funcs_*.c' -printf '%f %s bytes\\n' | sort
         echo "--- End pilot-loading C translation ---"
     fi
 fi

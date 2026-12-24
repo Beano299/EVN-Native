@@ -1078,19 +1078,8 @@ public final class ImportActivity extends Activity {
         infoColumn.addView(scroll,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
 
-        Button close=new Button(this);
-        close.setText("BACK TO PLUG-IN DETAILS");
-        close.setAllCaps(false);
-        close.setTextColor(Color.WHITE);
-        close.setBackground(panelBackground(0xFF174D72));
-        LinearLayout.LayoutParams closeParams=new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,dp(44));
-        closeParams.topMargin=dp(8);
-        panel.addView(close,closeParams);
-
         AlertDialog dialog=new AlertDialog.Builder(this).create();
         topBack.setOnClickListener(v->{dialog.dismiss();showPluginActions(edition,plugin);});
-        close.setOnClickListener(v->{dialog.dismiss();showPluginActions(edition,plugin);});
         dialog.setView(panel);
         dialog.setCanceledOnTouchOutside(false);
         // Deliberately do not reopen the actions menu from OnCancel: Android Back

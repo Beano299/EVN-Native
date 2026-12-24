@@ -1575,7 +1575,7 @@ public final class ImportActivity extends Activity {
         String message="Move "+plugin+" "+direction+" in the saved load order?\\n\\n"
             +"Current position: "+(at+1)+"\\n"
             +"New position: "+(to+1)+"\\n"
-            +"The adjacent plug-in is: "+neighbour+"\\n\\n"
+            +"The adjacent plug-in is: "+neighbour+"\\n"
             +"This changes the saved list position only. Actual engine resource-override precedence is not verified by this tool.";
         showPluginPrompt("REVIEW LOAD-ORDER CHANGE",message,
             "CANCEL","CONFIRM MOVE",

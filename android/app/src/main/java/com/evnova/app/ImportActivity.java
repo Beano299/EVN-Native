@@ -1983,9 +1983,32 @@ public final class ImportActivity extends Activity {
                 ()->{
                     statusMessage="Installing plug-in for "+edition+"…";showScreen();
                     new Thread(()->{
-                        try{statusMessage=installPluginZip(uri,edition);}
-                        catch(Exception e){statusMessage="Plug-in installation failed: "+e.getMessage();}
-                        runOnUiThread(this::showScreen);
+                        try{
+                            String result=installPluginZip(uri,edition);
+                            if(result.startsWith("INSTALL_REVIEW\\n")){
+                                String details=result.substring("INSTALL_REVIEW\\n".length());
+                                int split=details.indexOf('\\n');
+                                String plugin=split<0?details:details.substring(0,split);
+                                String report=split<0?"":details.substring(split+1);
+                                runOnUiThread(()->{
+                                    boolean incomplete=report.startsWith("RESOURCE SCAN INCOMPLETE");
+                                    String message=incomplete
+                                        ?"The plug-in was copied but could not be fully checked against the enabled plug-ins. It has been left disabled.\\n\\n"+report+"\\n\\nKeep it disabled, or enable it anyway?"
+                                        :"The plug-in was copied, but overlapping game resources were detected. It has been left disabled.\\n\\n"+report+"\\n\\nKeep it disabled, or enable it anyway?";
+                                    showPluginPrompt("AUTOMATIC PLUG-IN CONFLICT CHECK",message,
+                                        "KEEP DISABLED","ENABLE ANYWAY",
+                                        ()->showPluginManager(edition),
+                                        ()->{try{enablePluginForEdition(edition,plugin);showPluginManager(edition);}
+                                            catch(Exception e){pluginManagerError(e);}});
+                                });
+                            }else{
+                                statusMessage=result;
+                                runOnUiThread(this::showScreen);
+                            }
+                        }catch(Exception e){
+                            statusMessage="Plug-in installation failed: "+e.getMessage();
+                            runOnUiThread(this::showScreen);
+                        }
                     },"EVNova-Plugin-Install").start();
                 },
                 ()->showPluginHome()});
@@ -2065,9 +2088,18 @@ public final class ImportActivity extends Activity {
             File destination=new File(plugins,raw);int suffix=2;
             while(destination.exists())destination=new File(plugins,raw+" ("+(suffix++)+")");
             copyTree(temp,destination);
+            java.util.ArrayList<String> proposedOrder=readPluginOrder(edition);
+            proposedOrder.add(destination.getName());
+            String automaticReport=PluginRezScanner.conflictReport(plugins,proposedOrder);
+            if(automaticReport.startsWith("RESOURCE CONFLICTS FOUND")
+                    ||automaticReport.startsWith("RESOURCE SCAN INCOMPLETE")){
+                // Do not silently activate a plug-in that conflicts or could not be fully scanned.
+                // The install screen will present the report and let the user explicitly opt in.
+                return "INSTALL_REVIEW\\n"+destination.getName()+"\\n"+automaticReport;
+            }
             try{enablePluginForEdition(edition,destination.getName());}
             catch(Exception e){deleteTree(destination);throw e;}
-            return "Installed and enabled "+destination.getName()+" for "+edition+". Restart the game to load it.";
+            return "Installed and automatically checked and enabled "+destination.getName()+" for "+edition+". No resource overlaps were detected. Restart the game to load it.";
         }finally{deleteTree(temp);}
     }
     private void copyTree(File source,File destination)throws Exception{

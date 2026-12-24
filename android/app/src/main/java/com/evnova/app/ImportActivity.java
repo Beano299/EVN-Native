@@ -895,7 +895,19 @@ public final class ImportActivity extends Activity {
         body.setTextSize(14);
         body.setLineSpacing(dp(3),1f);
         body.setPadding(dp(4),dp(10),dp(4),dp(16));
-        panel.addView(body,new LinearLayout.LayoutParams(
+        ScrollView messageScroll=new ScrollView(this){
+            @Override protected void onMeasure(int widthMeasureSpec,int heightMeasureSpec){
+                int available=getResources().getDisplayMetrics().heightPixels-dp(160);
+                int maxHeight=Math.max(dp(120),Math.min(dp(360),available));
+                super.onMeasure(widthMeasureSpec,MeasureSpec.makeMeasureSpec(
+                    maxHeight,MeasureSpec.AT_MOST));
+            }
+        };
+        messageScroll.setFillViewport(false);
+        messageScroll.setVerticalScrollBarEnabled(true);
+        messageScroll.addView(body,new ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
+        panel.addView(messageScroll,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout buttons=new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);

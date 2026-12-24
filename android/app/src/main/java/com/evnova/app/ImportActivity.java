@@ -2057,13 +2057,11 @@ public final class ImportActivity extends Activity {
                                 runOnUiThread(()->{
                                     boolean incomplete=report.startsWith("RESOURCE SCAN INCOMPLETE");
                                     String message=incomplete
-                                        ?"The plug-in was copied but could not be fully checked against the enabled plug-ins. It has been left disabled.\n\n"+report+"\n\nKeep it disabled, or enable it anyway?"
-                                        :"The plug-in was copied, but overlapping game resources were detected. It has been left disabled.\n\n"+report+"\n\nKeep it disabled, or enable it anyway?";
-                                    showPluginPrompt("AUTOMATIC PLUG-IN CONFLICT CHECK",message,
-                                        "KEEP DISABLED","ENABLE ANYWAY",
-                                        ()->showPluginManager(edition),
-                                        ()->{try{enablePluginForEdition(edition,plugin);showPluginManager(edition);}
-                                            catch(Exception e){pluginManagerError(e);}});
+                                        ?"The plug-in could not be fully checked for conflicts. It has been installed successfully and will be left disabled."
+                                        :"A conflict was detected. The plug-in has been installed successfully and will be left disabled.";
+                                    showStyledMenu("PLUG-IN INSTALLED",
+                                        new String[]{message,"Back to installed plug-ins"},
+                                        new Runnable[]{null,()->showPluginManager(edition)});
                                 });
                             }else{
                                 statusMessage=result;

@@ -749,9 +749,11 @@ public final class ImportActivity extends Activity {
             for(String note:documentationNotes){labels.add(note);actions.add(null);}
         }
 
-        int infoCount=labels.size();
         if(!overlaps.isEmpty()){
             labels.add("MANUALLY DISABLE A PLUG-IN"); actions.add(null);
+        }
+        int infoCount=labels.size();
+        if(!overlaps.isEmpty()){
             for(String plugin:overlaps){
                 labels.add("Disable "+plugin);
                 actions.add(()->disablePluginFromConflict(edition,plugin));

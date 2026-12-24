@@ -33,6 +33,14 @@ import java.util.Locale;
 import java.util.zip.*;
 
 public final class ImportActivity extends Activity {
+    private static final boolean PLUGIN_ART_NATIVE_AVAILABLE;
+    static {
+        boolean available;
+        try { System.loadLibrary("evn_plugin_art"); available=true; }
+        catch (UnsatisfiedLinkError error) { available=false; }
+        PLUGIN_ART_NATIVE_AVAILABLE=available;
+    }
+    private native boolean decodePluginPictNative(String rezPath,String outputPath);
     private static final int PICK_NOVA=4107, PICK_CLASSIC=4108, PICK_OVERRIDE=4109, PICK_REV=4110, PICK_REV_XDATA=4111, PICK_REV_XL=4112, PICK_PILOT_IMPORT=4113, PICK_PILOT_EXPORT=4114, PICK_MAP=4115, PICK_OVERRIDE_MAP=4116, PICK_CLASSIC_MAP=4117, PICK_TRADERS_MAP=4118, PICK_PLUGIN=4119;
     private static final String NOVA="EV Nova";
     private static final String CLASSIC="EV Classic for Nova";
@@ -1074,7 +1082,51 @@ public final class ImportActivity extends Activity {
         File[] best={null};
         int[] bestScore={Integer.MIN_VALUE};
         findPluginArtwork(root,best,bestScore);
-        return best[0];
+        if(best[0]!=null)return best[0];
+        return findPluginRezArtwork(root);
+    }
+
+    /** Extract a representative PICT from the plug-in's own .rez files using evfiles. */
+    private File findPluginRezArtwork(File root){
+        if(!PLUGIN_ART_NATIVE_AVAILABLE)return null;
+        java.util.ArrayList<File> archives=new java.util.ArrayList<>();
+        collectPluginRezFiles(root,archives);
+        File best=null;
+        long bestScore=-1;
+        int checked=0;
+        for(File archive:archives){
+            if(checked++>=24)break;
+            String cacheName="plugin-art-"+Integer.toHexString(archive.getAbsolutePath().hashCode())
+                +"-"+archive.length()+"-"+archive.lastModified()+".png";
+            File preview=new File(getCacheDir(),cacheName);
+            if(!preview.isFile()||preview.length()==0){
+                if(!decodePluginPictNative(archive.getAbsolutePath(),preview.getAbsolutePath())){
+                    if(preview.exists())preview.delete();
+                    continue;
+                }
+            }
+            BitmapFactory.Options bounds=new BitmapFactory.Options();
+            bounds.inJustDecodeBounds=true;
+            BitmapFactory.decodeFile(preview.getAbsolutePath(),bounds);
+            int width=bounds.outWidth,height=bounds.outHeight;
+            if(width<180||height<120)continue;
+            long area=(long)width*height;
+            float ratio=(float)width/(float)height;
+            long score=area+(ratio>=1.15f&&ratio<=2.05f?1000000L:0L);
+            if(score>bestScore){bestScore=score;best=preview;}
+        }
+        return best;
+    }
+
+    private void collectPluginRezFiles(File file,java.util.List<File> archives){
+        if(file==null||!file.exists()||archives.size()>=24)return;
+        if(file.isDirectory()){
+            File[] children=file.listFiles();
+            if(children!=null)for(File child:children)collectPluginRezFiles(child,archives);
+        }else if(file.getName().toLowerCase(Locale.ROOT).endsWith(".rez")
+                &&file.length()>0&&file.length()<=134217728L){
+            archives.add(file);
+        }
     }
 
     private void findPluginArtwork(File file,File[] best,int[] bestScore){
@@ -1240,8 +1292,11 @@ public final class ImportActivity extends Activity {
             }
             if("bin".equals(word)&&hasNumber&&number>0)i=Math.min(source.length(),i+number);
         }
-        return out.toString().replace('\u0000',' ').replaceAll("[ \\\\t]+"," ")
-            .replaceAll(" *\\\\n *","\\\\n").replaceAll("\\\\n{3,}","\\\\n\\\\n").trim();
+        String decoded=out.toString().replace('\u0000',' ').replace('\r','\n');
+        return decoded.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]"," ")
+            .replaceAll("[ \\t]+"," ")
+            .replaceAll(" *\\n *","\\n")
+            .replaceAll("\\n{3,}","\\n\\n").trim();
     }
 
     private static final class RtfState{
@@ -1350,6 +1405,10 @@ public final class ImportActivity extends Activity {
                     : new String(bytes,"UTF-8");
                 content=content.replaceAll("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]"," ")
                     .replaceAll("\\s+"," ").trim();
+                // Never show an undecoded RTF control stream as plug-in prose.
+                String probe=content.toLowerCase(Locale.ROOT);
+                if(probe.contains("{\\\\rtf")||probe.contains("\\\\ansicpg")
+                        ||probe.contains("\\\\fonttbl")||probe.contains("\\\\colortbl"))content="";
                 if(!content.isEmpty()){
                     if(docs.length()>0)docs.append(" ");
                     docs.append(content.substring(0,Math.min(content.length(),12000-docs.length())));

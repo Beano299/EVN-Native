@@ -680,12 +680,7 @@ public final class ImportActivity extends Activity {
             actions.add(null);
         }else{
             labels.add("Reset enabled plug-in order");
-            actions.add(()->{
-                java.util.ArrayList<String> sorted=new java.util.ArrayList<>();
-                for(String name:installed)if(enabled.contains(name))sorted.add(name);
-                try{writePluginOrder(edition,sorted);showPluginManager(edition);}
-                catch(Exception e){pluginManagerError(edition,e);}
-            });
+            actions.add(()->confirmResetPluginOrder(edition,installed,enabled));
         }
         labels.add("RESOURCE CONFLICT CHECK");
         actions.add(()->showPluginConflictReport(edition));
@@ -1563,6 +1558,39 @@ public final class ImportActivity extends Activity {
                 }
             }catch(Exception ignored){}
         }
+    }
+
+    /** Confirm the alphabetical reset and reject stale load-order updates. */
+    private void confirmResetPluginOrder(String edition,java.util.List<String> installed,
+            java.util.List<String> currentOrder){
+        java.util.ArrayList<String> sorted=new java.util.ArrayList<>();
+        for(String name:installed)if(currentOrder.contains(name))sorted.add(name);
+        java.util.Collections.sort(sorted,String.CASE_INSENSITIVE_ORDER);
+        if(sorted.equals(currentOrder)){
+            showPluginPrompt("LOAD ORDER ALREADY RESET",
+                "The enabled plug-ins are already in alphabetical order. No change is needed.",
+                null,"OK",null,()->showPluginManager(edition));
+            return;
+        }
+        StringBuilder preview=new StringBuilder("Reset the saved enabled plug-in order to alphabetical order?\\n\\n");
+        preview.append("Current order: ").append(currentOrder.size()).append(" enabled\\n");
+        preview.append("Proposed order:");
+        for(int i=0;i<sorted.size();i++)preview.append("\\n").append(i+1).append(". ").append(sorted.get(i));
+        preview.append("\\n\\nThis changes saved list positions only. Actual engine resource-override precedence is not verified.");
+        showPluginPrompt("REVIEW LOAD-ORDER RESET",preview.toString(),
+            "CANCEL","RESET ORDER",
+            ()->showPluginManager(edition),
+            ()->{
+                java.util.ArrayList<String> latest=readPluginOrder(edition);
+                if(!latest.equals(currentOrder)){
+                    showPluginPrompt("LOAD ORDER CHANGED",
+                        "The saved load order changed while this confirmation was open. No reset was made. Reopen the load-order list and try again.",
+                        null,"OK",null,()->showPluginLoadOrder(edition));
+                    return;
+                }
+                try{writePluginOrder(edition,sorted);showPluginManager(edition);}
+                catch(Exception e){pluginManagerError(edition,e);}
+            });
     }
 
     private void movePluginOrder(String edition,String plugin,int delta){

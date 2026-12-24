@@ -1568,10 +1568,30 @@ public final class ImportActivity extends Activity {
     private void movePluginOrder(String edition,String plugin,int delta){
         java.util.ArrayList<String> order=readPluginOrder(edition);
         int at=order.indexOf(plugin),to=at+delta;
-        if(at<0||to<0||to>=order.size()){showPluginManager(edition);return;}
-        java.util.Collections.swap(order,at,to);
-        try{writePluginOrder(edition,order);showPluginManager(edition);}
-        catch(Exception e){pluginManagerError(edition,e);}
+        if(at<0||to<0||to>=order.size()){showPluginLoadOrder(edition);return;}
+
+        String neighbour=order.get(to);
+        String direction=delta<0?"earlier":"later";
+        String message="Move "+plugin+" "+direction+" in the saved load order?\\n\\n"
+            +"Current position: "+(at+1)+"\\n"
+            +"New position: "+(to+1)+"\\n"
+            +"The adjacent plug-in is: "+neighbour+"\\n\\n"
+            +"This changes the saved list position only. Actual engine resource-override precedence is not verified by this tool.";
+        showPluginPrompt("REVIEW LOAD-ORDER CHANGE",message,
+            "CANCEL","CONFIRM MOVE",
+            ()->showPluginActions(edition,plugin),
+            ()->{
+                java.util.ArrayList<String> latest=readPluginOrder(edition);
+                if(!latest.equals(order)){
+                    showPluginPrompt("LOAD ORDER CHANGED",
+                        "The saved load order changed while this confirmation was open. No change was made. Reopen the load-order list and try again.",
+                        null,"OK",null,()->showPluginLoadOrder(edition));
+                    return;
+                }
+                java.util.Collections.swap(latest,at,to);
+                try{writePluginOrder(edition,latest);showPluginLoadOrder(edition);}
+                catch(Exception e){pluginManagerError(edition,e);}
+            });
     }
 
     private void pluginManagerError(String edition,Exception e){

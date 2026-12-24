@@ -578,7 +578,7 @@ public final class ImportActivity extends Activity {
     private void openPluginResource(String address){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(address)));}
         catch(Exception e){new AlertDialog.Builder(this).setTitle("Could not open link")
-            .setMessage("No browser is available to open this resource.\\n\\n"+address)
+            .setMessage("No browser is available to open this resource.\n\n"+address)
             .setPositiveButton("OK",(d,w)->showPluginResources()).show();}
     }
 
@@ -658,9 +658,9 @@ public final class ImportActivity extends Activity {
 
     private void confirmRemoveMissingPluginEntries(String edition,java.util.List<String> expectedMissing){
         if(expectedMissing==null||expectedMissing.isEmpty()){showPluginManager(edition);return;}
-        StringBuilder message=new StringBuilder("These entries are enabled in saved settings but their plug-in files are missing. This only cleans the saved list; it does not delete files.\\n\\n");
+        StringBuilder message=new StringBuilder("These entries are enabled in saved settings but their plug-in files are missing. This only cleans the saved list; it does not delete files.\n\n");
         for(String name:expectedMissing)message.append("• ").append(name).append('\n');
-        message.append("\\nRemove these missing entries?");
+        message.append("\nRemove these missing entries?");
         showPluginPrompt("CLEAN MISSING PLUG-IN ENTRIES",message.toString(),"CANCEL","REMOVE ENTRIES",
             ()->showPluginManager(edition),()->{
                 try{
@@ -1403,10 +1403,10 @@ public final class ImportActivity extends Activity {
             if("bin".equals(word)&&hasNumber&&number>0)i=Math.min(source.length(),i+number);
         }
         String decoded=out.toString().replace('\u0000',' ').replace('\r','\n');
-        return decoded.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]"," ")
+        return decoded.replaceAll("[\\p{Cntrl}&&[^\n\\t]]"," ")
             .replaceAll("[ \\t]+"," ")
-            .replaceAll(" *\\n *","\n")
-            .replaceAll("\\n{3,}","\n\n").trim();
+            .replaceAll(" *\n *","\n")
+            .replaceAll("\n{3,}","\n\n").trim();
     }
 
     private static final class RtfState{
@@ -1465,7 +1465,7 @@ public final class ImportActivity extends Activity {
             .replaceAll("&lt;","<").replaceAll("&gt;",">")
             .replaceAll("&quot;","\\\"").replaceAll("&#39;","'")
             .replace('\r','\n');
-        String[] lines=value.split("\\n+");
+        String[] lines=value.split("\n+");
         StringBuilder chosen=new StringBuilder();
         boolean descriptiveSection=false;
         boolean passedIntro=false;
@@ -1600,13 +1600,13 @@ public final class ImportActivity extends Activity {
                     : new String(bytes,"UTF-8");
                 content=content.replaceAll("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]"," ")
                     .replaceAll("[ \\t]+"," ")
-                    .replaceAll(" *\\n *","\\n")
-                    .replaceAll("\\n{3,}","\\n\\n").trim();
+                    .replaceAll(" *\n *","\n")
+                    .replaceAll("\n{3,}","\n\n").trim();
                 String probe=content.toLowerCase(Locale.ROOT);
                 if(probe.contains("{\\rtf")||probe.contains("\\ansicpg")
                         ||probe.contains("\\fonttbl")||probe.contains("\\colortbl"))content="";
                 if(!content.isEmpty()){
-                    if(docs.length()>0)docs.append("\\n\\n");
+                    if(docs.length()>0)docs.append("\n\n");
                     docs.append(content.substring(0,Math.min(content.length(),12000-docs.length())));
                 }
             }catch(Exception ignored){}

@@ -22,6 +22,7 @@ on:
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
       - feature/plugin-manager-phase-8
+      - feature/plugin-manager-polish
     paths:
       - '.github/workflows/android-odin2-apk.yml'
       - 'android/app/src/main/assets/maps/**'

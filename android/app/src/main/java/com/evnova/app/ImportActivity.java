@@ -2448,7 +2448,7 @@ public final class ImportActivity extends Activity {
             java.util.ArrayList<String> proposedOrder=readPluginOrder(edition);
             proposedOrder.add(destination.getName());
             String automaticReport=PluginRezScanner.conflictReport(plugins,proposedOrder);
-            if(automaticReport.startsWith("RESOURCE CONFLICTS FOUND")
+            if(automaticReport.startsWith("DETECTED RESOURCE OVERLAPS")
                     ||automaticReport.startsWith("RESOURCE SCAN INCOMPLETE")){
                 // Do not silently activate a plug-in that conflicts or could not be fully scanned.
                 // The install screen will present the report and let the user explicitly opt in.

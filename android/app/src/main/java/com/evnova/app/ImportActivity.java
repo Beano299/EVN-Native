@@ -1056,14 +1056,14 @@ public final class ImportActivity extends Activity {
         infoColumn.addView(descriptionView);
 
         StringBuilder details=new StringBuilder();
-        details.append("GAME EDITION  ").append(edition).append("\\n");
-        details.append("STATUS  ").append(enabled?"ENABLED":"DISABLED").append("\\n");
-        details.append("FILES  ").append(stats[0]).append("   •   .REZ FILES  ").append(stats[1]).append("\\n");
-        details.append("SIZE  ").append(android.text.format.Formatter.formatShortFileSize(this,stats[2])).append("\\n\\n");
-        details.append("RESOURCE MAP CHECK\\n").append(resourceReport).append("\\n");
-        details.append("DOCUMENTATION HINTS (UNVERIFIED)\\n");
+        details.append("GAME EDITION  ").append(edition).append("\n");
+        details.append("STATUS  ").append(enabled?"ENABLED":"DISABLED").append("\n");
+        details.append("FILES  ").append(stats[0]).append("   •   .REZ FILES  ").append(stats[1]).append("\n");
+        details.append("SIZE  ").append(android.text.format.Formatter.formatShortFileSize(this,stats[2])).append("\n\n");
+        details.append("RESOURCE MAP CHECK\n").append(resourceReport).append("\n");
+        details.append("DOCUMENTATION HINTS (UNVERIFIED)\n");
         if(hints.isEmpty())details.append("No clear dependency or conflict statements were found in the scanned documentation.");
-        else details.append(hints).append("\\n\\nThese statements come from plug-in documentation and are not confirmed compatibility results.");
+        else details.append(hints).append("\n\nThese statements come from plug-in documentation and are not confirmed compatibility results.");
 
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(false);

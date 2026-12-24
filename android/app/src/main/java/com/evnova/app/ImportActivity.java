@@ -684,7 +684,7 @@ public final class ImportActivity extends Activity {
                 java.util.ArrayList<String> sorted=new java.util.ArrayList<>();
                 for(String name:installed)if(enabled.contains(name))sorted.add(name);
                 try{writePluginOrder(edition,sorted);showPluginManager(edition);}
-                catch(Exception e){pluginManagerError(e);}
+                catch(Exception e){pluginManagerError(edition,e);}
             });
         }
         labels.add("RESOURCE CONFLICT CHECK");
@@ -745,7 +745,7 @@ public final class ImportActivity extends Activity {
             }
             showPluginConflictReport(edition);
         }catch(Exception e){
-            pluginManagerError(e);
+            pluginManagerError(edition,e);
         }
     }
 
@@ -801,7 +801,7 @@ public final class ImportActivity extends Activity {
             if(next.contains(plugin)){
                 next.remove(plugin);
                 try{writePluginOrder(edition,next);showPluginManager(edition);}
-                catch(Exception e){pluginManagerError(e);}
+                catch(Exception e){pluginManagerError(edition,e);}
             }else{
                 next.add(plugin);
                 String conflictReport=PluginRezScanner.conflictReport(
@@ -824,10 +824,10 @@ public final class ImportActivity extends Activity {
                         message,"KEEP DISABLED","ENABLE ANYWAY",
                         ()->showPluginActions(edition,plugin),
                         ()->{try{writePluginOrder(edition,next);showPluginManager(edition);}
-                            catch(Exception e){pluginManagerError(e);}});
+                            catch(Exception e){pluginManagerError(edition,e);}});
                 }else{
                     try{writePluginOrder(edition,next);showPluginManager(edition);}
-                    catch(Exception e){pluginManagerError(e);}
+                    catch(Exception e){pluginManagerError(edition,e);}
                 }
             }
         });
@@ -1533,15 +1533,15 @@ public final class ImportActivity extends Activity {
         if(at<0||to<0||to>=order.size()){showPluginManager(edition);return;}
         java.util.Collections.swap(order,at,to);
         try{writePluginOrder(edition,order);showPluginManager(edition);}
-        catch(Exception e){pluginManagerError(e);}
+        catch(Exception e){pluginManagerError(edition,e);}
     }
 
-    private void pluginManagerError(Exception e){
+    private void pluginManagerError(String edition,Exception e){
         String reason=e==null||e.getMessage()==null
             ?"An unexpected error occurred.":e.getMessage();
         showPluginPrompt("PLUG-IN SETTINGS",
             "Could not save the plug-in change.\n\n"+reason,
-            null,"OK",null,()->showScreen());
+            null,"OK",null,()->showPluginManager(edition));
     }
 
     private int menuItemHeight(String label){

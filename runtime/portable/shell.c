@@ -789,7 +789,18 @@ static int wid_at(int x, int y)
 static void button(int id, int x, int y, int w, int h, const char* label, int red)
 {
     int hot = sh.hover == id, down = hot && sh.press == id;
+    /* Optional presentation glow stays outside the button's original frame. */
+    if (sh.presentation_effects && hot)
+    {
+        fill(x - 2, y - 2, w + 4, h + 4, sh.menu1, 28);
+        fill(x - 1, y - 1, w + 2, h + 2, sh.menu1, 42);
+    }
     frame(x, y, w, h, 2);
+    if (sh.presentation_enhanced)
+    {
+        fill(x + 1, y + 1, w - 2, 1, sh.menu1, 105);
+        fill(x + 1, y + 1, 1, h - 2, sh.menu1, 65);
+    }
     int ix = x + 3, iy = y + 3, iw = w - 6, ih = h - 6;
     if (red)
         for (int j = 0; j < ih; ++j)
@@ -797,7 +808,7 @@ static void button(int id, int x, int y, int w, int h, const char* label, int re
     else if (hot)
         fill(ix, iy, iw, ih, sh.list_hi, down ? 255 : 150);
     TFont* f = tfont(sh.btn_font, R((float)sh.btn_font_sz), 0);
-    uint32_t c = down ? sh.btn_down : red || hot ? sh.btn_up : sh.dim;
+    uint32_t c = down ? sh.btn_down : red || hot ? sh.btn_up : sh.presentation_enhanced ? sh.menu1 : sh.dim;
     text_center(f, ix, iy, iw, ih, label, c);
     wid_add(id, x, y, w, h);
 }

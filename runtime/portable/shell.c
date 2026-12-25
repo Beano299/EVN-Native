@@ -71,6 +71,8 @@ enum
     W_OPT_FULL,
     W_OPT_SIDE,
     W_OPT_SOUND,
+    W_OPT_ENHANCED,
+    W_OPT_EFFECTS,
     W_MODAL, /* the panel itself: takes the clicks between its widgets */
     W_PLUG_LOAD,
     W_PLUG_UNLOAD,
@@ -120,7 +122,9 @@ static struct
     int side;    /* the side panel's width (reserved off the game's screen), 0: none */
     int screen;
     char settings[1024];
+    char presentation[1024];
     int set_side, set_mute; /* the player's settings */
+    int presentation_enhanced, presentation_effects;
     int side_at_start;
     float zoom;      /* the screen's pixels to one of the game's (user32_set_zoom) */
 
@@ -204,9 +208,9 @@ static float json_num(const char* text, const char* key, float dflt)
 
 /* the file with "key" set: its value replaced, or the key added; the rest kept as it is (the
  * launcher keeps its own settings in the same file) */
-static void json_save_bool(const char* key, int v)
+static void json_save_bool_file(const char* path, const char* key, int v)
 {
-    char* old = read_file(sh.settings, NULL);
+    char* old = read_file(path, NULL);
     const char* text = old && strchr(old, '{') ? old : "{\n}\n";
     char q[80];
     snprintf(q, sizeof q, "\"%s\"", key);
@@ -232,16 +236,22 @@ static void json_save_bool(const char* key, int v)
         int comma = last > text && last[-1] != '{';
         snprintf(out, n, "%.*s%s\n  %s: %s\n%s", (int)(last - text), text, comma ? "," : "", q, v ? "true" : "false", end);
     }
-    FILE* f = fopen(sh.settings, "wb");
+    FILE* f = fopen(path, "wb");
     if (f)
     {
         fputs(out, f);
         fclose(f);
     }
     else
-        rt_log("[shell] cannot write %s\n", sh.settings);
+        rt_log("[shell] cannot write %s\n", path);
     free(out);
     free(old);
+}
+
+
+static void json_save_bool(const char* key, int v)
+{
+    json_save_bool_file(sh.settings, key, v);
 }
 
 /* --- the game's look: cölr 128 and ïntf 128 from its .rez files ----------------------------------- */
@@ -944,7 +954,7 @@ static void modal_panel(void)
         return;
     }
     int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
-    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : 3;
+    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 5 : 3;
     int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
     int ph = R(48) + rows * rh + R(76) + (sh.modal == M_SETTINGS ? R(18) : 0);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
@@ -967,8 +977,15 @@ static void modal_panel(void)
         y += rh;
         checkbox_row(W_OPT_SOUND, ix, y, iw, rh - R(2), "Sound effects", NULL, !sh.set_mute);
         y += rh;
-        text_center(s, px, y + R(6), pw, R(16), "Nova's own preferences: Set Prefs, on the main menu.", sh.dim);
-        text_center(s, px, y + R(24), pw, R(16), "Zoom: in the launcher, before you play.", sh.dim);
+        checkbox_row(W_OPT_ENHANCED, ix, y, iw, rh - R(2), "Enhanced interface", "optional presentation", sh.presentation_enhanced);
+        y += rh;
+        checkbox_row(W_OPT_EFFECTS, ix, y, iw, rh - R(2), "Visual effects", "optional presentation", sh.presentation_effects);
+        y += rh;
+        const char* profile = !sh.presentation_enhanced && !sh.presentation_effects ? "Profile: ORIGINAL"
+            : sh.presentation_enhanced && sh.presentation_effects ? "Profile: ENHANCED" : "Profile: CUSTOM";
+        text_center(s, px, y + R(2), pw, R(16), profile, sh.bright);
+        text_center(s, px, y + R(20), pw, R(16), "Nova's own preferences: Set Prefs, on the main menu.", sh.dim);
+        text_center(s, px, y + R(38), pw, R(16), "Zoom: in the launcher, before you play.", sh.dim);
     }
     else
     {
@@ -1986,6 +2003,16 @@ static void activate(int id)
         wave_mute(sh.set_mute);
         json_save_bool("mute", sh.set_mute);
     }
+    else if (id == W_OPT_ENHANCED)
+    {
+        sh.presentation_enhanced = !sh.presentation_enhanced;
+        json_save_bool_file(sh.presentation, "enhanced_interface", sh.presentation_enhanced);
+    }
+    else if (id == W_OPT_EFFECTS)
+    {
+        sh.presentation_effects = !sh.presentation_effects;
+        json_save_bool_file(sh.presentation, "visual_effects", sh.presentation_effects);
+    }
     else if (id >= W_SHORT && id < W_SHORT + N_SHORTCUTS)
     {
         int dik = (int)(int16_t)rd16(SHORTCUTS[id - W_SHORT].at), sc = input_scancode_of_dik(dik);
@@ -2201,6 +2228,19 @@ void shell_init(const char* game_guest, int argc, char** argv)
     char* set = read_file(sh.settings, NULL);
     sh.set_side = json_bool(set, "side_panel", 1);
     sh.set_mute = json_bool(set, "mute", 0);
+    if (ed.on)
+    {
+        snprintf(sh.presentation, sizeof sh.presentation, "%s/presentation.json", ed.dir);
+        char* presentation = read_file(sh.presentation, NULL);
+        sh.presentation_enhanced = json_bool(presentation, "enhanced_interface", 0);
+        sh.presentation_effects = json_bool(presentation, "visual_effects", 0);
+        free(presentation);
+    }
+    else
+    {
+        sh.presentation[0] = 0;
+        sh.presentation_enhanced = sh.presentation_effects = 0;
+    }
     /* the launcher's Display choices: a window or full screen, and the zoom */
     float z = json_num(set, "zoom", 0.0f);
 #if defined(__ANDROID__)

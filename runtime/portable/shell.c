@@ -131,7 +131,8 @@ static struct
 
     /* the look */
     uint32_t btn_up, btn_down, btn_grey, menu1, menu2, list_text, list_bg, list_hi, bright, dim;
-    uint32_t game_menu1, game_menu2, game_list_bg, game_list_hi;
+    uint32_t game_btn_up, game_btn_down, game_btn_grey;
+    uint32_t game_menu1, game_menu2, game_list_text, game_list_bg, game_list_hi, game_bright, game_dim;
     char menu_font[64], btn_font[64], intf_font[64];
     int menu_font_sz, btn_font_sz, intf_font_sz, intf_sub_sz;
     int16_t menu_btn[12];
@@ -591,10 +592,18 @@ static void apply_presentation_palette(void)
 #if defined(__ANDROID__)
     gdi_set_evn_theme(sh.presentation_enhanced);
 #endif
+    /* Apply one consistent blue/cyan palette to the Android shell controls.
+     * These are presentation colours only; game and plug-in bitmaps are untouched. */
+    sh.btn_up = sh.presentation_enhanced ? 0x20C9F5 : sh.game_btn_up;
+    sh.btn_down = sh.presentation_enhanced ? 0x126A98 : sh.game_btn_down;
+    sh.btn_grey = sh.presentation_enhanced ? 0x426477 : sh.game_btn_grey;
     sh.menu1 = sh.presentation_enhanced ? 0x20C9F5 : sh.game_menu1;
     sh.menu2 = sh.presentation_enhanced ? 0x103653 : sh.game_menu2;
+    sh.list_text = sh.presentation_enhanced ? 0xD9F5FF : sh.game_list_text;
     sh.list_bg = sh.presentation_enhanced ? 0x061629 : sh.game_list_bg;
     sh.list_hi = sh.presentation_enhanced ? 0x126A98 : sh.game_list_hi;
+    sh.bright = sh.presentation_enhanced ? 0xFFFFFF : sh.game_bright;
+    sh.dim = sh.presentation_enhanced ? 0x8CB6CC : sh.game_dim;
 }
 
 static void load_look(const char* game_guest)
@@ -612,10 +621,16 @@ static void load_look(const char* game_guest)
     each_game_rez(game_guest, look_from);
     /* Preserve the edition's cölr 128 palette so the user can switch
      * between the original look and EVN-Native without restarting. */
+    sh.game_btn_up = sh.btn_up;
+    sh.game_btn_down = sh.btn_down;
+    sh.game_btn_grey = sh.btn_grey;
     sh.game_menu1 = sh.menu1;
     sh.game_menu2 = sh.menu2;
+    sh.game_list_text = sh.list_text;
     sh.game_list_bg = sh.list_bg;
     sh.game_list_hi = sh.list_hi;
+    sh.game_bright = sh.bright;
+    sh.game_dim = sh.dim;
 #if defined(__ANDROID__)
     apply_presentation_palette();
 #endif

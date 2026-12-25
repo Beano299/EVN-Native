@@ -35,6 +35,7 @@
 #include "evn.h"
 #include "fonts.h"
 #include "gthread.h"
+#include "gdi.h"
 #include "input.h"
 #include "k32.h"
 #include "plat.h"
@@ -587,6 +588,9 @@ static void load_status_art(const char* game_guest)
 
 static void apply_presentation_palette(void)
 {
+#if defined(__ANDROID__)
+    gdi_set_evn_theme(sh.presentation_enhanced);
+#endif
     sh.menu1 = sh.presentation_enhanced ? 0x20C9F5 : sh.game_menu1;
     sh.menu2 = sh.presentation_enhanced ? 0x103653 : sh.game_menu2;
     sh.list_bg = sh.presentation_enhanced ? 0x061629 : sh.game_list_bg;

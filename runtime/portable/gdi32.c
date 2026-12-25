@@ -19,6 +19,14 @@
 
 static GObj* g_objs; /* GDI_MAX of them */
 
+/* Android presentation profile: use EVN colours for standard system accents. */
+static int evn_presentation_theme;
+
+void gdi_set_evn_theme(int enabled)
+{
+    evn_presentation_theme = enabled != 0;
+}
+
 GObj* gdi_obj(uint32_t h, GKind kind)
 {
     if (h < GDI_BASE || (h - GDI_BASE) % 4)

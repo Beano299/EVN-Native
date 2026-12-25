@@ -591,6 +591,11 @@ static void apply_presentation_palette(void)
 {
 #if defined(__ANDROID__)
     gdi_set_evn_theme(sh.presentation_enhanced);
+    const uint32_t from[10] = { sh.game_btn_up, sh.game_btn_down, sh.game_btn_grey, sh.game_menu1, sh.game_menu2,
+                                sh.game_list_text, sh.game_list_bg, sh.game_list_hi, sh.game_bright, sh.game_dim };
+    const uint32_t to[10] = { 0x20C9F5, 0x126A98, 0x426477, 0x20C9F5, 0x103653,
+                              0xD9F5FF, 0x061629, 0x126A98, 0xFFFFFF, 0x8CB6CC };
+    gdi_set_evn_palette(from, to, 10);
 #endif
     /* Apply one consistent blue/cyan palette to the Android shell controls.
      * These are presentation colours only; game and plug-in bitmaps are untouched. */

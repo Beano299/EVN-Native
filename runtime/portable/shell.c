@@ -2291,7 +2291,7 @@ void shell_flip(Guest* g)
     else if (screen == SCR_PLAY)
         title_menu_active = 0;
     if (title_menu_active != was_title_menu_active)
-        SDL_SendAndroidMessage(0x7FFFu, title_menu_active ? 1 : 0);
+        SDL_SendAndroidMessage(0x8001u, title_menu_active ? 1 : 0);
 #endif
     if (screen != sh.screen)
     {

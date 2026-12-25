@@ -597,6 +597,15 @@ static void load_look(const char* game_guest)
     static const int16_t BTN[12] = { 349, 400, 344, 464, 345, 528, 555, 401, 581, 464, 580, 528 };
     memcpy(sh.menu_btn, BTN, sizeof BTN);
     each_game_rez(game_guest, look_from);
+#if defined(__ANDROID__)
+    /* Android's EVN command-deck uses the project's blue/cyan palette rather
+     * than inheriting Nova's original red cölr 128 menu colours. Keep this
+     * override local to the native Android presentation. */
+    sh.menu1 = 0x20C9F5;
+    sh.menu2 = 0x103653;
+    sh.list_bg = 0x061629;
+    sh.list_hi = 0x126A98;
+#endif
 }
 
 /* --- text: stb_truetype in the face fonts.c finds for the game's font names -------------------- */

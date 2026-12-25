@@ -1844,9 +1844,15 @@ static void compose(void)
         int ax = fx + (w - 1024) / 2, bw = R(92);
         int left = ax > fx ? ax : fx;
         int right = ax + 1024 < fx + w ? ax + 1024 : fx + w, bottom = h;
-        button(W_SETTINGS, right - 2 * (bw + m), bottom - m - bh, bw, bh, "Settings", 1);
-        button(W_CONTROLS, right - (bw + m), bottom - m - bh, bw, bh, "Controls", 1);
-        plugins_plate(left, bottom, right - 2 * (bw + m));
+        /* Keep the title-screen actions clear of the Android touch overlay's JMP
+         * control: shift the whole bottom row modestly toward the centre-left. */
+        int shift = R(96);
+        if (shift > (right - left) / 8)
+            shift = (right - left) / 8;
+        int menu_right = right - shift;
+        button(W_SETTINGS, menu_right - 2 * (bw + m), bottom - m - bh, bw, bh, "Settings", 1);
+        button(W_CONTROLS, menu_right - (bw + m), bottom - m - bh, bw, bh, "Controls", 1);
+        plugins_plate(left, bottom, menu_right - 2 * (bw + m));
     }
     if (sh.modal)
         modal_panel();

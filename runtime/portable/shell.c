@@ -2030,9 +2030,15 @@ static void show(void)
                          * metallic frame and all other artwork remain untouched. */
                         /* Six title bitmap buttons sit in two columns around the
                          * central emblem. Keep the emblem, ship art and white labels intact. */
+                        /* The original title artwork is a centred 1024x768 image inside
+                         * the wider Android canvas. Convert its artwork-local button bounds
+                         * to canvas coordinates before testing pixels. */
+                        int title_art_x = (sh.cw - 1024) / 2;
+                        int title_art_y = (sh.ch - 768) / 2;
                         int title_button_region = sh.screen == SCR_MENU &&
-                            (((sx >= 330u && sx <= 500u) || (sx >= 510u && sx <= 690u)) &&
-                             sy >= 385u && sy <= 535u);
+                            (((sx >= (uint32_t)(title_art_x + 330) && sx <= (uint32_t)(title_art_x + 500)) ||
+                              (sx >= (uint32_t)(title_art_x + 510) && sx <= (uint32_t)(title_art_x + 690))) &&
+                             sy >= (uint32_t)(title_art_y + 385) && sy <= (uint32_t)(title_art_y + 535));
                         if (title_button_region &&
                             red > green + 18u && red > blue + 22u && red > 42u)
                         {
@@ -2043,8 +2049,10 @@ static void show(void)
                             game_pixel = (br << 16) | (bg << 8) | bb;
                             red = br; green = bg; blue = bb;
                         }
-                        else if (sh.screen == SCR_MENU && sy >= 605u && sy <= 750u &&
-                            ((sx >= 300u && sx <= 500u) || (sx >= 625u && sx <= 815u)) &&
+                        else if (sh.screen == SCR_MENU &&
+                            sy >= (uint32_t)(title_art_y + 605) && sy <= (uint32_t)(title_art_y + 750) &&
+                            ((sx >= (uint32_t)(title_art_x + 300) && sx <= (uint32_t)(title_art_x + 500)) ||
+                             (sx >= (uint32_t)(title_art_x + 625) && sx <= (uint32_t)(title_art_x + 815))) &&
                             red > green + 28u && red > blue + 32u && red > 48u)
                         {
                             /* Red pilot-detail lettering becomes white in both columns. */

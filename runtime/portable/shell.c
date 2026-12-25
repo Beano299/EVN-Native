@@ -604,11 +604,11 @@ static void apply_presentation_palette(void)
     sh.btn_grey = sh.presentation_enhanced ? 0x426477 : sh.game_btn_grey;
     sh.menu1 = sh.presentation_enhanced ? 0x20C9F5 : sh.game_menu1;
     sh.menu2 = sh.presentation_enhanced ? 0x103653 : sh.game_menu2;
-    sh.list_text = sh.presentation_enhanced ? 0xD9F5FF : sh.game_list_text;
+    sh.list_text = sh.presentation_enhanced ? 0xFFFFFF : sh.game_list_text;
     sh.list_bg = sh.presentation_enhanced ? 0x061629 : sh.game_list_bg;
     sh.list_hi = sh.presentation_enhanced ? 0x126A98 : sh.game_list_hi;
     sh.bright = sh.presentation_enhanced ? 0xFFFFFF : sh.game_bright;
-    sh.dim = sh.presentation_enhanced ? 0x8CB6CC : sh.game_dim;
+    sh.dim = sh.presentation_enhanced ? 0xFFFFFF : sh.game_dim;
 }
 
 static void load_look(const char* game_guest)

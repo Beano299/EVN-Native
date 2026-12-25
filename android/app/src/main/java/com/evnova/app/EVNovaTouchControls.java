@@ -395,41 +395,46 @@ public final class EVNovaTouchControls extends View {
         int width = context.getResources().getDisplayMetrics().widthPixels;
         int height = context.getResources().getDisplayMetrics().heightPixels;
         int framePad = (int) (10 * density + 0.5f);
-        // The previous 34dp header plus top/bottom padding clipped the cyan
-        // heading in both Android Control Settings and Gamepad Configuration.
         int headerHeight = (int) (54 * density + 0.5f);
 
-        // Detach the settings content from any old ScrollView. Previously the
-        // border was part of that scrolling child, so it disappeared while users
-        // moved through long gamepad/control lists.
         android.view.ViewParent oldParent = panel.getParent();
         if (oldParent instanceof ViewGroup) ((ViewGroup) oldParent).removeView(panel);
-        panel.setBackgroundColor(Color.TRANSPARENT);
+
+        // Keep the familiar EVN command-deck palette: deep space-blue surfaces,
+        // restrained cyan outlines and clear separation between the frame/content.
+        GradientDrawable contentSurface = new GradientDrawable();
+        contentSurface.setColor(0xFF081F33);
+        contentSurface.setCornerRadius(7 * density);
+        contentSurface.setStroke((int) (1 * density + 0.5f), 0xFF174968);
+        panel.setBackground(contentSurface);
         styleSettingsViews(panel, density);
 
         LinearLayout frame = new LinearLayout(context);
         frame.setOrientation(LinearLayout.VERTICAL);
         frame.setPadding(framePad, framePad, framePad, framePad);
         GradientDrawable surface = new GradientDrawable();
-        surface.setColor(0xFF071A2D);
+        surface.setColor(0xFF061629);
         surface.setCornerRadius(12 * density);
         surface.setStroke((int) (2 * density + 0.5f), 0xFF20C9F5);
         frame.setBackground(surface);
 
         TextView header = new TextView(context);
         header.setText(heading);
-        header.setTextColor(0xFF75DDFB);
-        header.setTextSize(20);
+        header.setTextColor(0xFF8BE4FF);
+        header.setTextSize(19);
         header.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        header.setLetterSpacing(0.08f);
+        header.setLetterSpacing(0.07f);
         header.setGravity(Gravity.CENTER);
         header.setSingleLine(true);
         header.setIncludeFontPadding(false);
-        header.setPadding(0, 0, 0, 0);
+        GradientDrawable headerSurface = new GradientDrawable();
+        headerSurface.setColor(0xFF103653);
+        headerSurface.setCornerRadius(7 * density);
+        headerSurface.setStroke((int) (1 * density + 0.5f), 0xFF23799A);
+        header.setBackground(headerSurface);
         frame.addView(header, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, headerHeight));
 
-        // Reserve room for Android's dialog action buttons, especially in landscape.
         int maxFrameHeight = Math.min((int) (height * 0.92f), (int) (1100 * density));
         int maxScrollHeight = Math.max((int) (20 * density),
                 maxFrameHeight - framePad * 2 - headerHeight - (int) (48 * density));
@@ -442,17 +447,23 @@ public final class EVNovaTouchControls extends View {
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(false);
         scroll.setVerticalScrollBarEnabled(true);
+        scroll.setScrollBarStyle(View.SCROLLBARS_INSIDE_INSET);
+        scroll.setPadding((int) (3 * density), (int) (5 * density),
+                (int) (3 * density), (int) (3 * density));
+        scroll.setClipToPadding(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         scroll.addView(panel, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        int scrollHeight = Math.min(contentHeight, maxScrollHeight);
-        frame.addView(scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, scrollHeight));
+        int scrollHeight = Math.min(contentHeight + (int) (8 * density), maxScrollHeight);
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, scrollHeight);
+        scrollParams.topMargin = (int) (7 * density);
+        frame.addView(scroll, scrollParams);
 
         dialog.setView(frame);
         final int dialogWidth = Math.min(width - (int) (28 * density), (int) (680 * density));
         final int dialogHeight = Math.min(height - (int) (8 * density),
-                framePad * 2 + headerHeight + scrollHeight + (int) (48 * density));
+                framePad * 2 + headerHeight + scrollHeight + (int) (55 * density));
         dialog.setOnShowListener(visible -> {
             if (dialog.getWindow() != null) {
                 dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -489,35 +500,38 @@ public final class EVNovaTouchControls extends View {
     private static void styleSettingsViews(View view, float density) {
         if (view instanceof android.widget.CompoundButton) {
             android.widget.CompoundButton choice = (android.widget.CompoundButton) view;
-            choice.setTextColor(0xFFDCECF7);
-            choice.setTextSize(19);
-            choice.setMinHeight((int) (56 * density + 0.5f));
+            choice.setTextColor(0xFFE0EFF8);
+            choice.setTextSize(18);
+            choice.setMinHeight((int) (54 * density + 0.5f));
+            choice.setPadding((int) (7 * density), 0, (int) (7 * density), 0);
             choice.setButtonTintList(ColorStateList.valueOf(0xFF42CFFF));
         } else if (view instanceof Button) {
             Button button = (Button) view;
             button.setAllCaps(false);
             button.setTextColor(0xFFEAF8FF);
-            button.setTextSize(18);
-            button.setMinHeight((int) (56 * density + 0.5f));
+            button.setTextSize(17);
+            button.setMinHeight((int) (52 * density + 0.5f));
             GradientDrawable background = new GradientDrawable();
             background.setColor(0xFF103653);
-            background.setCornerRadius(8 * density);
-            background.setStroke((int) (1.5f * density), 0xFF20C9F5);
-            button.setBackground(background);
-            button.setPadding((int) (12 * density), 0, (int) (8 * density), 0);
-            // Keep a narrow strip of the dark dialog surface visible between
-            // adjacent blue command buttons instead of letting their borders touch.
+            background.setCornerRadius(7 * density);
+            background.setStroke((int) (1.25f * density + 0.5f), 0xFF20BCE8);
+            android.graphics.drawable.RippleDrawable ripple =
+                    new android.graphics.drawable.RippleDrawable(
+                            ColorStateList.valueOf(0x5539D8FF), background, null);
+            button.setBackground(ripple);
+            button.setPadding((int) (12 * density), 0, (int) (9 * density), 0);
             ViewGroup.LayoutParams params = button.getLayoutParams();
             if (params instanceof ViewGroup.MarginLayoutParams) {
-                int horizontalGap = (int) (2 * density + 0.5f);
+                int horizontalGap = (int) (3 * density + 0.5f);
                 int verticalGap = (int) (5 * density + 0.5f);
                 ((ViewGroup.MarginLayoutParams) params).setMargins(
                         horizontalGap, verticalGap, horizontalGap, verticalGap);
                 button.setLayoutParams(params);
             }
         } else if (view instanceof TextView) {
-            ((TextView) view).setTextColor(0xFFDCECF7);
-            ((TextView) view).setTextSize(18);
+            TextView label = (TextView) view;
+            label.setTextColor(0xFFDCECF7);
+            label.setTextSize(17);
         }
         if (view instanceof SeekBar) {
             SeekBar seek = (SeekBar) view;

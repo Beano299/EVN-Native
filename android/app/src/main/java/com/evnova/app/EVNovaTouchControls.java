@@ -397,7 +397,7 @@ public final class EVNovaTouchControls extends View {
         int framePad = (int) (10 * density + 0.5f);
         // The previous 34dp header plus top/bottom padding clipped the cyan
         // heading in both Android Control Settings and Gamepad Configuration.
-        int headerHeight = (int) (48 * density + 0.5f);
+        int headerHeight = (int) (54 * density + 0.5f);
 
         // Detach the settings content from any old ScrollView. Previously the
         // border was part of that scrolling child, so it disappeared while users
@@ -430,7 +430,7 @@ public final class EVNovaTouchControls extends View {
                 ViewGroup.LayoutParams.MATCH_PARENT, headerHeight));
 
         // Reserve room for Android's dialog action buttons, especially in landscape.
-        int maxFrameHeight = Math.min((int) (height * 0.84f), (int) (900 * density));
+        int maxFrameHeight = Math.min((int) (height * 0.92f), (int) (1100 * density));
         int maxScrollHeight = Math.max((int) (20 * density),
                 maxFrameHeight - framePad * 2 - headerHeight - (int) (48 * density));
         int contentWidth = Math.max(1, Math.min(width - (int) (56 * density),
@@ -472,15 +472,15 @@ public final class EVNovaTouchControls extends View {
         if (view instanceof android.widget.CompoundButton) {
             android.widget.CompoundButton choice = (android.widget.CompoundButton) view;
             choice.setTextColor(0xFFDCECF7);
-            choice.setTextSize(18);
-            choice.setMinHeight((int) (48 * density + 0.5f));
+            choice.setTextSize(19);
+            choice.setMinHeight((int) (56 * density + 0.5f));
             choice.setButtonTintList(ColorStateList.valueOf(0xFF42CFFF));
         } else if (view instanceof Button) {
             Button button = (Button) view;
             button.setAllCaps(false);
             button.setTextColor(0xFFEAF8FF);
-            button.setTextSize(17);
-            button.setMinHeight((int) (48 * density + 0.5f));
+            button.setTextSize(18);
+            button.setMinHeight((int) (56 * density + 0.5f));
             GradientDrawable background = new GradientDrawable();
             background.setColor(0xFF103653);
             background.setCornerRadius(8 * density);
@@ -492,7 +492,7 @@ public final class EVNovaTouchControls extends View {
             ViewGroup.LayoutParams params = button.getLayoutParams();
             if (params instanceof ViewGroup.MarginLayoutParams) {
                 int horizontalGap = (int) (2 * density + 0.5f);
-                int verticalGap = (int) (3 * density + 0.5f);
+                int verticalGap = (int) (5 * density + 0.5f);
                 ((ViewGroup.MarginLayoutParams) params).setMargins(
                         horizontalGap, verticalGap, horizontalGap, verticalGap);
                 button.setLayoutParams(params);

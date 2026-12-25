@@ -205,3 +205,4 @@ jobs:
 
 # Rebuild trigger: rerun Open Pilot hand-off diagnostics after cancelled queue attempt.
 # Rebuild trigger: include pilot CreateFileA and ReadFile tracing.
+# Rebuild trigger: exact cölr 128 menu palette mapping for Enhanced interface.

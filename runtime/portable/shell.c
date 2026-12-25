@@ -541,6 +541,22 @@ static int dark(uint32_t p) { return ((p >> 16) & 255) + ((p >> 8) & 255) + (p &
 static int title_menu_active;
 #endif
 
+/* Recolour dark red interface fills in the status-bar artwork. Bright red
+ * symbols (ships, radar contacts and other artwork) remain original. */
+static uint32_t enhanced_strip_pixel(uint32_t p)
+{
+    if (!sh.presentation_enhanced)
+        return p;
+    unsigned r = (p >> 16) & 255u, g = (p >> 8) & 255u, b = p & 255u;
+    if (r > 28u && r < 176u && r > g + 18u && r > b + 20u)
+    {
+        unsigned lum = (r * 3u + g * 5u + b * 2u) / 10u;
+        unsigned nr = lum / 9u, ng = lum / 2u, nb = lum < 150u ? lum + 65u : 215u;
+        return (nr << 16) | (ng << 8) | nb;
+    }
+    return p;
+}
+
 /* the art's last box, found down its middle column from the bottom: the edge (lit), then black inside */
 static void find_stretch(void)
 {
@@ -885,7 +901,7 @@ static void status_below(int sbx, int h)
             const uint32_t* in = &sh.strip[(size_t)sy * (size_t)sh.sb];
             for (int x = 0; x < sh.sb; ++x)
                 if (y < sh.strip_h || !(o[x] & 0xFFFFFF))
-                    o[x] = in[x];
+                    o[x] = enhanced_strip_pixel(in[x]);
         }
         return;
     }
@@ -899,7 +915,7 @@ static void status_below(int sbx, int h)
         const uint32_t* in = &sh.strip[(size_t)sy * (size_t)sh.sb];
         for (int x = 0; x < sh.sb; ++x)
             if (!(o[x] & 0xFFFFFF))
-                o[x] = in[x];
+                o[x] = enhanced_strip_pixel(in[x]);
     }
 }
 
@@ -927,12 +943,12 @@ static void side_panel(int h)
             if (in_screens && y >= sep && y < box2 && sh.have_strip)
             {
                 int sy = R(286) + (y - sep);
-                *o = sh.strip[(size_t)(sy < sh.strip_h ? sy : sh.strip_h - 1) * (size_t)sh.sb + (size_t)sx];
+                *o = enhanced_strip_pixel(sh.strip[(size_t)(sy < sh.strip_h ? sy : sh.strip_h - 1) * (size_t)sh.sb + (size_t)sx]);
                 continue;
             }
             if (in_screens && sx >= l && sx < r)
             {
-                *o = inside; /* the art's own boxes' inside: black in Nova, dark green in EV Classic */
+                *o = enhanced_strip_pixel(inside); /* preserve bright symbols; recolour dark red UI fill */
                 continue;
             }
             if (!sh.have_strip)
@@ -951,7 +967,7 @@ static void side_panel(int h)
                 }
                 sy = sh.strip_h - span + (sy - sh.strip_h) % span;
             }
-            *o = sh.strip[(size_t)sy * (size_t)sh.sb + (size_t)sx];
+            *o = enhanced_strip_pixel(sh.strip[(size_t)sy * (size_t)sh.sb + (size_t)sx]);
         }
     if (!sh.have_strip)
     {
@@ -2000,8 +2016,8 @@ static void show(void)
                         /* Six title bitmap buttons sit in two columns around the
                          * central emblem. Keep the emblem, ship art and white labels intact. */
                         int title_button_region = sh.screen == SCR_MENU &&
-                            (((sx >= 330u && sx <= 470u) || (sx >= 545u && sx <= 690u)) &&
-                             sy >= 390u && sy <= 610u);
+                            (((sx >= 330u && sx <= 500u) || (sx >= 510u && sx <= 690u)) &&
+                             sy >= 385u && sy <= 535u);
                         if (title_button_region &&
                             red > green + 18u && red > blue + 22u && red > 42u)
                         {
@@ -2013,7 +2029,7 @@ static void show(void)
                             red = br; green = bg; blue = bb;
                         }
                         else if (sh.screen == SCR_MENU && sy >= 605u && sy <= 750u &&
-                            ((sx >= 300u && sx <= 415u) || (sx >= 625u && sx <= 745u)) &&
+                            ((sx >= 300u && sx <= 500u) || (sx >= 625u && sx <= 815u)) &&
                             red > green + 28u && red > blue + 32u && red > 48u)
                         {
                             /* Red pilot-detail lettering becomes white in both columns. */

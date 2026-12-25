@@ -1004,7 +1004,7 @@ static void modal_panel(void)
         checkbox_row(W_OPT_EFFECTS, ix, y, iw, rh - R(2), "Visual effects", "optional presentation", sh.presentation_effects);
         y += rh;
         const char* profile = !sh.presentation_enhanced && !sh.presentation_effects ? "Profile: ORIGINAL"
-            : sh.presentation_enhanced && sh.presentation_effects ? "Profile: ENHANCED" : "Profile: CUSTOM";
+            : sh.presentation_enhanced && sh.presentation_effects ? "Profile: EVN-NATIVE" : "Profile: CUSTOM";
         text_center(s, px, y + R(2), pw, R(16), profile, sh.bright);
         text_center(s, px, y + R(20), pw, R(16), "Nova's own preferences: Set Prefs, on the main menu.", sh.dim);
         text_center(s, px, y + R(38), pw, R(16), "Zoom: in the launcher, before you play.", sh.dim);

@@ -322,7 +322,7 @@ public final class EVNovaActivity extends SDLActivity {
 
     @Override
     protected boolean onUnhandledMessage(int command, Object param) {
-        if (command == 0x8001) {
+        if (command == 0x7FFF) {
             boolean visible = param instanceof Integer && ((Integer) param) != 0;
             if (titleKeyboardButton != null) {
                 titleKeyboardButton.setVisibility(visible ? View.VISIBLE : View.GONE);

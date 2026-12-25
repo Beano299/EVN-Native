@@ -2038,21 +2038,28 @@ static void show(void)
                         int title_button_region = sh.screen == SCR_MENU &&
                             (((sx >= (uint32_t)(title_art_x + 330) && sx <= (uint32_t)(title_art_x + 500)) ||
                               (sx >= (uint32_t)(title_art_x + 510) && sx <= (uint32_t)(title_art_x + 690))) &&
-                             sy >= (uint32_t)(title_art_y + 385) && sy <= (uint32_t)(title_art_y + 535));
+                             sy >= (uint32_t)(title_art_y + 408) && sy <= (uint32_t)(title_art_y + 590));
+                        /* Leave the central emblem (circle) in its original colours. */
+                        int emblem_x = (int)sx - (title_art_x + 512);
+                        int emblem_y = (int)sy - (title_art_y + 512);
+                        if (emblem_x * emblem_x + emblem_y * emblem_y < 86 * 86)
+                            title_button_region = 0;
                         if (title_button_region &&
-                            red > green + 18u && red > blue + 22u && red > 42u)
+                            red > green + 18u && red > blue + 22u && red > 24u)
                         {
-                            unsigned lum = (red * 3u + green * 5u + blue * 2u) / 10u;
-                            unsigned br = lum / 8u;
-                            unsigned bg = lum / 2u;
-                            unsigned bb = lum > 190u ? 235u : lum + 35u;
+                            unsigned br = red / 6u;
+                            unsigned bg = red * 5u / 4u > 170u ? 170u : red * 5u / 4u;
+                            unsigned bb = red * 2u > 230u ? 230u : red * 2u;
                             game_pixel = (br << 16) | (bg << 8) | bb;
                             red = br; green = bg; blue = bb;
                         }
                         else if (sh.screen == SCR_MENU &&
                             sy >= (uint32_t)(title_art_y + 605) && sy <= (uint32_t)(title_art_y + 750) &&
-                            ((sx >= (uint32_t)(title_art_x + 300) && sx <= (uint32_t)(title_art_x + 500)) ||
-                             (sx >= (uint32_t)(title_art_x + 625) && sx <= (uint32_t)(title_art_x + 815))) &&
+                            (((sx >= (uint32_t)(title_art_x + 300) && sx <= (uint32_t)(title_art_x + 440)) ||
+                             (sx >= (uint32_t)(title_art_x + 625) && sx <= (uint32_t)(title_art_x + 815)) ||
+                             /* the small ship picture between the two text columns */
+                             (sx >= (uint32_t)(title_art_x + 455) && sx <= (uint32_t)(title_art_x + 570) &&
+                              sy >= (uint32_t)(title_art_y + 655) && sy <= (uint32_t)(title_art_y + 735))) &&
                             red > green + 28u && red > blue + 32u && red > 48u)
                         {
                             /* Red pilot-detail lettering becomes white in both columns. */

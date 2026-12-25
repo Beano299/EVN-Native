@@ -21,10 +21,30 @@ static GObj* g_objs; /* GDI_MAX of them */
 
 /* Android presentation profile: use EVN colours for standard system accents. */
 static int evn_presentation_theme;
+static uint32_t evn_from[10], evn_to[10];
+static unsigned evn_palette_count;
 
 void gdi_set_evn_theme(int enabled)
 {
     evn_presentation_theme = enabled != 0;
+}
+
+void gdi_set_evn_palette(const uint32_t* from_rgb, const uint32_t* to_rgb, unsigned count)
+{
+    evn_palette_count = count > 10 ? 10 : count;
+    for (unsigned i = 0; i < evn_palette_count; ++i)
+        evn_from[i] = from_rgb[i] & 0xFFFFFFu, evn_to[i] = to_rgb[i] & 0xFFFFFFu;
+}
+
+static uint32_t evn_map_colorref(uint32_t color)
+{
+    if (!evn_presentation_theme)
+        return color;
+    uint32_t rgb = gdi_cr_to_rgb(color);
+    for (unsigned i = 0; i < evn_palette_count; ++i)
+        if (rgb == evn_from[i])
+            return gdi_rgb_to_cr(evn_to[i]);
+    return color;
 }
 
 GObj* gdi_obj(uint32_t h, GKind kind)
@@ -867,7 +887,7 @@ static void sh_CreateSolidBrush(Guest* g)
 {
     uint32_t h = gdi_new_obj(G_BRUSH);
     if (h)
-        gdi_obj(h, G_BRUSH)->u.brush.color = ARG(0) & 0xFFFFFFu;
+        gdi_obj(h, G_BRUSH)->u.brush.color = evn_map_colorref(ARG(0)) & 0xFFFFFFu;
     RET(h, 1);
 }
 
@@ -889,7 +909,7 @@ static void sh_CreatePen(Guest* g)
     if (h)
     {
         GObj* p = gdi_obj(h, G_PEN);
-        p->u.pen.style = (int)(ARG(0) & 0xF), p->u.pen.width = (int)ARG(1) < 1 ? 1 : (int)ARG(1), p->u.pen.color = ARG(2) & 0xFFFFFFu;
+        p->u.pen.style = (int)(ARG(0) & 0xF), p->u.pen.width = (int)ARG(1) < 1 ? 1 : (int)ARG(1), p->u.pen.color = evn_map_colorref(ARG(2)) & 0xFFFFFFu;
     }
     RET(h, 3);
 }
@@ -1057,7 +1077,7 @@ static void sh_GdiFlush(Guest* g) { RET(1, 0); }
         if (!d)                                         \
             RET(0, nargs_);                             \
         uint32_t old = (uint32_t)d->u.dc.s.field;       \
-        d->u.dc.s.field = ARG(1);                       \
+        d->u.dc.s.field = evn_map_colorref(ARG(1));                       \
         RET(old, nargs_);                               \
     }
 DC_SET(sh_SetTextColor, text_color, 2)

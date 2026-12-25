@@ -515,7 +515,7 @@ public final class EVNovaActivity extends SDLActivity {
         Button copy = new Button(context);
         copy.setText("Copy Report");
         copy.setAllCaps(false);
-        copy.setTextColor(android.graphics.Color.WHITE);
+        copy.setTextColor(0xFFEAF8FF);
         copy.setTextSize(13);
         android.graphics.drawable.GradientDrawable actionBg =
                 new android.graphics.drawable.GradientDrawable();
@@ -527,11 +527,11 @@ public final class EVNovaActivity extends SDLActivity {
         Button close = new Button(context);
         close.setText("Close");
         close.setAllCaps(false);
-        close.setTextColor(android.graphics.Color.WHITE);
+        close.setTextColor(0xFFDCECF7);
         close.setTextSize(13);
         android.graphics.drawable.GradientDrawable closeBg =
                 new android.graphics.drawable.GradientDrawable();
-        closeBg.setColor(0xFF263F57);
+        closeBg.setColor(0xFF0B263D);
         closeBg.setCornerRadius(diagDp(context, 7));
         closeBg.setStroke(diagDp(context, 1), 0xFF20C9F5);
         close.setBackground(closeBg);

@@ -1925,8 +1925,13 @@ static void show(void)
                 /* Deep blue-black vertical gradient, then deterministic stars. */
                 for (uint32_t y = 0; y < shh; ++y)
                 {
-                    unsigned shade = 3u + (unsigned)((uint64_t)y * 7u / shh);
-                    uint32_t pixel = (shade << 16) | (shade << 8) | (shade + 8u);
+                    /* A clearly blue space backdrop, not near-black: subtle vertical depth
+                     * while keeping the original title artwork as the focal point. */
+                    unsigned t = (unsigned)((uint64_t)y * 255u / (shh > 1u ? shh - 1u : 1u));
+                    unsigned red = 3u + t * 3u / 255u;
+                    unsigned green = 17u + t * 16u / 255u;
+                    unsigned blue = 43u + t * 35u / 255u;
+                    uint32_t pixel = (red << 16) | (green << 8) | blue;
                     for (uint32_t x = 0; x < sw; ++x)
                         menu_backdrop[(size_t)y * sw + x] = pixel;
                 }
@@ -1976,6 +1981,33 @@ static void show(void)
                         unsigned red = (game_pixel >> 16) & 0xFFu;
                         unsigned green = (game_pixel >> 8) & 0xFFu;
                         unsigned blue = game_pixel & 0xFFu;
+
+                        /* The title menu's six red button panels and red pilot-detail
+                         * lettering are part of the original bitmap artwork, not GDI
+                         * controls. Recolour only those known UI regions on Android:
+                         * blue panels, white pilot text; the logo, flames, ship icon,
+                         * metallic frame and all other artwork remain untouched. */
+                        if (sh.screen == SCR_MENU && sx >= 430u && sx <= 600u &&
+                            sy >= 395u && sy <= 545u &&
+                            red > green + 22u && red > blue + 28u && red > 48u)
+                        {
+                            unsigned lum = (red * 3u + green * 5u + blue * 2u) / 10u;
+                            unsigned br = lum / 7u;
+                            unsigned bg = lum / 2u;
+                            unsigned bb = lum > 190u ? 235u : lum + 35u;
+                            game_pixel = (br << 16) | (bg << 8) | bb;
+                            red = br; green = bg; blue = bb;
+                        }
+                        else if (sh.screen == SCR_MENU && sy >= 550u && sy <= 650u &&
+                            ((sx >= 420u && sx <= 490u) || (sx >= 550u && sx <= 620u)) &&
+                            red > green + 35u && red > blue + 40u && red > 70u)
+                        {
+                            /* Text pixels are small and bright; avoid the red ship
+                             * illustration in the centre of the pilot panel. */
+                            game_pixel = 0x00FFFFFFu;
+                            red = green = blue = 255u;
+                        }
+
                         if (red > 9u || green > 9u || blue > 15u)
                             menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] = game_pixel;
                     }

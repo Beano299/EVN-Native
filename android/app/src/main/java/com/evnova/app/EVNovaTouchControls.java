@@ -461,10 +461,28 @@ public final class EVNovaTouchControls extends View {
             Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
             Button cancel = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
             if (save != null) {
-                save.setTextColor(0xFF75DDFB);
+                save.setTextColor(0xFFEAF8FF);
                 save.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                save.setAllCaps(false);
+                GradientDrawable action = new GradientDrawable();
+                action.setColor(0xFF126A98);
+                action.setCornerRadius(8 * density);
+                action.setStroke((int) (1.5f * density + 0.5f), 0xFF20C9F5);
+                save.setBackground(action);
+                save.setPadding((int) (18 * density), 0, (int) (18 * density), 0);
+                save.setMinHeight((int) (44 * density + 0.5f));
             }
-            if (cancel != null) cancel.setTextColor(0xFFB9D5E8);
+            if (cancel != null) {
+                cancel.setTextColor(0xFFDCECF7);
+                cancel.setAllCaps(false);
+                GradientDrawable action = new GradientDrawable();
+                action.setColor(0xFF103653);
+                action.setCornerRadius(8 * density);
+                action.setStroke((int) (1.5f * density + 0.5f), 0xFF20C9F5);
+                cancel.setBackground(action);
+                cancel.setPadding((int) (18 * density), 0, (int) (18 * density), 0);
+                cancel.setMinHeight((int) (44 * density + 0.5f));
+            }
         });
     }
 

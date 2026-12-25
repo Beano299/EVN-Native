@@ -1915,7 +1915,7 @@ static void show(void)
      * composed game menu (artwork, plug-ins, Settings and Controls) is drawn
      * over it as one layer. The destination rectangle also preserves accurate
      * touch mapping to the original game coordinates. */
-    if ((sh.screen == SCR_MENU || sh.screen == SCR_OTHER) && sh.cw > 0 && sh.ch > 0)
+    if (sh.presentation_enhanced && (sh.screen == SCR_MENU || sh.screen == SCR_OTHER) && sh.cw > 0 && sh.ch > 0)
     {
         uint32_t sw = 0, shh = 0;
         user32_screen_size(&sw, &shh);
@@ -1997,23 +1997,26 @@ static void show(void)
                          * controls. Recolour only those known UI regions on Android:
                          * blue panels, white pilot text; the logo, flames, ship icon,
                          * metallic frame and all other artwork remain untouched. */
-                        if (sh.screen == SCR_MENU && sx >= 430u && sx <= 600u &&
-                            sy >= 395u && sy <= 545u &&
-                            red > green + 22u && red > blue + 28u && red > 48u)
+                        /* Six title bitmap buttons sit in two columns around the
+                         * central emblem. Keep the emblem, ship art and white labels intact. */
+                        int title_button_region = sh.screen == SCR_MENU &&
+                            (((sx >= 330u && sx <= 470u) || (sx >= 545u && sx <= 690u)) &&
+                             sy >= 390u && sy <= 610u);
+                        if (title_button_region &&
+                            red > green + 18u && red > blue + 22u && red > 42u)
                         {
                             unsigned lum = (red * 3u + green * 5u + blue * 2u) / 10u;
-                            unsigned br = lum / 7u;
+                            unsigned br = lum / 8u;
                             unsigned bg = lum / 2u;
                             unsigned bb = lum > 190u ? 235u : lum + 35u;
                             game_pixel = (br << 16) | (bg << 8) | bb;
                             red = br; green = bg; blue = bb;
                         }
-                        else if (sh.screen == SCR_MENU && sy >= 550u && sy <= 650u &&
-                            ((sx >= 420u && sx <= 490u) || (sx >= 550u && sx <= 620u)) &&
-                            red > green + 35u && red > blue + 40u && red > 70u)
+                        else if (sh.screen == SCR_MENU && sy >= 605u && sy <= 750u &&
+                            ((sx >= 300u && sx <= 415u) || (sx >= 625u && sx <= 745u)) &&
+                            red > green + 28u && red > blue + 32u && red > 48u)
                         {
-                            /* Text pixels are small and bright; avoid the red ship
-                             * illustration in the centre of the pilot panel. */
+                            /* Red pilot-detail lettering becomes white in both columns. */
                             game_pixel = 0x00FFFFFFu;
                             red = green = blue = 255u;
                         }

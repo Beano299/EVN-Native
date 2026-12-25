@@ -44,6 +44,16 @@ uint32_t gdi_evn_map_colorref(uint32_t color)
     for (unsigned i = 0; i < evn_palette_count; ++i)
         if (rgb == evn_from[i])
             return gdi_rgb_to_cr(evn_to[i]);
+
+    /* Pens and outline strokes are separate from solid background brushes.
+     * Remap red-dominant UI accents here too, so panel surrounds and borders
+     * follow the EVN blue/cyan profile without touching bitmap artwork or text. */
+    unsigned r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+    if (r > 80 && r * 100 >= g * 135 && r * 100 >= b * 135)
+    {
+        uint32_t blue = r < 115 ? 0x126A98 : r < 200 ? 0x126A98 : 0x20C9F5;
+        return gdi_rgb_to_cr(blue);
+    }
     return color;
 }
 

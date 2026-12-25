@@ -1836,6 +1836,14 @@ static uint32_t sys_color(uint32_t i)
                                     0x000000, 0xFFFFFF, 0xC8D0D4, 0xC8D0D4, 0x808080, 0x6A240A, 0xFFFFFF, 0xC8D0D4,
                                     0x808080, 0x808080, 0x000000, 0xC8D0D4, 0xFFFFFF, 0x404040, 0xC8D0D4, 0x000000,
                                     0xE1FFFF, 0xB5B5B5, 0x800000, 0xF0CAA6, 0xC0C0C0, 0xFF0000, 0xC8D0D4 };
+    if (evn_presentation_theme)
+    {
+        /* Recolour only standard Windows highlight/selection accents.
+         * Explicit game artwork and custom brushes remain untouched. */
+        if (i == 13) return 0x126A98; /* COLOR_HIGHLIGHT */
+        if (i == 26) return 0x103653; /* Nova's dark red accent */
+        if (i == 29) return 0x20C9F5; /* Nova's bright red accent */
+    }
     return i < 31 ? c[i] : 0;
 }
 

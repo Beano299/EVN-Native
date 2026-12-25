@@ -480,8 +480,23 @@ public final class EVNovaTouchControls extends View {
                 action.setCornerRadius(8 * density);
                 action.setStroke((int) (1.5f * density + 0.5f), 0xFF20C9F5);
                 save.setBackground(action);
-                save.setPadding((int) (14 * density), 0, (int) (14 * density), 0);
-                save.setMinHeight((int) (40 * density + 0.5f));
+                save.setTextSize(13);
+                save.setPadding((int) (10 * density), 0, (int) (10 * density), 0);
+                save.setMinWidth(0);
+                save.setMinimumWidth(0);
+                save.setMinHeight((int) (34 * density + 0.5f));
+                save.setMinimumHeight((int) (34 * density + 0.5f));
+                ViewGroup.LayoutParams saveParams = save.getLayoutParams();
+                if (saveParams != null) {
+                    saveParams.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    saveParams.height = (int) (34 * density + 0.5f);
+                    if (saveParams instanceof LinearLayout.LayoutParams) {
+                        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) saveParams;
+                        lp.weight = 0;
+                        lp.setMargins((int) (4 * density), 0, (int) (4 * density), 0);
+                    }
+                    save.setLayoutParams(saveParams);
+                }
             }
             if (cancel != null) {
                 cancel.setTextColor(0xFFDCECF7);
@@ -491,8 +506,23 @@ public final class EVNovaTouchControls extends View {
                 action.setCornerRadius(8 * density);
                 action.setStroke((int) (1.5f * density + 0.5f), 0xFF20C9F5);
                 cancel.setBackground(action);
-                cancel.setPadding((int) (14 * density), 0, (int) (14 * density), 0);
-                cancel.setMinHeight((int) (40 * density + 0.5f));
+                cancel.setTextSize(13);
+                cancel.setPadding((int) (10 * density), 0, (int) (10 * density), 0);
+                cancel.setMinWidth(0);
+                cancel.setMinimumWidth(0);
+                cancel.setMinHeight((int) (34 * density + 0.5f));
+                cancel.setMinimumHeight((int) (34 * density + 0.5f));
+                ViewGroup.LayoutParams cancelParams = cancel.getLayoutParams();
+                if (cancelParams != null) {
+                    cancelParams.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    cancelParams.height = (int) (34 * density + 0.5f);
+                    if (cancelParams instanceof LinearLayout.LayoutParams) {
+                        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) cancelParams;
+                        lp.weight = 0;
+                        lp.setMargins((int) (4 * density), 0, (int) (4 * density), 0);
+                    }
+                    cancel.setLayoutParams(cancelParams);
+                }
             }
         });
     }

@@ -1846,7 +1846,11 @@ static void compose(void)
         int right = ax + 1024 < fx + w ? ax + 1024 : fx + w, bottom = h;
         /* Keep the title-screen actions clear of the Android touch overlay's JMP
          * control: shift the whole bottom row modestly toward the centre-left. */
+#if defined(__ANDROID__)
         int shift = R(96);
+#else
+        int shift = 0;
+#endif
         if (shift > (right - left) / 8)
             shift = (right - left) / 8;
         int menu_right = right - shift;

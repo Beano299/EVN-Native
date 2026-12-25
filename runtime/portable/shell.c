@@ -2060,7 +2060,7 @@ static void show(void)
                              /* the small ship picture between the two text columns */
                              (sx >= (uint32_t)(title_art_x + 455) && sx <= (uint32_t)(title_art_x + 570) &&
                               sy >= (uint32_t)(title_art_y + 655) && sy <= (uint32_t)(title_art_y + 735))) &&
-                            red > green + 28u && red > blue + 32u && red > 48u)
+                            red > green + 28u && red > blue + 32u && red > 48u))
                         {
                             /* Red pilot-detail lettering becomes white in both columns. */
                             game_pixel = 0x00FFFFFFu;

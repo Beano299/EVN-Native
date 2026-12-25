@@ -701,7 +701,12 @@ static uint32_t brush_rgb(GObj* dc, uint32_t hbrush, int32_t x, int32_t y, int* 
                 int bit = (r[px >> 3] >> (7 - (px & 7))) & 1;
                 return gdi_cr_to_rgb((bit ? gdi_evn_map_background_colorref(dc->u.dc.s.bk_color) : gdi_evn_map_text_colorref(dc->u.dc.s.text_color)));
             }
-            return gdi_get_rgb(p, px, py);
+            /* Pattern brushes are used by Nova for textured menu-panel fills.
+             * Unlike solid brushes, their pixels bypass the normal background
+             * colour mapper. Map only red-dominant fill pixels here; ordinary
+             * bitmap blits and the game's ship/icon artwork remain untouched. */
+            uint32_t pattern_rgb = gdi_get_rgb(p, px, py);
+            return gdi_cr_to_rgb(gdi_evn_map_background_colorref(gdi_rgb_to_cr(pattern_rgb)));
         }
     }
     return gdi_cr_to_rgb(gdi_evn_map_background_colorref(br->u.brush.color));

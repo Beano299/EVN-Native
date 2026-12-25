@@ -63,16 +63,28 @@ uint32_t gdi_evn_map_background_colorref(uint32_t color)
 {
     if (!evn_presentation_theme)
         return color;
-    uint32_t mapped = gdi_evn_map_colorref(color);
-    if (mapped != color)
-        return mapped;
+    uint32_t rgb = gdi_cr_to_rgb(color);
+    unsigned r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+    /* Background fills can be much darker than the palette's headline reds.
+     * Catch the full red family while leaving neutral greys and near-black alone. */
+    if (r > 34 && r * 100 >= g * 122 && r * 100 >= b * 122)
+    {
+        uint32_t blue = r < 90 ? 0x061629 : r < 175 ? 0x103653 : 0x126A98;
+        return gdi_rgb_to_cr(blue);
+    }
+    return color;
+}
+
+/* Red bitmap glyphs are UI text, not artwork. Render them white in the enhanced
+ * profile; keep pen/outline reds on the separate blue accent mapping above. */
+static uint32_t gdi_evn_map_text_colorref(uint32_t color)
+{
+    if (!evn_presentation_theme)
+        return color;
     uint32_t rgb = gdi_cr_to_rgb(color);
     unsigned r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
     if (r > 80 && r * 100 >= g * 135 && r * 100 >= b * 135)
-    {
-        uint32_t blue = r < 115 ? 0x061629 : r < 200 ? 0x103653 : 0x20C9F5;
-        return gdi_rgb_to_cr(blue);
-    }
+        return gdi_rgb_to_cr(0xFFFFFF);
     return color;
 }
 
@@ -687,7 +699,7 @@ static uint32_t brush_rgb(GObj* dc, uint32_t hbrush, int32_t x, int32_t y, int* 
             {
                 const unsigned char* r = row_ptr(p, py);
                 int bit = (r[px >> 3] >> (7 - (px & 7))) & 1;
-                return gdi_cr_to_rgb((bit ? gdi_evn_map_background_colorref(dc->u.dc.s.bk_color) : dc->u.dc.s.text_color));
+                return gdi_cr_to_rgb((bit ? gdi_evn_map_background_colorref(dc->u.dc.s.bk_color) : gdi_evn_map_text_colorref(dc->u.dc.s.text_color)));
             }
             return gdi_get_rgb(p, px, py);
         }
@@ -758,7 +770,7 @@ static void blit(GObj* dc, int32_t dx, int32_t dy, int32_t dw, int32_t dh, const
         return;
     int uses_dst = ((code >> 1) & 0x55) != (code & 0x55);
     int mono_src = src && src->bpp == 1 && !src->dib;
-    uint32_t fg = gdi_cr_to_rgb(dc->u.dc.s.text_color), bg = gdi_cr_to_rgb(gdi_evn_map_background_colorref(dc->u.dc.s.bk_color));
+    uint32_t fg = gdi_cr_to_rgb(gdi_evn_map_text_colorref(dc->u.dc.s.text_color)), bg = gdi_cr_to_rgb(gdi_evn_map_background_colorref(dc->u.dc.s.bk_color));
     GRect clip[MAX_CLIP];
     int nc = gdi_dc_clip(dc, clip, MAX_CLIP);
     GRect dr = { dx, dy, dx + dw, dy + dh };

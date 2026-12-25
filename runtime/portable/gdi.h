@@ -105,6 +105,7 @@ GObj* gdi_obj(uint32_t h, GKind kind); /* NULL unless h is a live object of that
 uint32_t gdi_new_obj(GKind kind);
 /* Opt-in Android EVN-Native colours for standard GDI system-colour controls. */
 void gdi_set_evn_theme(int enabled);
+void gdi_set_evn_palette(const uint32_t* from_rgb, const uint32_t* to_rgb, unsigned count);
 
 /* Pixels (gdi32.c): 0x00RRGGBB in and out, whatever the bitmap's format. */
 uint32_t gdi_get_rgb(const GBitmap* b, int32_t x, int32_t y);

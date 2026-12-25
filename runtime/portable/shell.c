@@ -780,6 +780,16 @@ static void frame(int x, int y, int w, int h, int ring)
         fill(x + w - 2 - k, y + 1 + k, 1, h - 2 - 2 * k, 0, 90);
     }
     fill(x + 1 + ring, y + 1 + ring, w - 2 - 2 * ring, h - 2 - 2 * ring, 0, 255);
+    if (sh.presentation_enhanced && w > 2 && h > 2)
+    {
+        /* Keep the metallic outer frame, but give every EVN shell panel a
+         * navy face and a crisp cyan inner surround in the enhanced profile. */
+        fill(x + 1 + ring, y + 1 + ring, w - 2 - 2 * ring, h - 2 - 2 * ring, 0x061629, 255);
+        fill(x + 1 + ring, y + 1 + ring, w - 2 - 2 * ring, 1, 0x20C9F5, 255);
+        fill(x + 1 + ring, y + h - 2 - ring, w - 2 - 2 * ring, 1, 0x126A98, 255);
+        fill(x + 1 + ring, y + 1 + ring, 1, h - 2 - 2 * ring, 0x20C9F5, 255);
+        fill(x + w - 2 - ring, y + 1 + ring, 1, h - 2 - 2 * ring, 0x126A98, 255);
+    }
 }
 
 static void text_at(TFont* t, int x, int y, const char* s, uint32_t c)

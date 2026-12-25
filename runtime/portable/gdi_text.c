@@ -416,9 +416,9 @@ static void sh_TextOutA(Guest* g)
     int32_t top = (align & 24) == 24 ? y - f->sz->ascent : (align & 24) == 8 ? y - h : y;
     left += s->vp_x, top += s->vp_y;
     if (s->bk_mode == 2)
-        fill(d, (GRect){ left, top, left + w, top + h }, NULL, gdi_cr_to_rgb(s->bk_color));
+        fill(d, (GRect){ left, top, left + w, top + h }, NULL, gdi_cr_to_rgb(gdi_evn_map_colorref(s->bk_color)));
     uint16_t* w16 = widen(str, n);
-    draw_run(d, f, left, top, w16, n, gdi_cr_to_rgb(s->text_color), NULL);
+    draw_run(d, f, left, top, w16, n, gdi_cr_to_rgb(gdi_evn_map_colorref(s->text_color)), NULL);
     free(w16);
     if (align & 1)
         s->cur_x = (align & 6) == 6 ? x : (align & 6) == 2 ? x - w : x + w;

@@ -369,7 +369,6 @@ public final class ImportActivity extends Activity {
             else if(hasGameFiles()) { selectedEdition=NOVA; launchGame(NOVA); }
             else chooseZip(PICK_NOVA);
         });
-        addCommand(commandPanel,"🧩   Plug-in Manager",0xFF126A98,()->showPluginHome());
         addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->{
             showStyledMenu("ANDROID SETTINGS / IMPORT",
                 new String[]{
@@ -389,6 +388,7 @@ public final class ImportActivity extends Activity {
                         catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
                     ()->{}});
         });
+        addCommand(commandPanel,"🧩   Plug-in Manager",0xFF126A98,()->showPluginHome());
         addCommand(commandPanel,"🎮   Controller Configuration",0xFF174D72,()->{
             showStyledMenu("CONTROLLER CONFIGURATION",
                 new String[]{"Gamepad Settings","Controller Diagnostics","Back"},

@@ -130,6 +130,7 @@ static struct
 
     /* the look */
     uint32_t btn_up, btn_down, btn_grey, menu1, menu2, list_text, list_bg, list_hi, bright, dim;
+    uint32_t game_menu1, game_menu2, game_list_bg, game_list_hi;
     char menu_font[64], btn_font[64], intf_font[64];
     int menu_font_sz, btn_font_sz, intf_font_sz, intf_sub_sz;
     int16_t menu_btn[12];
@@ -584,6 +585,14 @@ static void load_status_art(const char* game_guest)
         sh.stretch_in >= 0 ? ", its last box stretched on taller screens" : "");
 }
 
+static void apply_presentation_palette(void)
+{
+    sh.menu1 = sh.presentation_enhanced ? 0x20C9F5 : sh.game_menu1;
+    sh.menu2 = sh.presentation_enhanced ? 0x103653 : sh.game_menu2;
+    sh.list_bg = sh.presentation_enhanced ? 0x061629 : sh.game_list_bg;
+    sh.list_hi = sh.presentation_enhanced ? 0x126A98 : sh.game_list_hi;
+}
+
 static void load_look(const char* game_guest)
 {
     /* Nova's own, should no file have them */
@@ -597,16 +606,14 @@ static void load_look(const char* game_guest)
     static const int16_t BTN[12] = { 349, 400, 344, 464, 345, 528, 555, 401, 581, 464, 580, 528 };
     memcpy(sh.menu_btn, BTN, sizeof BTN);
     each_game_rez(game_guest, look_from);
+    /* Preserve the edition's cölr 128 palette so the user can switch
+     * between the original look and EVN-Native without restarting. */
+    sh.game_menu1 = sh.menu1;
+    sh.game_menu2 = sh.menu2;
+    sh.game_list_bg = sh.list_bg;
+    sh.game_list_hi = sh.list_hi;
 #if defined(__ANDROID__)
-    /* The EVN-Native palette is opt-in. With the per-edition presentation
-     * profile off, keep the colours supplied by the game's own cölr 128. */
-    if (sh.presentation_enhanced)
-    {
-        sh.menu1 = 0x20C9F5;
-        sh.menu2 = 0x103653;
-        sh.list_bg = 0x061629;
-        sh.list_hi = 0x126A98;
-    }
+    apply_presentation_palette();
 #endif
 }
 
@@ -1003,8 +1010,8 @@ static void modal_panel(void)
         y += rh;
         checkbox_row(W_OPT_EFFECTS, ix, y, iw, rh - R(2), "Visual effects", "optional presentation", sh.presentation_effects);
         y += rh;
-        const char* profile = !sh.presentation_enhanced && !sh.presentation_effects ? "Profile: ORIGINAL"
-            : sh.presentation_enhanced && sh.presentation_effects ? "Profile: EVN-NATIVE" : "Profile: CUSTOM";
+        const char* profile = sh.presentation_enhanced ? "Profile: EVN-NATIVE"
+            : sh.presentation_effects ? "Profile: CUSTOM" : "Profile: ORIGINAL";
         text_center(s, px, y + R(2), pw, R(16), profile, sh.bright);
         text_center(s, px, y + R(20), pw, R(16), "Nova's own preferences: Set Prefs, on the main menu.", sh.dim);
         text_center(s, px, y + R(38), pw, R(16), "Zoom: in the launcher, before you play.", sh.dim);
@@ -2038,6 +2045,9 @@ static void activate(int id)
     else if (id == W_OPT_ENHANCED)
     {
         sh.presentation_enhanced = !sh.presentation_enhanced;
+#if defined(__ANDROID__)
+        apply_presentation_palette();
+#endif
         json_save_bool_file(sh.presentation, "enhanced_interface", sh.presentation_enhanced);
     }
     else if (id == W_OPT_EFFECTS)

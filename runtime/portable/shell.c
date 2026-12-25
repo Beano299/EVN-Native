@@ -1966,12 +1966,12 @@ static void show(void)
                 /* Deep blue-black vertical gradient, then deterministic stars. */
                 for (uint32_t y = 0; y < shh; ++y)
                 {
-                    /* A clearly blue space backdrop, not near-black: subtle vertical depth
-                     * while keeping the original title artwork as the focal point. */
+                    /* Muted midnight-navy backdrop with restrained blue saturation;
+                     * the title artwork and stars remain the visual focus. */
                     unsigned t = (unsigned)((uint64_t)y * 255u / (shh > 1u ? shh - 1u : 1u));
-                    unsigned red = 3u + t * 3u / 255u;
-                    unsigned green = 17u + t * 16u / 255u;
-                    unsigned blue = 43u + t * 35u / 255u;
+                    unsigned red = 3u + t * 4u / 255u;
+                    unsigned green = 10u + t * 10u / 255u;
+                    unsigned blue = 20u + t * 19u / 255u;
                     uint32_t pixel = (red << 16) | (green << 8) | blue;
                     for (uint32_t x = 0; x < sw; ++x)
                         menu_backdrop[(size_t)y * sw + x] = pixel;

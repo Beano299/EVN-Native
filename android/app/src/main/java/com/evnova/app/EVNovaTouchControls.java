@@ -469,8 +469,8 @@ public final class EVNovaTouchControls extends View {
                 action.setCornerRadius(8 * density);
                 action.setStroke((int) (1.5f * density + 0.5f), 0xFF20C9F5);
                 save.setBackground(action);
-                save.setPadding((int) (18 * density), 0, (int) (18 * density), 0);
-                save.setMinHeight((int) (44 * density + 0.5f));
+                save.setPadding((int) (14 * density), 0, (int) (14 * density), 0);
+                save.setMinHeight((int) (40 * density + 0.5f));
             }
             if (cancel != null) {
                 cancel.setTextColor(0xFFDCECF7);
@@ -480,8 +480,8 @@ public final class EVNovaTouchControls extends View {
                 action.setCornerRadius(8 * density);
                 action.setStroke((int) (1.5f * density + 0.5f), 0xFF20C9F5);
                 cancel.setBackground(action);
-                cancel.setPadding((int) (18 * density), 0, (int) (18 * density), 0);
-                cancel.setMinHeight((int) (44 * density + 0.5f));
+                cancel.setPadding((int) (14 * density), 0, (int) (14 * density), 0);
+                cancel.setMinHeight((int) (40 * density + 0.5f));
             }
         });
     }

@@ -1882,6 +1882,21 @@ static void compose(void)
         if (cw - fx - w > 0)
             memset(row + fx + w, 0, (size_t)(cw - fx - w) * 4);
     }
+    /* The game's own status bar (including the minimap) is on the right of
+     * the playfield. Recolour its dark red UI fills as well as the mirrored
+     * shell panel; the pixel helper deliberately leaves bright red symbols
+     * and radar contacts untouched. */
+    if (sh.screen == SCR_PLAY && sh.presentation_enhanced)
+    {
+        int sbx = fx + w - sh.sb;
+        if (sbx < fx) sbx = fx;
+        for (int y = 0; y < h; ++y)
+            for (int x = sbx; x < fx + w; ++x)
+            {
+                uint32_t* p = &sh.cv[(size_t)y * (size_t)cw + (size_t)x];
+                *p = enhanced_strip_pixel(*p);
+            }
+    }
     int m = R(8), bh = R(24);
     if (sh.screen == SCR_PLAY)
     {

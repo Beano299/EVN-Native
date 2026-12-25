@@ -559,6 +559,16 @@ public final class EVNovaActivity extends SDLActivity {
         dialog.setView(panel);
         dialog.setCanceledOnTouchOutside(true);
         dialog.show();
+        float density = context.getResources().getDisplayMetrics().density;
+        int screenWidth = context.getResources().getDisplayMetrics().widthPixels;
+        int screenHeight = context.getResources().getDisplayMetrics().heightPixels;
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                    android.graphics.Color.TRANSPARENT));
+            dialog.getWindow().setLayout(
+                    Math.min(screenWidth - (int)(28 * density), (int)(680 * density)),
+                    Math.min(screenHeight - (int)(32 * density), (int)(900 * density)));
+        }
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             int width = context.getResources().getDisplayMetrics().widthPixels;

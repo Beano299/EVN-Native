@@ -597,14 +597,19 @@ static void load_look(const char* game_guest)
     static const int16_t BTN[12] = { 349, 400, 344, 464, 345, 528, 555, 401, 581, 464, 580, 528 };
     memcpy(sh.menu_btn, BTN, sizeof BTN);
     each_game_rez(game_guest, look_from);
-#if defined(__ANDROID__)
-    /* Android's EVN command-deck uses the project's blue/cyan palette rather
-     * than inheriting Nova's original red cölr 128 menu colours. Keep this
-     * override local to the native Android presentation. */
-    sh.menu1 = 0x20C9F5;
-    sh.menu2 = 0x103653;
-    sh.list_bg = 0x061629;
-    sh.list_hi = 0x126A98;
+#if defined(__ANDROID__) && 0
+    /* Kept here only as a reminder of the EVN-Native palette values. */
+#endif
+#if defined(__ANDROID__) && 1
+    /* The EVN-Native palette is opt-in. With the per-edition presentation
+     * profile off, keep the colours supplied by the game's own cölr 128. */
+    if (sh.presentation_enhanced)
+    {
+        sh.menu1 = 0x20C9F5;
+        sh.menu2 = 0x103653;
+        sh.list_bg = 0x061629;
+        sh.list_hi = 0x126A98;
+    }
 #endif
 }
 
@@ -997,7 +1002,7 @@ static void modal_panel(void)
         y += rh;
         checkbox_row(W_OPT_SOUND, ix, y, iw, rh - R(2), "Sound effects", NULL, !sh.set_mute);
         y += rh;
-        checkbox_row(W_OPT_ENHANCED, ix, y, iw, rh - R(2), "Enhanced interface", "optional presentation", sh.presentation_enhanced);
+        checkbox_row(W_OPT_ENHANCED, ix, y, iw, rh - R(2), "EVN-Native interface", "blue/cyan theme; off keeps Nova's original colours", sh.presentation_enhanced);
         y += rh;
         checkbox_row(W_OPT_EFFECTS, ix, y, iw, rh - R(2), "Visual effects", "optional presentation", sh.presentation_effects);
         y += rh;

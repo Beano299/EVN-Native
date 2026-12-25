@@ -36,7 +36,7 @@ void gdi_set_evn_palette(const uint32_t* from_rgb, const uint32_t* to_rgb, unsig
         evn_from[i] = from_rgb[i] & 0xFFFFFFu, evn_to[i] = to_rgb[i] & 0xFFFFFFu;
 }
 
-static uint32_t evn_map_colorref(uint32_t color)
+uint32_t gdi_evn_map_colorref(uint32_t color)
 {
     if (!evn_presentation_theme)
         return color;
@@ -658,12 +658,12 @@ static uint32_t brush_rgb(GObj* dc, uint32_t hbrush, int32_t x, int32_t y, int* 
             {
                 const unsigned char* r = row_ptr(p, py);
                 int bit = (r[px >> 3] >> (7 - (px & 7))) & 1;
-                return gdi_cr_to_rgb(bit ? dc->u.dc.s.bk_color : dc->u.dc.s.text_color);
+                return gdi_cr_to_rgb(gdi_evn_map_colorref(bit ? dc->u.dc.s.bk_color : dc->u.dc.s.text_color));
             }
             return gdi_get_rgb(p, px, py);
         }
     }
-    return gdi_cr_to_rgb(evn_map_colorref(br->u.brush.color));
+    return gdi_cr_to_rgb(gdi_evn_map_colorref(br->u.brush.color));
 }
 
 /* the ternary raster operation on 24-bit values: bit i of the code is the result for
@@ -729,7 +729,7 @@ static void blit(GObj* dc, int32_t dx, int32_t dy, int32_t dw, int32_t dh, const
         return;
     int uses_dst = ((code >> 1) & 0x55) != (code & 0x55);
     int mono_src = src && src->bpp == 1 && !src->dib;
-    uint32_t fg = gdi_cr_to_rgb(dc->u.dc.s.text_color), bg = gdi_cr_to_rgb(dc->u.dc.s.bk_color);
+    uint32_t fg = gdi_cr_to_rgb(gdi_evn_map_colorref(dc->u.dc.s.text_color)), bg = gdi_cr_to_rgb(gdi_evn_map_colorref(dc->u.dc.s.bk_color));
     GRect clip[MAX_CLIP];
     int nc = gdi_dc_clip(dc, clip, MAX_CLIP);
     GRect dr = { dx, dy, dx + dw, dy + dh };
@@ -887,7 +887,7 @@ static void sh_CreateSolidBrush(Guest* g)
 {
     uint32_t h = gdi_new_obj(G_BRUSH);
     if (h)
-        gdi_obj(h, G_BRUSH)->u.brush.color = evn_map_colorref(ARG(0)) & 0xFFFFFFu;
+        gdi_obj(h, G_BRUSH)->u.brush.color = ARG(0) & 0xFFFFFFu;
     RET(h, 1);
 }
 
@@ -909,7 +909,7 @@ static void sh_CreatePen(Guest* g)
     if (h)
     {
         GObj* p = gdi_obj(h, G_PEN);
-        p->u.pen.style = (int)(ARG(0) & 0xF), p->u.pen.width = (int)ARG(1) < 1 ? 1 : (int)ARG(1), p->u.pen.color = evn_map_colorref(ARG(2)) & 0xFFFFFFu;
+        p->u.pen.style = (int)(ARG(0) & 0xF), p->u.pen.width = (int)ARG(1) < 1 ? 1 : (int)ARG(1), p->u.pen.color = ARG(2) & 0xFFFFFFu;
     }
     RET(h, 3);
 }
@@ -1085,7 +1085,7 @@ static void sh_SetTextColor(Guest* g)
     GObj* d = gdi_obj(ARG(0), G_DC);
     if (!d) RET(0, 2);
     uint32_t old = d->u.dc.s.text_color;
-    d->u.dc.s.text_color = evn_map_colorref(ARG(1));
+    d->u.dc.s.text_color = ARG(1);
     RET(old, 2);
 }
 static void sh_SetBkColor(Guest* g)
@@ -1093,7 +1093,7 @@ static void sh_SetBkColor(Guest* g)
     GObj* d = gdi_obj(ARG(0), G_DC);
     if (!d) RET(0, 2);
     uint32_t old = d->u.dc.s.bk_color;
-    d->u.dc.s.bk_color = evn_map_colorref(ARG(1));
+    d->u.dc.s.bk_color = ARG(1);
     RET(old, 2);
 }
 DC_SET(sh_SetBkMode, bk_mode, 2)
@@ -1305,7 +1305,7 @@ static void set_pixel(Guest* g, int v)
     GBitmap* b = d ? gdi_dc_bitmap(d) : NULL;
     if (!b || !dev_point(d, (int32_t)ARG(1), (int32_t)ARG(2), &x, &y))
         RET(v ? 0u : 0xFFFFFFFFu, 4);
-    gdi_put_rgb(b, x, y, gdi_cr_to_rgb(ARG(3)));
+    gdi_put_rgb(b, x, y, gdi_cr_to_rgb(gdi_evn_map_colorref(ARG(3))));
     RET(v ? 1u : gdi_rgb_to_cr(gdi_get_rgb(b, x, y)), 4);
 }
 static void sh_SetPixel(Guest* g) { set_pixel(g, 0); }
@@ -1570,7 +1570,7 @@ static void sh_LineTo(Guest* g)
         GObj* p = gdi_obj(d->u.dc.s.pen, G_PEN);
         if (p && p->u.pen.style != 5)
             draw_line(d, d->u.dc.s.cur_x + d->u.dc.s.vp_x, d->u.dc.s.cur_y + d->u.dc.s.vp_y, x + d->u.dc.s.vp_x,
-                y + d->u.dc.s.vp_y, gdi_cr_to_rgb(evn_map_colorref(p->u.pen.color)), p->u.pen.width, 0);
+                y + d->u.dc.s.vp_y, gdi_cr_to_rgb(gdi_evn_map_colorref(p->u.pen.color)), p->u.pen.width, 0);
     }
     d->u.dc.s.cur_x = x, d->u.dc.s.cur_y = y;
     RET(1, 3);

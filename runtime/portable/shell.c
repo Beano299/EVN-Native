@@ -597,10 +597,7 @@ static void load_look(const char* game_guest)
     static const int16_t BTN[12] = { 349, 400, 344, 464, 345, 528, 555, 401, 581, 464, 580, 528 };
     memcpy(sh.menu_btn, BTN, sizeof BTN);
     each_game_rez(game_guest, look_from);
-#if defined(__ANDROID__) && 0
-    /* Kept here only as a reminder of the EVN-Native palette values. */
-#endif
-#if defined(__ANDROID__) && 1
+#if defined(__ANDROID__)
     /* The EVN-Native palette is opt-in. With the per-edition presentation
      * profile off, keep the colours supplied by the game's own cölr 128. */
     if (sh.presentation_enhanced)

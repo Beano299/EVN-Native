@@ -57,16 +57,20 @@ uint32_t gdi_evn_map_colorref(uint32_t color)
     return color;
 }
 
-/* Map red UI background fills only. This is called for solid brushes and text
- * background colours, never for bitmap pixels, pens, or foreground text. */
+/* Map the edition's exact cölr 128 menu fills first, then its red-family
+ * backgrounds. This is used for solid/pattern brushes and text backgrounds,
+ * never for ordinary bitmap blits, pens, or foreground text. */
 uint32_t gdi_evn_map_background_colorref(uint32_t color)
 {
     if (!evn_presentation_theme)
         return color;
+    /* The menu palette can use neutral/dark values as well as reds. Match the
+     * four source colours captured from cölr 128 before applying the fallback. */
     uint32_t rgb = gdi_cr_to_rgb(color);
+    for (unsigned i = 0; i < evn_palette_count; ++i)
+        if (rgb == evn_from[i])
+            return gdi_rgb_to_cr(evn_to[i]);
     unsigned r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
-    /* Background fills can be much darker than the palette's headline reds.
-     * Catch the full red family while leaving neutral greys and near-black alone. */
     if (r > 34 && r * 100 >= g * 122 && r * 100 >= b * 122)
     {
         uint32_t blue = r < 90 ? 0x061629 : r < 175 ? 0x103653 : 0x126A98;

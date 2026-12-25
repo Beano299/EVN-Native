@@ -663,7 +663,7 @@ static uint32_t brush_rgb(GObj* dc, uint32_t hbrush, int32_t x, int32_t y, int* 
             return gdi_get_rgb(p, px, py);
         }
     }
-    return gdi_cr_to_rgb(br->u.brush.color);
+    return gdi_cr_to_rgb(evn_map_colorref(br->u.brush.color));
 }
 
 /* the ternary raster operation on 24-bit values: bit i of the code is the result for
@@ -1570,7 +1570,7 @@ static void sh_LineTo(Guest* g)
         GObj* p = gdi_obj(d->u.dc.s.pen, G_PEN);
         if (p && p->u.pen.style != 5)
             draw_line(d, d->u.dc.s.cur_x + d->u.dc.s.vp_x, d->u.dc.s.cur_y + d->u.dc.s.vp_y, x + d->u.dc.s.vp_x,
-                y + d->u.dc.s.vp_y, gdi_cr_to_rgb(p->u.pen.color), p->u.pen.width, 0);
+                y + d->u.dc.s.vp_y, gdi_cr_to_rgb(evn_map_colorref(p->u.pen.color)), p->u.pen.width, 0);
     }
     d->u.dc.s.cur_x = x, d->u.dc.s.cur_y = y;
     RET(1, 3);
@@ -1906,8 +1906,10 @@ static void sh_FillRect(Guest* g)
             sys_brush[brush] = gdi_new_obj(G_BRUSH);
             GObj* b = gdi_obj(sys_brush[brush], G_BRUSH);
             b->stock = 1;
-            b->u.brush.color = gdi_rgb_to_cr(sys_color(brush - 1));
         }
+        GObj* b = gdi_obj(sys_brush[brush], G_BRUSH);
+        if (b)
+            b->u.brush.color = gdi_rgb_to_cr(sys_color(brush - 1));
         brush = sys_brush[brush];
     }
     fill_device_rect(d, r, brush, 0xF0);

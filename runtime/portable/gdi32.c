@@ -1077,11 +1077,25 @@ static void sh_GdiFlush(Guest* g) { RET(1, 0); }
         if (!d)                                         \
             RET(0, nargs_);                             \
         uint32_t old = (uint32_t)d->u.dc.s.field;       \
-        d->u.dc.s.field = evn_map_colorref(ARG(1));                       \
+        d->u.dc.s.field = ARG(1);                       \
         RET(old, nargs_);                               \
     }
-DC_SET(sh_SetTextColor, text_color, 2)
-DC_SET(sh_SetBkColor, bk_color, 2)
+static void sh_SetTextColor(Guest* g)
+{
+    GObj* d = gdi_obj(ARG(0), G_DC);
+    if (!d) RET(0, 2);
+    uint32_t old = d->u.dc.s.text_color;
+    d->u.dc.s.text_color = evn_map_colorref(ARG(1));
+    RET(old, 2);
+}
+static void sh_SetBkColor(Guest* g)
+{
+    GObj* d = gdi_obj(ARG(0), G_DC);
+    if (!d) RET(0, 2);
+    uint32_t old = d->u.dc.s.bk_color;
+    d->u.dc.s.bk_color = evn_map_colorref(ARG(1));
+    RET(old, 2);
+}
 DC_SET(sh_SetBkMode, bk_mode, 2)
 DC_SET(sh_SetROP2, rop2, 2)
 DC_SET(sh_SetTextAlign, text_align, 2)

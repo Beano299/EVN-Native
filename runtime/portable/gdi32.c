@@ -71,7 +71,10 @@ uint32_t gdi_evn_map_background_colorref(uint32_t color)
         if (rgb == evn_from[i])
             return gdi_rgb_to_cr(evn_to[i]);
     unsigned r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
-    if (r > 34 && r * 100 >= g * 122 && r * 100 >= b * 122)
+    /* Include the darker burgundy shades used by some in-game menu panels.
+     * This mapper is called only for GDI background brushes/pattern fills, so
+     * ship, portrait, icon and other bitmap artwork keeps its original colours. */
+    if (r > 18 && r * 100 >= g * 115 && r * 100 >= b * 115)
     {
         uint32_t blue = r < 90 ? 0x061629 : r < 175 ? 0x103653 : 0x126A98;
         return gdi_rgb_to_cr(blue);

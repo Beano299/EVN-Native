@@ -864,7 +864,7 @@ static void status_below(int sbx, int h)
         const uint32_t* in = &sh.strip[(size_t)sy * (size_t)sh.sb];
         for (int x = 0; x < sh.sb; ++x)
             if (!(o[x] & 0xFFFFFF))
-                o[x] = in[x];
+                o[x] = presentation_pixel(in[x]);
     }
 }
 
@@ -880,7 +880,7 @@ static void side_panel(int h)
     int en = sh.stretch_in >= 0 && h > sh.strip_h ? sh.stretch_end - sh.stretch_edge : 0;
     if (en)
         b = h - en;
-    uint32_t inside = sh.have_strip && sh.strip_h > R(100) ? sh.strip[(size_t)R(100) * (size_t)sh.sb + (size_t)R(30)] : 0;
+    uint32_t inside = sh.have_strip && sh.strip_h > R(100) ? presentation_pixel(sh.strip[(size_t)R(100) * (size_t)sh.sb + (size_t)R(30)]) : 0;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < S; ++x)
         {
@@ -916,7 +916,7 @@ static void side_panel(int h)
                 }
                 sy = sh.strip_h - span + (sy - sh.strip_h) % span;
             }
-            *o = sh.strip[(size_t)sy * (size_t)sh.sb + (size_t)sx];
+            *o = presentation_pixel(sh.strip[(size_t)sy * (size_t)sh.sb + (size_t)sx]);
         }
     if (!sh.have_strip)
     {
@@ -2155,7 +2155,7 @@ void shell_present(const uint32_t* px, int w, int h)
     }
     memcpy(sh.last, px, n * 4);
     if (sh.set_presentation)
-        for (size_t i = 0; i < n; ++i) sh.last[i] = presentation_pixel(sh.last[i]);
+
     sh.lw = w, sh.lh = h;
     show();
     if (sh.modal)

@@ -725,7 +725,7 @@ static uint32_t brush_rgb(GObj* dc, uint32_t hbrush, int32_t x, int32_t y, int* 
 #if EVN_THEME_DIAG
     if (evn_presentation_theme && mapped != br->u.brush.color && evn_diag_brush_logs < 24)
     {
-        rt_log("[evn-theme-diag] brush src=%06X mapped=%06X style=%u\\n", gdi_cr_to_rgb(br->u.brush.color), gdi_cr_to_rgb(mapped), br->u.brush.style);
+        rt_log("[evn-theme-diag] brush src=%06X mapped=%06X style=%u\n", gdi_cr_to_rgb(br->u.brush.color), gdi_cr_to_rgb(mapped), br->u.brush.style);
         ++evn_diag_brush_logs;
     }
 #endif
@@ -815,7 +815,7 @@ static void blit(GObj* dc, int32_t dx, int32_t dy, int32_t dw, int32_t dh, const
             }
         if (sampled >= 24 && red >= 8 && red * 100 >= sampled * 12)
         {
-            rt_log("[evn-theme-diag] bitmap blit dst=%dx%d@%d,%d src=%dx%d rect=%d,%d,%d,%d bpp=%d red-samples=%u/%u rop=%08X\\n",
+            rt_log("[evn-theme-diag] bitmap blit dst=%dx%d@%d,%d src=%dx%d rect=%d,%d,%d,%d bpp=%d red-samples=%u/%u rop=%08X\n",
                 dw, dh, dx, dy, src->w, src->h, sx, sy, sw, sh, src->bpp, red, sampled, rop);
             ++evn_diag_blit_logs;
         }

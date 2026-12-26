@@ -42,6 +42,8 @@ public final class EVNovaActivity extends SDLActivity {
     private EVNovaGamepad gamepad;
     private EVNovaTouchControls touchControls;
     private Button titleKeyboardButton;
+    // Native title-screen state can arrive before the overlay is created.
+    private boolean titleKeyboardVisible;
 
     @Override
     protected String[] getArguments() {
@@ -272,7 +274,7 @@ public final class EVNovaActivity extends SDLActivity {
             // The native runtime controls this shortcut's lifetime: show it on
             // the title screen and hide it as soon as gameplay begins.
             titleKeyboardButton = new Button(this);
-            titleKeyboardButton.setVisibility(View.GONE);
+            titleKeyboardButton.setVisibility(titleKeyboardVisible ? View.VISIBLE : View.GONE);
             titleKeyboardButton.setText("TOGGLE KEYBOARD");
             titleKeyboardButton.setAllCaps(false);
             titleKeyboardButton.setTextSize(12);
@@ -322,11 +324,12 @@ public final class EVNovaActivity extends SDLActivity {
 
     @Override
     protected boolean onUnhandledMessage(int command, Object param) {
+        // Must match SDL_SendAndroidMessage(0x8001u, ...) in shell.c.
         if (command == 0x8001) {
-            boolean visible = param instanceof Integer && ((Integer) param) != 0;
+            titleKeyboardVisible = param instanceof Integer && ((Integer) param) != 0;
             if (titleKeyboardButton != null) {
-                titleKeyboardButton.setVisibility(visible ? View.VISIBLE : View.GONE);
-                if (visible) titleKeyboardButton.bringToFront();
+                titleKeyboardButton.setVisibility(titleKeyboardVisible ? View.VISIBLE : View.GONE);
+                if (titleKeyboardVisible) titleKeyboardButton.bringToFront();
             }
             return true;
         }
@@ -515,7 +518,7 @@ public final class EVNovaActivity extends SDLActivity {
         Button copy = new Button(context);
         copy.setText("Copy Report");
         copy.setAllCaps(false);
-        copy.setTextColor(android.graphics.Color.WHITE);
+        copy.setTextColor(0xFFEAF8FF);
         copy.setTextSize(13);
         android.graphics.drawable.GradientDrawable actionBg =
                 new android.graphics.drawable.GradientDrawable();
@@ -527,11 +530,11 @@ public final class EVNovaActivity extends SDLActivity {
         Button close = new Button(context);
         close.setText("Close");
         close.setAllCaps(false);
-        close.setTextColor(android.graphics.Color.WHITE);
+        close.setTextColor(0xFFDCECF7);
         close.setTextSize(13);
         android.graphics.drawable.GradientDrawable closeBg =
                 new android.graphics.drawable.GradientDrawable();
-        closeBg.setColor(0xFF263F57);
+        closeBg.setColor(0xFF0B263D);
         closeBg.setCornerRadius(diagDp(context, 7));
         closeBg.setStroke(diagDp(context, 1), 0xFF20C9F5);
         close.setBackground(closeBg);
@@ -559,6 +562,16 @@ public final class EVNovaActivity extends SDLActivity {
         dialog.setView(panel);
         dialog.setCanceledOnTouchOutside(true);
         dialog.show();
+        float density = context.getResources().getDisplayMetrics().density;
+        int screenWidth = context.getResources().getDisplayMetrics().widthPixels;
+        int screenHeight = context.getResources().getDisplayMetrics().heightPixels;
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                    android.graphics.Color.TRANSPARENT));
+            dialog.getWindow().setLayout(
+                    Math.min(screenWidth - (int)(28 * density), (int)(680 * density)),
+                    Math.min(screenHeight - (int)(32 * density), (int)(900 * density)));
+        }
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             int width = context.getResources().getDisplayMetrics().widthPixels;

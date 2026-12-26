@@ -35,6 +35,7 @@
 #include "evn.h"
 #include "fonts.h"
 #include "gthread.h"
+#include "gdi.h"
 #include "input.h"
 #include "k32.h"
 #include "plat.h"
@@ -71,6 +72,8 @@ enum
     W_OPT_FULL,
     W_OPT_SIDE,
     W_OPT_SOUND,
+    W_OPT_ENHANCED,
+    W_OPT_EFFECTS,
     W_MODAL, /* the panel itself: takes the clicks between its widgets */
     W_PLUG_LOAD,
     W_PLUG_UNLOAD,
@@ -120,12 +123,16 @@ static struct
     int side;    /* the side panel's width (reserved off the game's screen), 0: none */
     int screen;
     char settings[1024];
+    char presentation[1024];
     int set_side, set_mute; /* the player's settings */
+    int presentation_enhanced, presentation_effects;
     int side_at_start;
     float zoom;      /* the screen's pixels to one of the game's (user32_set_zoom) */
 
     /* the look */
     uint32_t btn_up, btn_down, btn_grey, menu1, menu2, list_text, list_bg, list_hi, bright, dim;
+    uint32_t game_btn_up, game_btn_down, game_btn_grey;
+    uint32_t game_menu1, game_menu2, game_list_text, game_list_bg, game_list_hi, game_bright, game_dim;
     char menu_font[64], btn_font[64], intf_font[64];
     int menu_font_sz, btn_font_sz, intf_font_sz, intf_sub_sz;
     int16_t menu_btn[12];
@@ -204,9 +211,9 @@ static float json_num(const char* text, const char* key, float dflt)
 
 /* the file with "key" set: its value replaced, or the key added; the rest kept as it is (the
  * launcher keeps its own settings in the same file) */
-static void json_save_bool(const char* key, int v)
+static void json_save_bool_file(const char* path, const char* key, int v)
 {
-    char* old = read_file(sh.settings, NULL);
+    char* old = read_file(path, NULL);
     const char* text = old && strchr(old, '{') ? old : "{\n}\n";
     char q[80];
     snprintf(q, sizeof q, "\"%s\"", key);
@@ -232,16 +239,22 @@ static void json_save_bool(const char* key, int v)
         int comma = last > text && last[-1] != '{';
         snprintf(out, n, "%.*s%s\n  %s: %s\n%s", (int)(last - text), text, comma ? "," : "", q, v ? "true" : "false", end);
     }
-    FILE* f = fopen(sh.settings, "wb");
+    FILE* f = fopen(path, "wb");
     if (f)
     {
         fputs(out, f);
         fclose(f);
     }
     else
-        rt_log("[shell] cannot write %s\n", sh.settings);
+        rt_log("[shell] cannot write %s\n", path);
     free(out);
     free(old);
+}
+
+
+static void json_save_bool(const char* key, int v)
+{
+    json_save_bool_file(sh.settings, key, v);
 }
 
 /* --- the game's look: cölr 128 and ïntf 128 from its .rez files ----------------------------------- */
@@ -528,6 +541,22 @@ static int dark(uint32_t p) { return ((p >> 16) & 255) + ((p >> 8) & 255) + (p &
 static int title_menu_active;
 #endif
 
+/* Recolour dark red interface fills in the status-bar artwork. Bright red
+ * symbols (ships, radar contacts and other artwork) remain original. */
+static uint32_t enhanced_strip_pixel(uint32_t p)
+{
+    if (!sh.presentation_enhanced)
+        return p;
+    unsigned r = (p >> 16) & 255u, g = (p >> 8) & 255u, b = p & 255u;
+    if (r > 28u && r < 176u && r > g + 18u && r > b + 20u)
+    {
+        unsigned lum = (r * 3u + g * 5u + b * 2u) / 10u;
+        unsigned nr = lum / 9u, ng = lum / 2u, nb = lum < 150u ? lum + 65u : 215u;
+        return (nr << 16) | (ng << 8) | nb;
+    }
+    return p;
+}
+
 /* the art's last box, found down its middle column from the bottom: the edge (lit), then black inside */
 static void find_stretch(void)
 {
@@ -574,6 +603,30 @@ static void load_status_art(const char* game_guest)
         sh.stretch_in >= 0 ? ", its last box stretched on taller screens" : "");
 }
 
+static void apply_presentation_palette(void)
+{
+#if defined(__ANDROID__)
+    gdi_set_evn_theme(sh.presentation_enhanced);
+    /* Remap only the edition's menu fill colours. Do not include text colours:
+     * white labels and headings must remain white in the enhanced profile. */
+    const uint32_t from[4] = { sh.game_menu1, sh.game_menu2, sh.game_list_bg, sh.game_list_hi };
+    const uint32_t to[4] = { 0x20C9F5, 0x103653, 0x061629, 0x126A98 };
+    gdi_set_evn_palette(from, to, 4);
+#endif
+    /* Apply one consistent blue/cyan palette to the Android shell controls.
+     * These are presentation colours only; game and plug-in bitmaps are untouched. */
+    sh.btn_up = sh.presentation_enhanced ? 0x20C9F5 : sh.game_btn_up;
+    sh.btn_down = sh.presentation_enhanced ? 0x126A98 : sh.game_btn_down;
+    sh.btn_grey = sh.presentation_enhanced ? 0x426477 : sh.game_btn_grey;
+    sh.menu1 = sh.presentation_enhanced ? 0x20C9F5 : sh.game_menu1;
+    sh.menu2 = sh.presentation_enhanced ? 0x103653 : sh.game_menu2;
+    sh.list_text = sh.presentation_enhanced ? 0xFFFFFF : sh.game_list_text;
+    sh.list_bg = sh.presentation_enhanced ? 0x061629 : sh.game_list_bg;
+    sh.list_hi = sh.presentation_enhanced ? 0x126A98 : sh.game_list_hi;
+    sh.bright = sh.presentation_enhanced ? 0xFFFFFF : sh.game_bright;
+    sh.dim = sh.presentation_enhanced ? 0xFFFFFF : sh.game_dim;
+}
+
 static void load_look(const char* game_guest)
 {
     /* Nova's own, should no file have them */
@@ -587,6 +640,21 @@ static void load_look(const char* game_guest)
     static const int16_t BTN[12] = { 349, 400, 344, 464, 345, 528, 555, 401, 581, 464, 580, 528 };
     memcpy(sh.menu_btn, BTN, sizeof BTN);
     each_game_rez(game_guest, look_from);
+    /* Preserve the edition's cölr 128 palette so the user can switch
+     * between the original look and EVN-Native without restarting. */
+    sh.game_btn_up = sh.btn_up;
+    sh.game_btn_down = sh.btn_down;
+    sh.game_btn_grey = sh.btn_grey;
+    sh.game_menu1 = sh.menu1;
+    sh.game_menu2 = sh.menu2;
+    sh.game_list_text = sh.list_text;
+    sh.game_list_bg = sh.list_bg;
+    sh.game_list_hi = sh.list_hi;
+    sh.game_bright = sh.bright;
+    sh.game_dim = sh.dim;
+#if defined(__ANDROID__)
+    apply_presentation_palette();
+#endif
 }
 
 /* --- text: stb_truetype in the face fonts.c finds for the game's font names -------------------- */
@@ -728,6 +796,16 @@ static void frame(int x, int y, int w, int h, int ring)
         fill(x + w - 2 - k, y + 1 + k, 1, h - 2 - 2 * k, 0, 90);
     }
     fill(x + 1 + ring, y + 1 + ring, w - 2 - 2 * ring, h - 2 - 2 * ring, 0, 255);
+    if (sh.presentation_enhanced && w > 2 && h > 2)
+    {
+        /* Keep the metallic outer frame, but give every EVN shell panel a
+         * navy face and a crisp cyan inner surround in the enhanced profile. */
+        fill(x + 1 + ring, y + 1 + ring, w - 2 - 2 * ring, h - 2 - 2 * ring, 0x061629, 255);
+        fill(x + 1 + ring, y + 1 + ring, w - 2 - 2 * ring, 1, 0x20C9F5, 255);
+        fill(x + 1 + ring, y + h - 2 - ring, w - 2 - 2 * ring, 1, 0x126A98, 255);
+        fill(x + 1 + ring, y + 1 + ring, 1, h - 2 - 2 * ring, 0x20C9F5, 255);
+        fill(x + w - 2 - ring, y + 1 + ring, 1, h - 2 - 2 * ring, 0x126A98, 255);
+    }
 }
 
 static void text_at(TFont* t, int x, int y, const char* s, uint32_t c)
@@ -779,7 +857,18 @@ static int wid_at(int x, int y)
 static void button(int id, int x, int y, int w, int h, const char* label, int red)
 {
     int hot = sh.hover == id, down = hot && sh.press == id;
+    /* Optional presentation glow stays outside the button's original frame. */
+    if (sh.presentation_effects && hot)
+    {
+        fill(x - 2, y - 2, w + 4, h + 4, sh.menu1, 28);
+        fill(x - 1, y - 1, w + 2, h + 2, sh.menu1, 42);
+    }
     frame(x, y, w, h, 2);
+    if (sh.presentation_enhanced)
+    {
+        fill(x + 1, y + 1, w - 2, 1, sh.menu1, 105);
+        fill(x + 1, y + 1, 1, h - 2, sh.menu1, 65);
+    }
     int ix = x + 3, iy = y + 3, iw = w - 6, ih = h - 6;
     if (red)
         for (int j = 0; j < ih; ++j)
@@ -787,7 +876,7 @@ static void button(int id, int x, int y, int w, int h, const char* label, int re
     else if (hot)
         fill(ix, iy, iw, ih, sh.list_hi, down ? 255 : 150);
     TFont* f = tfont(sh.btn_font, R((float)sh.btn_font_sz), 0);
-    uint32_t c = down ? sh.btn_down : red || hot ? sh.btn_up : sh.dim;
+    uint32_t c = down ? sh.btn_down : red || hot ? sh.btn_up : sh.presentation_enhanced ? sh.menu1 : sh.dim;
     text_center(f, ix, iy, iw, ih, label, c);
     wid_add(id, x, y, w, h);
 }
@@ -812,7 +901,7 @@ static void status_below(int sbx, int h)
             const uint32_t* in = &sh.strip[(size_t)sy * (size_t)sh.sb];
             for (int x = 0; x < sh.sb; ++x)
                 if (y < sh.strip_h || !(o[x] & 0xFFFFFF))
-                    o[x] = in[x];
+                    o[x] = enhanced_strip_pixel(in[x]);
         }
         return;
     }
@@ -826,7 +915,7 @@ static void status_below(int sbx, int h)
         const uint32_t* in = &sh.strip[(size_t)sy * (size_t)sh.sb];
         for (int x = 0; x < sh.sb; ++x)
             if (!(o[x] & 0xFFFFFF))
-                o[x] = in[x];
+                o[x] = enhanced_strip_pixel(in[x]);
     }
 }
 
@@ -854,12 +943,12 @@ static void side_panel(int h)
             if (in_screens && y >= sep && y < box2 && sh.have_strip)
             {
                 int sy = R(286) + (y - sep);
-                *o = sh.strip[(size_t)(sy < sh.strip_h ? sy : sh.strip_h - 1) * (size_t)sh.sb + (size_t)sx];
+                *o = enhanced_strip_pixel(sh.strip[(size_t)(sy < sh.strip_h ? sy : sh.strip_h - 1) * (size_t)sh.sb + (size_t)sx]);
                 continue;
             }
             if (in_screens && sx >= l && sx < r)
             {
-                *o = inside; /* the art's own boxes' inside: black in Nova, dark green in EV Classic */
+                *o = enhanced_strip_pixel(inside); /* preserve bright symbols; recolour dark red UI fill */
                 continue;
             }
             if (!sh.have_strip)
@@ -878,7 +967,7 @@ static void side_panel(int h)
                 }
                 sy = sh.strip_h - span + (sy - sh.strip_h) % span;
             }
-            *o = sh.strip[(size_t)sy * (size_t)sh.sb + (size_t)sx];
+            *o = enhanced_strip_pixel(sh.strip[(size_t)sy * (size_t)sh.sb + (size_t)sx]);
         }
     if (!sh.have_strip)
     {
@@ -944,7 +1033,7 @@ static void modal_panel(void)
         return;
     }
     int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
-    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : 3;
+    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 5 : 3;
     int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
     int ph = R(48) + rows * rh + R(76) + (sh.modal == M_SETTINGS ? R(18) : 0);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
@@ -967,8 +1056,15 @@ static void modal_panel(void)
         y += rh;
         checkbox_row(W_OPT_SOUND, ix, y, iw, rh - R(2), "Sound effects", NULL, !sh.set_mute);
         y += rh;
-        text_center(s, px, y + R(6), pw, R(16), "Nova's own preferences: Set Prefs, on the main menu.", sh.dim);
-        text_center(s, px, y + R(24), pw, R(16), "Zoom: in the launcher, before you play.", sh.dim);
+        checkbox_row(W_OPT_ENHANCED, ix, y, iw, rh - R(2), "EVN-Native interface", "blue/cyan theme; off keeps Nova's original colours", sh.presentation_enhanced);
+        y += rh;
+        checkbox_row(W_OPT_EFFECTS, ix, y, iw, rh - R(2), "Visual effects", "optional presentation", sh.presentation_effects);
+        y += rh;
+        const char* profile = sh.presentation_enhanced ? "Profile: EVN-NATIVE"
+            : sh.presentation_effects ? "Profile: CUSTOM" : "Profile: ORIGINAL";
+        text_center(s, px, y + R(2), pw, R(16), profile, sh.bright);
+        text_center(s, px, y + R(20), pw, R(16), "Nova's own preferences: Set Prefs, on the main menu.", sh.dim);
+        text_center(s, px, y + R(38), pw, R(16), "Zoom: in the launcher, before you play.", sh.dim);
     }
     else
     {
@@ -1786,6 +1882,21 @@ static void compose(void)
         if (cw - fx - w > 0)
             memset(row + fx + w, 0, (size_t)(cw - fx - w) * 4);
     }
+    /* The game's own status bar (including the minimap) is on the right of
+     * the playfield. Recolour its dark red UI fills as well as the mirrored
+     * shell panel; the pixel helper deliberately leaves bright red symbols
+     * and radar contacts untouched. */
+    if (sh.screen == SCR_PLAY && sh.presentation_enhanced)
+    {
+        int sbx = fx + w - sh.sb;
+        if (sbx < fx) sbx = fx;
+        for (int y = 0; y < h; ++y)
+            for (int x = sbx; x < fx + w; ++x)
+            {
+                uint32_t* p = &sh.cv[(size_t)y * (size_t)cw + (size_t)x];
+                *p = enhanced_strip_pixel(*p);
+            }
+    }
     int m = R(8), bh = R(24);
     if (sh.screen == SCR_PLAY)
     {
@@ -1807,9 +1918,19 @@ static void compose(void)
         int ax = fx + (w - 1024) / 2, bw = R(92);
         int left = ax > fx ? ax : fx;
         int right = ax + 1024 < fx + w ? ax + 1024 : fx + w, bottom = h;
-        button(W_SETTINGS, right - 2 * (bw + m), bottom - m - bh, bw, bh, "Settings", 1);
-        button(W_CONTROLS, right - (bw + m), bottom - m - bh, bw, bh, "Controls", 1);
-        plugins_plate(left, bottom, right - 2 * (bw + m));
+        /* Keep the title-screen actions clear of the Android touch overlay's JMP
+         * control: shift the whole bottom row modestly toward the centre-left. */
+#if defined(__ANDROID__)
+        int shift = R(96);
+#else
+        int shift = 0;
+#endif
+        if (shift > (right - left) / 8)
+            shift = (right - left) / 8;
+        int menu_right = right - shift;
+        button(W_SETTINGS, menu_right - 2 * (bw + m), bottom - m - bh, bw, bh, "Settings", 1);
+        button(W_CONTROLS, menu_right - (bw + m), bottom - m - bh, bw, bh, "Controls", 1);
+        plugins_plate(left, bottom, menu_right - 2 * (bw + m));
     }
     if (sh.modal)
         modal_panel();
@@ -1825,7 +1946,7 @@ static void show(void)
      * composed game menu (artwork, plug-ins, Settings and Controls) is drawn
      * over it as one layer. The destination rectangle also preserves accurate
      * touch mapping to the original game coordinates. */
-    if ((sh.screen == SCR_MENU || sh.screen == SCR_OTHER) && sh.cw > 0 && sh.ch > 0)
+    if (sh.presentation_enhanced && (sh.screen == SCR_MENU || sh.screen == SCR_OTHER) && sh.cw > 0 && sh.ch > 0)
     {
         uint32_t sw = 0, shh = 0;
         user32_screen_size(&sw, &shh);
@@ -1845,8 +1966,13 @@ static void show(void)
                 /* Deep blue-black vertical gradient, then deterministic stars. */
                 for (uint32_t y = 0; y < shh; ++y)
                 {
-                    unsigned shade = 3u + (unsigned)((uint64_t)y * 7u / shh);
-                    uint32_t pixel = (shade << 16) | (shade << 8) | (shade + 8u);
+                    /* Muted midnight-navy backdrop with restrained blue saturation;
+                     * the title artwork and stars remain the visual focus. */
+                    unsigned t = (unsigned)((uint64_t)y * 255u / (shh > 1u ? shh - 1u : 1u));
+                    unsigned red = 3u + t * 4u / 255u;
+                    unsigned green = 10u + t * 10u / 255u;
+                    unsigned blue = 20u + t * 19u / 255u;
+                    uint32_t pixel = (red << 16) | (green << 8) | blue;
                     for (uint32_t x = 0; x < sw; ++x)
                         menu_backdrop[(size_t)y * sw + x] = pixel;
                 }
@@ -1896,6 +2022,51 @@ static void show(void)
                         unsigned red = (game_pixel >> 16) & 0xFFu;
                         unsigned green = (game_pixel >> 8) & 0xFFu;
                         unsigned blue = game_pixel & 0xFFu;
+
+                        /* The title menu's six red button panels and red pilot-detail
+                         * lettering are part of the original bitmap artwork, not GDI
+                         * controls. Recolour only those known UI regions on Android:
+                         * blue panels, white pilot text; the logo, flames, ship icon,
+                         * metallic frame and all other artwork remain untouched. */
+                        /* Six title bitmap buttons sit in two columns around the
+                         * central emblem. Keep the emblem, ship art and white labels intact. */
+                        /* The original title artwork is a centred 1024x768 image inside
+                         * the wider Android canvas. Convert its artwork-local button bounds
+                         * to canvas coordinates before testing pixels. */
+                        int title_art_x = (sh.cw - 1024) / 2;
+                        int title_art_y = (sh.ch - 768) / 2;
+                        int title_button_region = title_menu_active &&
+                            (((sx >= (uint32_t)(title_art_x + 330) && sx <= (uint32_t)(title_art_x + 500)) ||
+                              (sx >= (uint32_t)(title_art_x + 510) && sx <= (uint32_t)(title_art_x + 690))) &&
+                             sy >= (uint32_t)(title_art_y + 408) && sy <= (uint32_t)(title_art_y + 590));
+                        /* Leave the central emblem (circle) in its original colours. */
+                        int emblem_x = (int)sx - (title_art_x + 512);
+                        int emblem_y = (int)sy - (title_art_y + 512);
+                        if (emblem_x * emblem_x + emblem_y * emblem_y < 86 * 86)
+                            title_button_region = 0;
+                        if (title_button_region &&
+                            red > green + 18u && red > blue + 22u && red > 24u)
+                        {
+                            unsigned br = red / 6u;
+                            unsigned bg = red * 5u / 4u > 170u ? 170u : red * 5u / 4u;
+                            unsigned bb = red * 2u > 230u ? 230u : red * 2u;
+                            game_pixel = (br << 16) | (bg << 8) | bb;
+                            red = br; green = bg; blue = bb;
+                        }
+                        else if (title_menu_active &&
+                            sy >= (uint32_t)(title_art_y + 605) && sy <= (uint32_t)(title_art_y + 750) &&
+                            (((sx >= (uint32_t)(title_art_x + 300) && sx <= (uint32_t)(title_art_x + 440)) ||
+                             (sx >= (uint32_t)(title_art_x + 625) && sx <= (uint32_t)(title_art_x + 815)) ||
+                             /* the small ship picture between the two text columns */
+                             (sx >= (uint32_t)(title_art_x + 455) && sx <= (uint32_t)(title_art_x + 570) &&
+                              sy >= (uint32_t)(title_art_y + 655) && sy <= (uint32_t)(title_art_y + 735))) &&
+                            red > green + 28u && red > blue + 32u && red > 48u))
+                        {
+                            /* Red pilot-detail lettering becomes white in both columns. */
+                            game_pixel = 0x00FFFFFFu;
+                            red = green = blue = 255u;
+                        }
+
                         if (red > 9u || green > 9u || blue > 15u)
                             menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] = game_pixel;
                     }
@@ -1985,6 +2156,19 @@ static void activate(int id)
         sh.set_mute = !sh.set_mute;
         wave_mute(sh.set_mute);
         json_save_bool("mute", sh.set_mute);
+    }
+    else if (id == W_OPT_ENHANCED)
+    {
+        sh.presentation_enhanced = !sh.presentation_enhanced;
+#if defined(__ANDROID__)
+        apply_presentation_palette();
+#endif
+        json_save_bool_file(sh.presentation, "enhanced_interface", sh.presentation_enhanced);
+    }
+    else if (id == W_OPT_EFFECTS)
+    {
+        sh.presentation_effects = !sh.presentation_effects;
+        json_save_bool_file(sh.presentation, "visual_effects", sh.presentation_effects);
     }
     else if (id >= W_SHORT && id < W_SHORT + N_SHORTCUTS)
     {
@@ -2201,6 +2385,19 @@ void shell_init(const char* game_guest, int argc, char** argv)
     char* set = read_file(sh.settings, NULL);
     sh.set_side = json_bool(set, "side_panel", 1);
     sh.set_mute = json_bool(set, "mute", 0);
+    if (ed.on)
+    {
+        snprintf(sh.presentation, sizeof sh.presentation, "%s/presentation.json", ed.dir);
+        char* presentation = read_file(sh.presentation, NULL);
+        sh.presentation_enhanced = json_bool(presentation, "enhanced_interface", 0);
+        sh.presentation_effects = json_bool(presentation, "visual_effects", 0);
+        free(presentation);
+    }
+    else
+    {
+        sh.presentation[0] = 0;
+        sh.presentation_enhanced = sh.presentation_effects = 0;
+    }
     /* the launcher's Display choices: a window or full screen, and the zoom */
     float z = json_num(set, "zoom", 0.0f);
 #if defined(__ANDROID__)

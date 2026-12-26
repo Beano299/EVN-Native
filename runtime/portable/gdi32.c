@@ -19,6 +19,82 @@
 
 static GObj* g_objs; /* GDI_MAX of them */
 
+/* Android presentation profile: use EVN colours for standard system accents. */
+static int evn_presentation_theme;
+static uint32_t evn_from[10], evn_to[10];
+static unsigned evn_palette_count;
+
+void gdi_set_evn_theme(int enabled)
+{
+    evn_presentation_theme = enabled != 0;
+}
+
+void gdi_set_evn_palette(const uint32_t* from_rgb, const uint32_t* to_rgb, unsigned count)
+{
+    evn_palette_count = count > 10 ? 10 : count;
+    for (unsigned i = 0; i < evn_palette_count; ++i)
+        evn_from[i] = from_rgb[i] & 0xFFFFFFu, evn_to[i] = to_rgb[i] & 0xFFFFFFu;
+}
+
+uint32_t gdi_evn_map_colorref(uint32_t color)
+{
+    if (!evn_presentation_theme)
+        return color;
+    uint32_t rgb = gdi_cr_to_rgb(color);
+    for (unsigned i = 0; i < evn_palette_count; ++i)
+        if (rgb == evn_from[i])
+            return gdi_rgb_to_cr(evn_to[i]);
+
+    /* Pens and outline strokes are separate from solid background brushes.
+     * Remap red-dominant UI accents here too, so panel surrounds and borders
+     * follow the EVN blue/cyan profile without touching bitmap artwork or text. */
+    unsigned r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+    if (r > 80 && r * 100 >= g * 135 && r * 100 >= b * 135)
+    {
+        uint32_t blue = r < 115 ? 0x126A98 : r < 200 ? 0x126A98 : 0x20C9F5;
+        return gdi_rgb_to_cr(blue);
+    }
+    return color;
+}
+
+/* Map the edition's exact cölr 128 menu fills first, then its red-family
+ * backgrounds. This is used for solid/pattern brushes and text backgrounds,
+ * never for ordinary bitmap blits, pens, or foreground text. */
+uint32_t gdi_evn_map_background_colorref(uint32_t color)
+{
+    if (!evn_presentation_theme)
+        return color;
+    /* The menu palette can use neutral/dark values as well as reds. Match the
+     * four source colours captured from cölr 128 before applying the fallback. */
+    uint32_t rgb = gdi_cr_to_rgb(color);
+    for (unsigned i = 0; i < evn_palette_count; ++i)
+        if (rgb == evn_from[i])
+            return gdi_rgb_to_cr(evn_to[i]);
+    unsigned r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+    /* Include the darker burgundy shades used by some in-game menu panels.
+     * This mapper is called only for GDI background brushes/pattern fills, so
+     * ship, portrait, icon and other bitmap artwork keeps its original colours. */
+    if (r > 18 && r * 100 >= g * 115 && r * 100 >= b * 115)
+    {
+        uint32_t blue = r < 90 ? 0x061629 : r < 175 ? 0x103653 : 0x126A98;
+        return gdi_rgb_to_cr(blue);
+    }
+    return color;
+}
+
+/* Red bitmap glyphs are UI text, not artwork. Render them white in the enhanced
+ * profile; keep pen/outline reds on the separate blue accent mapping above. */
+static uint32_t gdi_evn_map_text_colorref(uint32_t color)
+{
+    if (!evn_presentation_theme)
+        return color;
+    uint32_t rgb = gdi_cr_to_rgb(color);
+    unsigned r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+    if (r > 80 && r * 100 >= g * 135 && r * 100 >= b * 135)
+        return gdi_rgb_to_cr(0xFFFFFF);
+    return color;
+}
+
 GObj* gdi_obj(uint32_t h, GKind kind)
 {
     if (h < GDI_BASE || (h - GDI_BASE) % 4)
@@ -630,12 +706,17 @@ static uint32_t brush_rgb(GObj* dc, uint32_t hbrush, int32_t x, int32_t y, int* 
             {
                 const unsigned char* r = row_ptr(p, py);
                 int bit = (r[px >> 3] >> (7 - (px & 7))) & 1;
-                return gdi_cr_to_rgb(bit ? dc->u.dc.s.bk_color : dc->u.dc.s.text_color);
+                return gdi_cr_to_rgb((bit ? gdi_evn_map_background_colorref(dc->u.dc.s.bk_color) : gdi_evn_map_text_colorref(dc->u.dc.s.text_color)));
             }
-            return gdi_get_rgb(p, px, py);
+            /* Pattern brushes are used by Nova for textured menu-panel fills.
+             * Unlike solid brushes, their pixels bypass the normal background
+             * colour mapper. Map only red-dominant fill pixels here; ordinary
+             * bitmap blits and the game's ship/icon artwork remain untouched. */
+            uint32_t pattern_rgb = gdi_get_rgb(p, px, py);
+            return gdi_cr_to_rgb(gdi_evn_map_background_colorref(gdi_rgb_to_cr(pattern_rgb)));
         }
     }
-    return gdi_cr_to_rgb(br->u.brush.color);
+    return gdi_cr_to_rgb(gdi_evn_map_background_colorref(br->u.brush.color));
 }
 
 /* the ternary raster operation on 24-bit values: bit i of the code is the result for
@@ -701,7 +782,7 @@ static void blit(GObj* dc, int32_t dx, int32_t dy, int32_t dw, int32_t dh, const
         return;
     int uses_dst = ((code >> 1) & 0x55) != (code & 0x55);
     int mono_src = src && src->bpp == 1 && !src->dib;
-    uint32_t fg = gdi_cr_to_rgb(dc->u.dc.s.text_color), bg = gdi_cr_to_rgb(dc->u.dc.s.bk_color);
+    uint32_t fg = gdi_cr_to_rgb(gdi_evn_map_text_colorref(dc->u.dc.s.text_color)), bg = gdi_cr_to_rgb(gdi_evn_map_background_colorref(dc->u.dc.s.bk_color));
     GRect clip[MAX_CLIP];
     int nc = gdi_dc_clip(dc, clip, MAX_CLIP);
     GRect dr = { dx, dy, dx + dw, dy + dh };
@@ -1052,8 +1133,22 @@ static void sh_GdiFlush(Guest* g) { RET(1, 0); }
         d->u.dc.s.field = ARG(1);                       \
         RET(old, nargs_);                               \
     }
-DC_SET(sh_SetTextColor, text_color, 2)
-DC_SET(sh_SetBkColor, bk_color, 2)
+static void sh_SetTextColor(Guest* g)
+{
+    GObj* d = gdi_obj(ARG(0), G_DC);
+    if (!d) RET(0, 2);
+    uint32_t old = d->u.dc.s.text_color;
+    d->u.dc.s.text_color = ARG(1);
+    RET(old, 2);
+}
+static void sh_SetBkColor(Guest* g)
+{
+    GObj* d = gdi_obj(ARG(0), G_DC);
+    if (!d) RET(0, 2);
+    uint32_t old = d->u.dc.s.bk_color;
+    d->u.dc.s.bk_color = ARG(1);
+    RET(old, 2);
+}
 DC_SET(sh_SetBkMode, bk_mode, 2)
 DC_SET(sh_SetROP2, rop2, 2)
 DC_SET(sh_SetTextAlign, text_align, 2)
@@ -1263,7 +1358,7 @@ static void set_pixel(Guest* g, int v)
     GBitmap* b = d ? gdi_dc_bitmap(d) : NULL;
     if (!b || !dev_point(d, (int32_t)ARG(1), (int32_t)ARG(2), &x, &y))
         RET(v ? 0u : 0xFFFFFFFFu, 4);
-    gdi_put_rgb(b, x, y, gdi_cr_to_rgb(ARG(3)));
+    gdi_put_rgb(b, x, y, gdi_cr_to_rgb(gdi_evn_map_colorref(ARG(3))));
     RET(v ? 1u : gdi_rgb_to_cr(gdi_get_rgb(b, x, y)), 4);
 }
 static void sh_SetPixel(Guest* g) { set_pixel(g, 0); }
@@ -1528,7 +1623,7 @@ static void sh_LineTo(Guest* g)
         GObj* p = gdi_obj(d->u.dc.s.pen, G_PEN);
         if (p && p->u.pen.style != 5)
             draw_line(d, d->u.dc.s.cur_x + d->u.dc.s.vp_x, d->u.dc.s.cur_y + d->u.dc.s.vp_y, x + d->u.dc.s.vp_x,
-                y + d->u.dc.s.vp_y, gdi_cr_to_rgb(p->u.pen.color), p->u.pen.width, 0);
+                y + d->u.dc.s.vp_y, gdi_cr_to_rgb(gdi_evn_map_colorref(p->u.pen.color)), p->u.pen.width, 0);
     }
     d->u.dc.s.cur_x = x, d->u.dc.s.cur_y = y;
     RET(1, 3);
@@ -1836,6 +1931,14 @@ static uint32_t sys_color(uint32_t i)
                                     0x000000, 0xFFFFFF, 0xC8D0D4, 0xC8D0D4, 0x808080, 0x6A240A, 0xFFFFFF, 0xC8D0D4,
                                     0x808080, 0x808080, 0x000000, 0xC8D0D4, 0xFFFFFF, 0x404040, 0xC8D0D4, 0x000000,
                                     0xE1FFFF, 0xB5B5B5, 0x800000, 0xF0CAA6, 0xC0C0C0, 0xFF0000, 0xC8D0D4 };
+    if (evn_presentation_theme)
+    {
+        /* Recolour only standard Windows highlight/selection accents.
+         * Explicit game artwork and custom brushes remain untouched. */
+        if (i == 13) return 0x126A98; /* COLOR_HIGHLIGHT */
+        if (i == 26) return 0x103653; /* Nova's dark red accent */
+        if (i == 29) return 0x20C9F5; /* Nova's bright red accent */
+    }
     return i < 31 ? c[i] : 0;
 }
 
@@ -1856,8 +1959,10 @@ static void sh_FillRect(Guest* g)
             sys_brush[brush] = gdi_new_obj(G_BRUSH);
             GObj* b = gdi_obj(sys_brush[brush], G_BRUSH);
             b->stock = 1;
-            b->u.brush.color = gdi_rgb_to_cr(sys_color(brush - 1));
         }
+        GObj* b = gdi_obj(sys_brush[brush], G_BRUSH);
+        if (b)
+            b->u.brush.color = gdi_rgb_to_cr(sys_color(brush - 1));
         brush = sys_brush[brush];
     }
     fill_device_rect(d, r, brush, 0xF0);

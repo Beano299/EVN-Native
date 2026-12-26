@@ -416,7 +416,7 @@ static void sh_TextOutA(Guest* g)
     int32_t top = (align & 24) == 24 ? y - f->sz->ascent : (align & 24) == 8 ? y - h : y;
     left += s->vp_x, top += s->vp_y;
     if (s->bk_mode == 2)
-        fill(d, (GRect){ left, top, left + w, top + h }, NULL, gdi_cr_to_rgb(s->bk_color));
+        fill(d, (GRect){ left, top, left + w, top + h }, NULL, gdi_cr_to_rgb(gdi_evn_map_background_colorref(s->bk_color)));
     uint16_t* w16 = widen(str, n);
     draw_run(d, f, left, top, w16, n, gdi_cr_to_rgb(s->text_color), NULL);
     free(w16);
@@ -552,7 +552,7 @@ static uint32_t draw_text(GObj* d, const uint16_t* src, int n, uint32_t rect, ui
                 ret = (uint32_t)(y - r.t + lh);
         }
         GRect box = { r.l + s->vp_x, r.t + s->vp_y, r.r + s->vp_x, r.b + s->vp_y };
-        uint32_t fg = gdi_cr_to_rgb(s->text_color), bg = gdi_cr_to_rgb(s->bk_color);
+        uint32_t fg = gdi_cr_to_rgb(s->text_color), bg = gdi_cr_to_rgb(gdi_evn_map_background_colorref(s->bk_color));
         for (int i = 0; i < nl; ++i, y += lh)
         {
             int32_t x = (flags & DT_CENTER) ? r.l + (width - lines[i].w) / 2 : (flags & DT_RIGHT) ? r.r - lines[i].w : r.l;

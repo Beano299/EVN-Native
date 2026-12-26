@@ -23,6 +23,7 @@ on:
       - feature/launcher-gamepad-settings
       - feature/plugin-manager-phase-8
       - feature/plugin-manager-polish
+      - feature/presentation-profiles
       - stable/android-build-2026-12-19
     paths:
       - '.github/workflows/android-odin2-apk.yml'
@@ -37,6 +38,9 @@ on:
       - 'android/build-debug.sh'
       - 'meta/EV_Nova.ce-r4.patches.json'
       - 'runtime/portable/shell.c'
+      - 'runtime/portable/gdi32.c'
+      - 'runtime/portable/gdi.h'
+      - 'runtime/portable/gdi_text.c'
       - 'runtime/portable/evn_misc.c'
       - 'runtime/portable/k32_io.c'
       - 'runtime/portable/user32.c'
@@ -201,3 +205,4 @@ jobs:
 
 # Rebuild trigger: rerun Open Pilot hand-off diagnostics after cancelled queue attempt.
 # Rebuild trigger: include pilot CreateFileA and ReadFile tracing.
+# Rebuild trigger: exact cölr 128 menu palette mapping for Enhanced interface.

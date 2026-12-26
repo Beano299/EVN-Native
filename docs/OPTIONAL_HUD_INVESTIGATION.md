@@ -61,3 +61,19 @@ The CE header `inc/nova.h` types several UI objects (contexts, canvases and dial
 
 **Conclusion unchanged:** there is still no defensible live gameplay field or pointer chain to read. The next meaningful step requires inspecting the exact CE-r4 executable in a debugger/decompiler (or observing the relevant values during gameplay) and tracing the game's own accesses. Do not turn the Player Info stack temporaries, UI geometry globals, or nearby addresses into runtime HUD reads.
 
+## Exact CE r4 distribution located
+
+A repository/release-asset search found the upstream public EV Nova Community Edition r4 release. The r4 GitHub release includes:
+
+- `EV_Nova_Community_Edition.zip` (87,952,636 bytes): full distribution package.
+- `EV_Nova_CE_Upgrade.zip` (1,322,820 bytes): upgrade package, not assumed to be a complete executable source.
+
+The EVN-Native pinned metadata identifies the target executable by SHA-256:
+
+`4fd5d9b4b98a0ea8ae479a582e0c353f30d75cb86816d1435cedaf591ceaef32`
+
+This is a useful breakthrough: the exact upstream r4 distribution is publicly available, rather than needing to ask the user to locate an arbitrary game copy. However, the release ZIP itself has not yet been downloaded or unpacked in this environment, so the executable path and hash match have not been independently verified. The GitHub connector can inspect release metadata but cannot download release-asset bytes; the browser fetch path for this binary asset was also inaccessible. Do not treat the executable as locally available or start address tracing until the exact file is extracted and its SHA-256 matches the pinned metadata.
+
+The upstream repository's current r5 release is not a substitute. Keep analysis pinned to r4 unless the Android runtime's supported-build registry is deliberately changed in a separate task.
+
+Next step: obtain the exact r4 full distribution ZIP through a supported file-transfer route, extract the executable, verify its SHA-256 against the pinned value, then inspect it with executable-level tooling. No guessed guest-memory reads, runtime code changes, or APK builds are authorized by this investigation.

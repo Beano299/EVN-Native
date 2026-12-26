@@ -37,3 +37,16 @@ The rendering hook is understood, but the investigation has not yet established 
 ## Current decision
 
 Proceed with data-source tracing before drawing a HUD. No HUD controls or gameplay overlay have been added in this investigation commit.
+
+## Data-source tracing results
+
+- The pinned build registry identifies the supported executable as **EV Nova Community Edition r4**, SHA-256 `4fd5d9b4b98a0ea8ae479a582e0c353f30d75cb86816d1435cedaf591ceaef32`. The current metadata is therefore tied to one exact executable, not to arbitrary Nova installations.
+- The repository includes `tools/ce_names.py`, which imports names from the CE source checkout's `sym.cpp` into local generated debug metadata. This is a useful route for identifying known globals without copying CE source into this repository.
+- The CE symbol map exposes some general globals (main context, current context, screen dimensions, main buffer canvas, status-bar areas and active dialog). It does **not** by itself identify validated player-ship, target, shield, energy, fuel or navigation fields.
+- The existing shell screen detector uses CE-r4-specific return addresses to distinguish menu and gameplay. That is evidence for screen gating only; it is not evidence that unrelated data addresses or structures are safe to read.
+- The checked-in recompiler metadata describes executable code ranges and function boundaries. It is not a typed map of gameplay data structures. Treating a plausible address or a decompiler label as a validated HUD field would be unsafe.
+
+### Next trace step
+
+Use the local CE r4 symbol map and the pinned executable in a debugger/decompiler to follow the game's own reads and writes for one candidate value at a time (start with player ship identity or shield/energy display). Record the owning structure, pointer chain, field width/type, units, update point and null/transition conditions. Then validate against live gameplay and multiple ship/target states before adding any runtime read. No guest-memory address has been approved for HUD use yet.
+

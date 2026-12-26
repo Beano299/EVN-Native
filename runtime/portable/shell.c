@@ -2161,8 +2161,6 @@ void shell_present(const uint32_t* px, int w, int h)
                 size_t i = (size_t)y * (size_t)w + (size_t)x;
                 sh.last[i] = presentation_pixel(sh.last[i]);
             }
-    if (sh.set_presentation)
-
     sh.lw = w, sh.lh = h;
     show();
     if (sh.modal)

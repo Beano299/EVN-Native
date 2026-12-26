@@ -77,3 +77,7 @@ This is a useful breakthrough: the exact upstream r4 distribution is publicly av
 The upstream repository's current r5 release is not a substitute. Keep analysis pinned to r4 unless the Android runtime's supported-build registry is deliberately changed in a separate task.
 
 Next step: obtain the exact r4 full distribution ZIP through a supported file-transfer route, extract the executable, verify its SHA-256 against the pinned value, then inspect it with executable-level tooling. No guessed guest-memory reads, runtime code changes, or APK builds are authorized by this investigation.
+
+## Available conversation uploads checked
+
+The currently mounted uploads were inspected for executable candidates. The available `Acheron 1.1.zip` contains Nova plug-in resources and an `.nplay` launcher descriptor, but no `.exe`, `.dll`, or CE executable. The two mounted `shell.c` files are Android shell source, not the Windows guest executable. The previously named EV Classic/EV Override ZIP uploads are not present in the current mounted working directory and were not treated as available evidence. This does not change the need to verify the exact CE r4 executable hash before tracing guest memory.

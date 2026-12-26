@@ -185,6 +185,11 @@ static void presentation_palette(void)
         sh.list_text = sh.base_list_text; sh.list_bg = sh.base_list_bg; sh.list_hi = sh.base_list_hi;
         sh.bright = sh.base_bright; sh.dim = sh.base_dim;
     }
+
+    const uint32_t from[4] = { sh.base_menu1, sh.base_menu2, sh.base_list_bg, sh.base_list_hi };
+    const uint32_t to[4] = { 0x20C9F5, 0x103653, 0x061629, 0x126A98 };
+    gdi_set_evn_palette(from, to, 4);
+    gdi_set_evn_theme(sh.set_presentation);
 }
 
 /* --- settings.json ------------------------------------------------------------------------------- */

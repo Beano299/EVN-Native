@@ -81,3 +81,16 @@ Next step: obtain the exact r4 full distribution ZIP through a supported file-tr
 ## Available conversation uploads checked
 
 The currently mounted uploads were inspected for executable candidates. The available `Acheron 1.1.zip` contains Nova plug-in resources and an `.nplay` launcher descriptor, but no `.exe`, `.dll`, or CE executable. The two mounted `shell.c` files are Android shell source, not the Windows guest executable. The previously named EV Classic/EV Override ZIP uploads are not present in the current mounted working directory and were not treated as available evidence. This does not change the need to verify the exact CE r4 executable hash before tracing guest memory.
+
+
+## User-provided CE r4 installation in EVN-Game-Files
+
+The private repository `Beano299/EVN-Game-Files` has now been populated. Its `main` tree contains:
+
+- `EV Nova CE Read Me.txt`, which explicitly identifies the installation as **EV Nova Community Edition r4** and documents CE-specific features including debug mode and unencrypted pilot files.
+- `EV Nova.exe` (1,971,712 bytes), available through the connected GitHub file reader as base64 content.
+- The six `Nova Data *.rez` archives, seven `Nova Ships *.rez` archives, three `Nova Graphics *.rez` archives, four `Nova Titles *.rez` archives, `Nova.rez`, plus music, sounds, fonts and supporting files.
+
+This is the first user-provided installation matching the target release description, and it removes the earlier blocker of having no executable candidate identified. The readme establishes the stated release version, but the executable's SHA-256 has **not yet been independently verified** against the pinned value `4fd5d9b4b98a0ea8ae479a582e0c353f30d75cb86816d1435cedaf591ceaef32`. The connected GitHub file reader exposes the executable as base64 but does not directly place binary bytes in the analysis container. Do not start address tracing or approve guest-memory reads until the exact binary can be transferred and its checksum verified.
+
+No files in EVN-Game-Files have been modified. No runtime code, APK, or Stable branch changes were made.

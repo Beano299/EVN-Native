@@ -259,6 +259,7 @@ static void fill(GObj* dc, GRect r, const GRect* box, uint32_t rgb)
 /* n characters, the top-left of the first cell at device (x, y), clipped also to box when given */
 static void draw_run(GObj* dc, GFont* f, int32_t x, int32_t y, const uint16_t* s, int n, uint32_t rgb, const GRect* box)
 {
+    rgb = gdi_evn_map_text_color(rgb);
     GBitmap* b = gdi_dc_bitmap(dc);
     if (!b)
         return;

@@ -1800,9 +1800,13 @@ static void compose(void)
         button(W_CONTROLS, left + bw + m, y, bw, bh, "Controls", 1);
         if (ed.on)
         {
-            int load_x = left + 2 * (bw + m);
+            int load_x = left + 2 * (bw + m), unload_x = load_x + lw + m, uw = R(80);
             button(W_PLUG_LOAD, load_x, y, lw, bh, "Load Plug-ins", 1);
-            plugins_plate(load_x + lw, bottom, fx + w - (load_x + lw));
+            if (ed_count(ed.chosen))
+                button(W_PLUG_UNLOAD, unload_x, y, uw, bh, "Unload", 1);
+            else
+                button_off(unload_x, y, uw, bh, "Unload");
+            plugins_plate(unload_x + uw, bottom, fx + w - (unload_x + uw));
         }
         else
             plugins_plate(left + 2 * (bw + m), bottom, fx + w - (left + 2 * (bw + m)));

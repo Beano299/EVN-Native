@@ -1883,19 +1883,35 @@ static void compose(void)
             memset(row + fx + w, 0, (size_t)(cw - fx - w) * 4);
     }
     /* The game's own status bar (including the minimap) is on the right of
-     * the playfield. Recolour its dark red UI fills as well as the mirrored
-     * shell panel; the pixel helper deliberately leaves bright red symbols
-     * and radar contacts untouched. */
-    if (sh.screen == SCR_PLAY && sh.presentation_enhanced)
+     * the playfield. Diagnose its actual pixels before broadening the colour
+     * rule: keep this limited to the status-bar strip, not the whole frame. */
+    if (sh.screen == SCR_PLAY)
     {
+        static int hud_diag = -1;
+        static unsigned hud_diag_frame;
+        if (hud_diag < 0)
+            hud_diag = 1; /* Always collect HUD diagnostics in this test build. */
+        unsigned red_candidates = 0, bright_red_preserved = 0, changed = 0;
         int sbx = fx + w - sh.sb;
         if (sbx < fx) sbx = fx;
         for (int y = 0; y < h; ++y)
             for (int x = sbx; x < fx + w; ++x)
             {
                 uint32_t* p = &sh.cv[(size_t)y * (size_t)cw + (size_t)x];
-                *p = enhanced_strip_pixel(*p);
+                uint32_t before = *p;
+                unsigned r = (before >> 16) & 255u, g = (before >> 8) & 255u, b = before & 255u;
+                if (r > 28u && r < 176u && r > g + 18u && r > b + 20u)
+                    ++red_candidates;
+                else if (r > 176u && r > g + 35u && r > b + 35u)
+                    ++bright_red_preserved;
+                uint32_t after = sh.presentation_enhanced ? enhanced_strip_pixel(before) : before;
+                if (after != before)
+                    ++changed;
+                *p = after;
             }
+        if (hud_diag && (hud_diag_frame++ % 300u) == 0)
+            rt_log("[hud-diag] enhanced=%d strip=%dx%d candidates=%u bright-red-preserved=%u recoloured=%u\n",
+                sh.presentation_enhanced, fx + w - sbx, h, red_candidates, bright_red_preserved, changed);
     }
     int m = R(8), bh = R(24);
     if (sh.screen == SCR_PLAY)

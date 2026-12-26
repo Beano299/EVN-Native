@@ -24,6 +24,12 @@ static int evn_presentation_theme;
 static uint32_t evn_from[10], evn_to[10];
 static unsigned evn_palette_count;
 
+/* Temporary diagnostics for identifying how the original red menu panels are drawn. */
+/* Build-trigger marker: diagnostic-only branch; rendering behaviour remains unchanged. */
+#define EVN_THEME_DIAG 1
+static unsigned evn_diag_blit_logs;
+static unsigned evn_diag_brush_logs;
+
 void gdi_set_evn_theme(int enabled)
 {
     evn_presentation_theme = enabled != 0;
@@ -716,7 +722,15 @@ static uint32_t brush_rgb(GObj* dc, uint32_t hbrush, int32_t x, int32_t y, int* 
             return gdi_cr_to_rgb(gdi_evn_map_background_colorref(gdi_rgb_to_cr(pattern_rgb)));
         }
     }
-    return gdi_cr_to_rgb(gdi_evn_map_background_colorref(br->u.brush.color));
+    uint32_t mapped = gdi_evn_map_background_colorref(br->u.brush.color);
+#if EVN_THEME_DIAG
+    if (evn_presentation_theme && mapped != br->u.brush.color && evn_diag_brush_logs < 24)
+    {
+        rt_log("[evn-theme-diag] brush src=%06X mapped=%06X style=%u\n", gdi_cr_to_rgb(br->u.brush.color), gdi_cr_to_rgb(mapped), br->u.brush.style);
+        ++evn_diag_brush_logs;
+    }
+#endif
+    return gdi_cr_to_rgb(mapped);
 }
 
 /* the ternary raster operation on 24-bit values: bit i of the code is the result for
@@ -780,6 +794,34 @@ static void blit(GObj* dc, int32_t dx, int32_t dy, int32_t dw, int32_t dh, const
     int uses_src = ((code >> 2) & 0x33) != (code & 0x33);
     if (uses_src && (!src || !sw || !sh))
         return;
+#if EVN_THEME_DIAG
+    /* Sample candidate source rectangles without changing their pixels. This identifies
+     * red-heavy bitmap draws while avoiding a per-pixel diagnostic or full-image scan. */
+    if (evn_presentation_theme && src && src->bpp != 1 && evn_diag_blit_logs < 40 &&
+        dw >= 24 && dh >= 18 && sw > 0 && sh > 0)
+    {
+        unsigned red = 0, sampled = 0;
+        for (int iy = 0; iy < 12; ++iy)
+            for (int ix = 0; ix < 12; ++ix)
+            {
+                int32_t px = sx + (int32_t)(((int64_t)(2 * ix + 1) * sw) / 24);
+                int32_t py = sy + (int32_t)(((int64_t)(2 * iy + 1) * sh) / 24);
+                if (px < 0 || py < 0 || px >= src->w || py >= src->h)
+                    continue;
+                uint32_t c = gdi_get_rgb(src, px, py);
+                unsigned cr = (c >> 16) & 255, cg = (c >> 8) & 255, cb = c & 255;
+                if (cr > 18 && cr * 100 >= cg * 115 && cr * 100 >= cb * 115)
+                    ++red;
+                ++sampled;
+            }
+        if (sampled >= 24 && red >= 8 && red * 100 >= sampled * 12)
+        {
+            rt_log("[evn-theme-diag] bitmap blit dst=%dx%d@%d,%d src=%dx%d rect=%d,%d,%d,%d bpp=%d red-samples=%u/%u rop=%08X\n",
+                dw, dh, dx, dy, src->w, src->h, sx, sy, sw, sh, src->bpp, red, sampled, rop);
+            ++evn_diag_blit_logs;
+        }
+    }
+#endif
     int uses_dst = ((code >> 1) & 0x55) != (code & 0x55);
     int mono_src = src && src->bpp == 1 && !src->dib;
     uint32_t fg = gdi_cr_to_rgb(gdi_evn_map_text_colorref(dc->u.dc.s.text_color)), bg = gdi_cr_to_rgb(gdi_evn_map_background_colorref(dc->u.dc.s.bk_color));

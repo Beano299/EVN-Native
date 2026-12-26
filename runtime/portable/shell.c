@@ -1910,7 +1910,7 @@ static void compose(void)
                 *p = after;
             }
         if (hud_diag && (hud_diag_frame++ % 300u) == 0)
-            rt_log("[hud-diag] enhanced=%d strip=%dx%d candidates=%u bright-red-preserved=%u recoloured=%u\\n",
+            rt_log("[hud-diag] enhanced=%d strip=%dx%d candidates=%u bright-red-preserved=%u recoloured=%u\n",
                 sh.presentation_enhanced, fx + w - sbx, h, red_candidates, bright_red_preserved, changed);
     }
     int m = R(8), bh = R(24);

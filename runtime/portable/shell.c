@@ -2154,6 +2154,13 @@ void shell_present(const uint32_t* px, int w, int h)
         sh.last = p, sh.lcap = n;
     }
     memcpy(sh.last, px, n * 4);
+    if (sh.set_presentation && sh.sb > 0 && sh.sb < w)
+        for (int y = 0; y < h; ++y)
+            for (int x = w - sh.sb; x < w; ++x)
+            {
+                size_t i = (size_t)y * (size_t)w + (size_t)x;
+                sh.last[i] = presentation_pixel(sh.last[i]);
+            }
     if (sh.set_presentation)
 
     sh.lw = w, sh.lh = h;

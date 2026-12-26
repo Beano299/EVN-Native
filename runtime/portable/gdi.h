@@ -104,6 +104,11 @@ typedef struct GObj
 GObj* gdi_obj(uint32_t h, GKind kind); /* NULL unless h is a live object of that kind */
 uint32_t gdi_new_obj(GKind kind);
 
+/* EVN-Native optional menu palette treatment. Colours are 0x00RRGGBB. */
+void gdi_set_evn_theme(int enabled);
+void gdi_set_evn_palette(const uint32_t* from, const uint32_t* to, int count);
+uint32_t gdi_evn_map_text_color(uint32_t rgb);
+
 /* Pixels (gdi32.c): 0x00RRGGBB in and out, whatever the bitmap's format. */
 uint32_t gdi_get_rgb(const GBitmap* b, int32_t x, int32_t y);
 uint32_t gdi_rgb16(uint32_t v, const uint32_t* masks);

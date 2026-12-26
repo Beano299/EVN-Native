@@ -1901,6 +1901,41 @@ static void show(void)
                         unsigned red = (game_pixel >> 16) & 0xFFu;
                         unsigned green = (game_pixel >> 8) & 0xFFu;
                         unsigned blue = game_pixel & 0xFFu;
+
+                        /* The six original bitmap title buttons are red artwork, not GDI
+                         * controls. Recolour only their two known columns, leaving the
+                         * central emblem, logo, ship art and bright-red accents intact. */
+                        int title_art_x = (sh.cw - 1024) / 2;
+                        int title_art_y = (sh.ch - 768) / 2;
+                        int title_button_region = sh.screen == SCR_MENU &&
+                            (((sx >= (uint32_t)(title_art_x + 330) && sx <= (uint32_t)(title_art_x + 500)) ||
+                              (sx >= (uint32_t)(title_art_x + 510) && sx <= (uint32_t)(title_art_x + 690))) &&
+                             sy >= (uint32_t)(title_art_y + 408) && sy <= (uint32_t)(title_art_y + 590));
+                        int emblem_x = (int)sx - (title_art_x + 512);
+                        int emblem_y = (int)sy - (title_art_y + 512);
+                        if (emblem_x * emblem_x + emblem_y * emblem_y < 86 * 86)
+                            title_button_region = 0;
+                        if (title_button_region &&
+                            red > green + 18u && red > blue + 22u && red > 24u)
+                        {
+                            unsigned br = red / 6u;
+                            unsigned bg = red * 5u / 4u > 170u ? 170u : red * 5u / 4u;
+                            unsigned bb = red * 2u > 230u ? 230u : red * 2u;
+                            game_pixel = (br << 16) | (bg << 8) | bb;
+                            red = br; green = bg; blue = bb;
+                        }
+                        else if (sh.screen == SCR_MENU &&
+                            sy >= (uint32_t)(title_art_y + 615) && sy <= (uint32_t)(title_art_y + 750) &&
+                            (((sx >= (uint32_t)(title_art_x + 300) && sx <= (uint32_t)(title_art_x + 440)) ||
+                              (sx >= (uint32_t)(title_art_x + 625) && sx <= (uint32_t)(title_art_x + 815)) ||
+                              (sx >= (uint32_t)(title_art_x + 455) && sx <= (uint32_t)(title_art_x + 570) &&
+                               sy >= (uint32_t)(title_art_y + 655) && sy <= (uint32_t)(title_art_y + 735))) &&
+                            red > green + 28u && red > blue + 32u && red > 48u)
+                        {
+                            /* Pilot-detail lettering and its small red ship accent become white. */
+                            game_pixel = 0x00FFFFFFu;
+                            red = green = blue = 255u;
+                        }
                         if (red > 9u || green > 9u || blue > 15u)
                             menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] = game_pixel;
                     }

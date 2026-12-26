@@ -1890,7 +1890,7 @@ static void compose(void)
         static int hud_diag = -1;
         static unsigned hud_diag_frame;
         if (hud_diag < 0)
-            hud_diag = getenv("EVN_HUD_DIAG") && *getenv("EVN_HUD_DIAG") == '1';
+            hud_diag = 1; /* Always collect HUD diagnostics in this test build. */
         unsigned red_candidates = 0, bright_red_preserved = 0, changed = 0;
         int sbx = fx + w - sh.sb;
         if (sbx < fx) sbx = fx;

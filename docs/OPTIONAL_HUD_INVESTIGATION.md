@@ -94,3 +94,19 @@ The private repository `Beano299/EVN-Game-Files` has now been populated. Its `ma
 This is the first user-provided installation matching the target release description, and it removes the earlier blocker of having no executable candidate identified. The readme establishes the stated release version, but the executable's SHA-256 has **not yet been independently verified** against the pinned value `4fd5d9b4b98a0ea8ae479a582e0c353f30d75cb86816d1435cedaf591ceaef32`. The connected GitHub file reader exposes the executable as base64 but does not directly place binary bytes in the analysis container. Do not start address tracing or approve guest-memory reads until the exact binary can be transferred and its checksum verified.
 
 No files in EVN-Game-Files have been modified. No runtime code, APK, or Stable branch changes were made.
+
+
+## Executable checksum verified from the private repository
+
+The exact bytes returned by GitHub for `EV Nova.exe` were decoded in-memory and SHA-256 hashed. Result:
+
+- File size: **1,971,712 bytes**
+- SHA-256: `4fd5d9b4b98a0ea8ae479a582e0c353f30d75cb86816d1435cedaf591ceaef32`
+- Result: **exact match** for the EVN-Native pinned CE r4 executable hash.
+- PE header: valid `PE\0\0`; x86 / Intel 386 (`0x014c`), 15 sections, PE32 (`0x010b`).
+
+This verifies that the user's `EV Nova.exe` is byte-for-byte the pinned CE r4 executable. The version/build uncertainty is now resolved.
+
+### Remaining practical limitation
+
+The connected GitHub reader can return the executable as base64 text, allowing its checksum and PE metadata to be verified, but it does not place the binary on the local analysis filesystem. The executable therefore still needs to be attached directly to the conversation (or transferred through another supported binary-file route) before using local disassembly/decompiler tools to trace gameplay fields. No addresses have been guessed and no runtime code has been changed.

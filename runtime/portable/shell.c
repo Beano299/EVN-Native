@@ -71,6 +71,7 @@ enum
     W_OPT_FULL,
     W_OPT_SIDE,
     W_OPT_SOUND,
+    W_OPT_PRESENT,
     W_MODAL, /* the panel itself: takes the clicks between its widgets */
     W_PLUG_LOAD,
     W_PLUG_UNLOAD,
@@ -120,12 +121,13 @@ static struct
     int side;    /* the side panel's width (reserved off the game's screen), 0: none */
     int screen;
     char settings[1024];
-    int set_side, set_mute; /* the player's settings */
+    int set_side, set_mute, set_presentation; /* the player's settings */
     int side_at_start;
     float zoom;      /* the screen's pixels to one of the game's (user32_set_zoom) */
 
     /* the look */
     uint32_t btn_up, btn_down, btn_grey, menu1, menu2, list_text, list_bg, list_hi, bright, dim;
+    uint32_t base_btn_up, base_btn_down, base_btn_grey, base_menu1, base_menu2, base_list_text, base_list_bg, base_list_hi, base_bright, base_dim;
     char menu_font[64], btn_font[64], intf_font[64];
     int menu_font_sz, btn_font_sz, intf_font_sz, intf_sub_sz;
     int16_t menu_btn[12];
@@ -153,6 +155,37 @@ static struct
 } sh;
 
 static int R(float v) { return (int)lroundf(v * sh.ui); }
+
+/* Selectively recolour muted reds; bright-red HUD indicators are deliberately preserved. */
+static uint32_t presentation_pixel(uint32_t c)
+{
+    if (!sh.set_presentation) return c;
+    unsigned r = (c >> 16) & 255u, g = (c >> 8) & 255u, b = c & 255u;
+    if (r > 28u && r < 176u && r > g + 18u && r > b + 20u)
+    {
+        unsigned v = (r - 28u) * 255u / 148u;
+        return ((8u + v * 24u / 255u) << 16) | ((70u + v * 132u / 255u) << 8) | (105u + v * 150u / 255u);
+    }
+    return c;
+}
+
+static void presentation_palette(void)
+{
+    if (sh.set_presentation)
+    {
+        sh.btn_up = 0xFFFFFF; sh.btn_down = 0xFFFFFF; sh.btn_grey = 0xFFFFFF;
+        sh.menu1 = 0x20C9F5; sh.menu2 = 0x103653;
+        sh.list_text = 0xFFFFFF; sh.list_bg = 0x061629; sh.list_hi = 0x126A98;
+        sh.bright = 0xFFFFFF; sh.dim = 0xFFFFFF;
+    }
+    else
+    {
+        sh.btn_up = sh.base_btn_up; sh.btn_down = sh.base_btn_down; sh.btn_grey = sh.base_btn_grey;
+        sh.menu1 = sh.base_menu1; sh.menu2 = sh.base_menu2;
+        sh.list_text = sh.base_list_text; sh.list_bg = sh.base_list_bg; sh.list_hi = sh.base_list_hi;
+        sh.bright = sh.base_bright; sh.dim = sh.base_dim;
+    }
+}
 
 /* --- settings.json ------------------------------------------------------------------------------- */
 /* a file as text (a zip's member too), NUL-terminated */
@@ -587,6 +620,11 @@ static void load_look(const char* game_guest)
     static const int16_t BTN[12] = { 349, 400, 344, 464, 345, 528, 555, 401, 581, 464, 580, 528 };
     memcpy(sh.menu_btn, BTN, sizeof BTN);
     each_game_rez(game_guest, look_from);
+    sh.base_btn_up = sh.btn_up; sh.base_btn_down = sh.btn_down; sh.base_btn_grey = sh.btn_grey;
+    sh.base_menu1 = sh.menu1; sh.base_menu2 = sh.menu2;
+    sh.base_list_text = sh.list_text; sh.base_list_bg = sh.list_bg; sh.base_list_hi = sh.list_hi;
+    sh.base_bright = sh.bright; sh.base_dim = sh.dim;
+    presentation_palette();
 }
 
 /* --- text: stb_truetype in the face fonts.c finds for the game's font names -------------------- */
@@ -812,7 +850,7 @@ static void status_below(int sbx, int h)
             const uint32_t* in = &sh.strip[(size_t)sy * (size_t)sh.sb];
             for (int x = 0; x < sh.sb; ++x)
                 if (y < sh.strip_h || !(o[x] & 0xFFFFFF))
-                    o[x] = in[x];
+                    o[x] = presentation_pixel(in[x]);
         }
         return;
     }
@@ -854,7 +892,7 @@ static void side_panel(int h)
             if (in_screens && y >= sep && y < box2 && sh.have_strip)
             {
                 int sy = R(286) + (y - sep);
-                *o = sh.strip[(size_t)(sy < sh.strip_h ? sy : sh.strip_h - 1) * (size_t)sh.sb + (size_t)sx];
+                *o = presentation_pixel(sh.strip[(size_t)(sy < sh.strip_h ? sy : sh.strip_h - 1) * (size_t)sh.sb + (size_t)sx]);
                 continue;
             }
             if (in_screens && sx >= l && sx < r)
@@ -944,7 +982,7 @@ static void modal_panel(void)
         return;
     }
     int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
-    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : 3;
+    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : 4;
     int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
     int ph = R(48) + rows * rh + R(76) + (sh.modal == M_SETTINGS ? R(18) : 0);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
@@ -966,6 +1004,8 @@ static void modal_panel(void)
             : sh.set_side && !sh.side ? "the screen is too narrow" : NULL, sh.set_side);
         y += rh;
         checkbox_row(W_OPT_SOUND, ix, y, iw, rh - R(2), "Sound effects", NULL, !sh.set_mute);
+        y += rh;
+        checkbox_row(W_OPT_PRESENT, ix, y, iw, rh - R(2), "Blue/cyan HUD and menus", "experimental presentation", sh.set_presentation);
         y += rh;
         text_center(s, px, y + R(6), pw, R(16), "Nova's own preferences: Set Prefs, on the main menu.", sh.dim);
         text_center(s, px, y + R(24), pw, R(16), "Zoom: in the launcher, before you play.", sh.dim);
@@ -1961,6 +2001,12 @@ static void activate(int id)
         wave_mute(sh.set_mute);
         json_save_bool("mute", sh.set_mute);
     }
+    else if (id == W_OPT_PRESENT)
+    {
+        sh.set_presentation = !sh.set_presentation;
+        presentation_palette();
+        json_save_bool("presentation_enhanced", sh.set_presentation);
+    }
     else if (id >= W_SHORT && id < W_SHORT + N_SHORTCUTS)
     {
         int dik = (int)(int16_t)rd16(SHORTCUTS[id - W_SHORT].at), sc = input_scancode_of_dik(dik);
@@ -2108,6 +2154,8 @@ void shell_present(const uint32_t* px, int w, int h)
         sh.last = p, sh.lcap = n;
     }
     memcpy(sh.last, px, n * 4);
+    if (sh.set_presentation)
+        for (size_t i = 0; i < n; ++i) sh.last[i] = presentation_pixel(sh.last[i]);
     sh.lw = w, sh.lh = h;
     show();
     if (sh.modal)
@@ -2176,6 +2224,7 @@ void shell_init(const char* game_guest, int argc, char** argv)
     char* set = read_file(sh.settings, NULL);
     sh.set_side = json_bool(set, "side_panel", 1);
     sh.set_mute = json_bool(set, "mute", 0);
+    sh.set_presentation = json_bool(set, "presentation_enhanced", 1);
     /* the launcher's Display choices: a window or full screen, and the zoom */
     float z = json_num(set, "zoom", 0.0f);
 #if defined(__ANDROID__)

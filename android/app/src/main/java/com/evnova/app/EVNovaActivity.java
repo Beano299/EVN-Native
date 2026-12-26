@@ -42,6 +42,8 @@ public final class EVNovaActivity extends SDLActivity {
     private EVNovaGamepad gamepad;
     private EVNovaTouchControls touchControls;
     private Button titleKeyboardButton;
+    // Native title-screen state can arrive before the overlay is created.
+    private boolean titleKeyboardVisible;
 
     @Override
     protected String[] getArguments() {
@@ -272,7 +274,7 @@ public final class EVNovaActivity extends SDLActivity {
             // The native runtime controls this shortcut's lifetime: show it on
             // the title screen and hide it as soon as gameplay begins.
             titleKeyboardButton = new Button(this);
-            titleKeyboardButton.setVisibility(View.GONE);
+            titleKeyboardButton.setVisibility(titleKeyboardVisible ? View.VISIBLE : View.GONE);
             titleKeyboardButton.setText("TOGGLE KEYBOARD");
             titleKeyboardButton.setAllCaps(false);
             titleKeyboardButton.setTextSize(12);
@@ -322,11 +324,12 @@ public final class EVNovaActivity extends SDLActivity {
 
     @Override
     protected boolean onUnhandledMessage(int command, Object param) {
-        if (command == 0x7FFF) {
-            boolean visible = param instanceof Integer && ((Integer) param) != 0;
+        // Must match SDL_SendAndroidMessage(0x8001u, ...) in shell.c.
+        if (command == 0x8001) {
+            titleKeyboardVisible = param instanceof Integer && ((Integer) param) != 0;
             if (titleKeyboardButton != null) {
-                titleKeyboardButton.setVisibility(visible ? View.VISIBLE : View.GONE);
-                if (visible) titleKeyboardButton.bringToFront();
+                titleKeyboardButton.setVisibility(titleKeyboardVisible ? View.VISIBLE : View.GONE);
+                if (titleKeyboardVisible) titleKeyboardButton.bringToFront();
             }
             return true;
         }

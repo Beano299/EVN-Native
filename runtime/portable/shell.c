@@ -74,6 +74,7 @@ enum
     W_OPT_SOUND,
     W_OPT_ENHANCED,
     W_OPT_EFFECTS,
+    W_OPT_HUD_REPORT,
     W_MODAL, /* the panel itself: takes the clicks between its widgets */
     W_PLUG_LOAD,
     W_PLUG_UNLOAD,
@@ -159,7 +160,39 @@ static struct
     int (*prev_key)(int scancode, int mods, int down);
 } sh;
 
+static unsigned hud_diag_red_candidates, hud_diag_bright_red_preserved, hud_diag_recoloured;
+static int hud_diag_strip_w, hud_diag_strip_h;
+static unsigned hud_diag_frames;
+
 static int R(float v) { return (int)lroundf(v * sh.ui); }
+
+static void copy_hud_diagnostic_report(void)
+{
+    char report[768];
+    snprintf(report, sizeof report,
+        "EVN-Native HUD diagnostics\n"
+        "Screen: %s\n"
+        "Presentation enhanced: %s\n"
+        "Status strip: %d x %d\n"
+        "Frames sampled: %u\n"
+        "Dark red candidates: %u\n"
+        "Bright red preserved: %u\n"
+        "Pixels recoloured: %u\n"
+        "Status artwork PICT id: %d\n"
+        "Decoded status artwork: %s (%d x %d)\n",
+        sh.screen == SCR_PLAY ? "gameplay" : "not gameplay",
+        sh.presentation_enhanced ? "yes" : "no",
+        hud_diag_strip_w, hud_diag_strip_h, hud_diag_frames,
+        hud_diag_red_candidates, hud_diag_bright_red_preserved,
+        hud_diag_recoloured, sh.status_pict,
+        sh.have_strip ? "yes" : "no", sh.sb, sh.strip_h);
+    if (SDL_SetClipboardText(report) == 0)
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,
+            "HUD diagnostics copied", "The HUD report is on the clipboard. Paste it into your ChatGPT chat.", NULL);
+    else
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING,
+            "HUD diagnostics", "Could not copy the report to the clipboard on this device.", NULL);
+}
 
 /* --- settings.json ------------------------------------------------------------------------------- */
 /* a file as text (a zip's member too), NUL-terminated */
@@ -1033,7 +1066,7 @@ static void modal_panel(void)
         return;
     }
     int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
-    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 5 : 3;
+    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 6 : 3;
     int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
     int ph = R(48) + rows * rh + R(76) + (sh.modal == M_SETTINGS ? R(18) : 0);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
@@ -1059,6 +1092,8 @@ static void modal_panel(void)
         checkbox_row(W_OPT_ENHANCED, ix, y, iw, rh - R(2), "EVN-Native interface", "blue/cyan theme; off keeps Nova's original colours", sh.presentation_enhanced);
         y += rh;
         checkbox_row(W_OPT_EFFECTS, ix, y, iw, rh - R(2), "Visual effects", "optional presentation", sh.presentation_effects);
+        y += rh;
+        checkbox_row(W_OPT_HUD_REPORT, ix, y, iw, rh - R(2), "HUD diagnostic report", "tap to copy the latest pixel report", 0);
         y += rh;
         const char* profile = sh.presentation_enhanced ? "Profile: EVN-NATIVE"
             : sh.presentation_effects ? "Profile: CUSTOM" : "Profile: ORIGINAL";
@@ -1883,19 +1918,34 @@ static void compose(void)
             memset(row + fx + w, 0, (size_t)(cw - fx - w) * 4);
     }
     /* The game's own status bar (including the minimap) is on the right of
-     * the playfield. Recolour its dark red UI fills as well as the mirrored
-     * shell panel; the pixel helper deliberately leaves bright red symbols
-     * and radar contacts untouched. */
-    if (sh.screen == SCR_PLAY && sh.presentation_enhanced)
+     * the playfield. Diagnose its actual pixels before broadening the colour
+     * rule: keep this limited to the status-bar strip, not the whole frame. */
+    if (sh.screen == SCR_PLAY)
     {
+        unsigned red_candidates = 0, bright_red_preserved = 0, changed = 0;
         int sbx = fx + w - sh.sb;
         if (sbx < fx) sbx = fx;
         for (int y = 0; y < h; ++y)
             for (int x = sbx; x < fx + w; ++x)
             {
                 uint32_t* p = &sh.cv[(size_t)y * (size_t)cw + (size_t)x];
-                *p = enhanced_strip_pixel(*p);
+                uint32_t before = *p;
+                unsigned r = (before >> 16) & 255u, g = (before >> 8) & 255u, b = before & 255u;
+                if (r > 28u && r < 176u && r > g + 18u && r > b + 20u)
+                    ++red_candidates;
+                else if (r > 176u && r > g + 35u && r > b + 35u)
+                    ++bright_red_preserved;
+                uint32_t after = sh.presentation_enhanced ? enhanced_strip_pixel(before) : before;
+                if (after != before)
+                    ++changed;
+                *p = after;
             }
+        hud_diag_red_candidates = red_candidates;
+        hud_diag_bright_red_preserved = bright_red_preserved;
+        hud_diag_recoloured = changed;
+        hud_diag_strip_w = fx + w - sbx;
+        hud_diag_strip_h = h;
+        ++hud_diag_frames;
     }
     int m = R(8), bh = R(24);
     if (sh.screen == SCR_PLAY)
@@ -2170,6 +2220,8 @@ static void activate(int id)
         sh.presentation_effects = !sh.presentation_effects;
         json_save_bool_file(sh.presentation, "visual_effects", sh.presentation_effects);
     }
+    else if (id == W_OPT_HUD_REPORT)
+        copy_hud_diagnostic_report();
     else if (id >= W_SHORT && id < W_SHORT + N_SHORTCUTS)
     {
         int dik = (int)(int16_t)rd16(SHORTCUTS[id - W_SHORT].at), sc = input_scancode_of_dik(dik);

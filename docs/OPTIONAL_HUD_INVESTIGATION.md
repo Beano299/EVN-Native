@@ -1,0 +1,39 @@
+# Optional HUD investigation
+
+Status: investigation only; no gameplay code or Stable changes.
+
+## Goal
+
+Explore a small, optional in-game HUD for EVN-Native while preserving the original Escape Velocity interface as the default. The feature must be per-edition, read-only, and reversible: disabling it must restore the game's original presentation without changing pilots, saves, plug-ins, or game data.
+
+## Findings from the current rendering path
+
+- `shell_present(const uint32_t* px, int w, int h)` receives the completed game frame as pixels, copies it into `sh.last`, then calls `show()`.
+- `compose()` copies that frame into the EVN canvas (`sh.cv`) and draws the existing side panel and shell controls. This is the natural place to composite a separate HUD layer without changing the game's own framebuffer.
+- `show()` sends the composed pixels to `user32_present()`. On Android, the title-screen starfield is a separate presentation pass; it is not a suitable place to derive gameplay data.
+- `shell_flip(Guest* g)` runs on the game's thread and identifies the current screen from the guest call stack. It has access to guest memory through the runtime's `Guest` address space helpers (`rd8/rd16/rd32/rdf32` and `GUEST_PTR`).
+- The existing status bar and minimap are already drawn by the game into the captured frame. The shell currently positions/recolours parts of that image; it does not have a validated semantic model of the ship, target, shields, energy, or navigation values.
+
+## Important limitation
+
+The rendering hook is understood, but the investigation has not yet established safe, version-validated guest-memory addresses for live HUD values. Reading guessed addresses would risk displaying corrupt values or crashing the game. Do not implement data reads until each field is traced to the pinned Community Edition r4 executable and validated in-game.
+
+## Proposed first prototype
+
+1. Keep the existing game HUD untouched.
+2. Add a separate, optional HUD overlay in the shell canvas, initially limited to information whose source can be proven reliable.
+3. Store its enablement in the existing per-edition `presentation.json`; default it to off.
+4. Draw only in `SCR_PLAY`, and do not intercept or change game input.
+5. Provide an immediate disable path and verify that turning it off restores the original frame exactly.
+6. Test Nova first, then confirm unsupported editions/builds leave the option unavailable rather than guessing.
+
+## Validation required before implementation
+
+- Trace candidate values in the CE r4 executable and document their address, type, units, update cadence, and validity conditions.
+- Confirm addresses are valid only for the supported image timestamp/build; gate all reads behind that check.
+- Check thread timing: capture a consistent snapshot on the guest thread, then render from the snapshot in `compose()`.
+- Test with different ships, targets, map states, and plug-in loadouts; confirm no writes to guest memory and no changes to saves or pilots.
+
+## Current decision
+
+Proceed with data-source tracing before drawing a HUD. No HUD controls or gameplay overlay have been added in this investigation commit.

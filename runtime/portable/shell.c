@@ -1647,21 +1647,17 @@ static void button_off(int x, int y, int w, int h, const char* label)
     text_center(f, x + 3, y + 3, w - 6, h - 6, label, sh.btn_grey);
 }
 
-/* the main menu: the plug-ins loaded, as one row under the left of the menu's art, level with
- * Settings and Controls under its right, so it keeps off the menu's own buttons (a TC's or a
- * plug-in's art puts them anywhere). left: the art's left; bottom: the screen's; stop: where
- * Settings starts. */
-static void plugins_plate(int left, int bottom, int stop)
+/* The loaded plug-ins' status, after the left-aligned Settings / Controls / Load Plug-ins
+ * row. Keeping the actions together at the left leaves the right side clear of touch controls. */
+static void plugins_plate(int x, int bottom, int available)
 {
-    int m = R(8), bh = R(24), y = bottom - m - bh, x = left + m;
-    int lw = R(124), uw = R(80), buttons = ed.on ? m + lw + m + uw : 0;
-    int w = stop - m - buttons - x;
-    if (w > R(440))
-        w = R(440);
-    if (w < R(120))
+    int m = R(8), bh = R(24), y = bottom - m - bh;
+    x += m;
+    int w = available - m;
+    if (w > R(360))
+        w = R(360);
+    if (w < R(100))
         return;
-    /* dark red, a little see-through, in a bright red line, the text bright red: the menu's two
-     * colors (cölr 128's, so a plug-in's or a TC's own) */
     uint32_t dark = (sh.menu2 >> 1) & 0x7F7F7F, line = sh.menu1;
     fill(x, y, w, bh, dark, 200);
     fill(x, y, w, 1, line, 230), fill(x, y + bh - 1, w, 1, line, 230);
@@ -1674,14 +1670,6 @@ static void plugins_plate(int left, int bottom, int stop)
     char lines[2][256];
     name_lines(f, x + w - R(8) - tx, lines, 1);
     text_at(f, tx, ty, ed_count(ed.chosen) ? lines[0] : "None", sh.menu1);
-    if (!ed.on)
-        return;
-    int bx = x + w + m;
-    button(W_PLUG_LOAD, bx, y, lw, bh, "Load Plug-ins", 1);
-    if (ed_count(ed.chosen))
-        button(W_PLUG_UNLOAD, bx + lw + m, y, uw, bh, "Unload", 1);
-    else
-        button_off(bx + lw + m, y, uw, bh, "Unload");
 }
 
 #define PL_PER_PAGE 10
@@ -1805,15 +1793,19 @@ static void compose(void)
     }
     else if (sh.screen == SCR_MENU)
     {
-        /* the main menu's art (1024 x 768, centered): one row at the screen's bottom (below the art,
-         * when the screen is taller), Settings and Controls under its right edge, the plug-ins under
-         * its left, out of the way of the art (a TC's runs right down to its bottom) */
-        int ax = fx + (w - 1024) / 2, bw = R(92);
-        int left = ax > fx ? ax : fx;
-        int right = ax + 1024 < fx + w ? ax + 1024 : fx + w, bottom = h;
-        button(W_SETTINGS, right - 2 * (bw + m), bottom - m - bh, bw, bh, "Settings", 1);
-        button(W_CONTROLS, right - (bw + m), bottom - m - bh, bw, bh, "Controls", 1);
-        plugins_plate(left, bottom, right - 2 * (bw + m));
+        /* Keep the complete action row at the left edge of the game frame, away from
+         * the right-hand on-screen controls: Settings, Controls, then Load Plug-ins. */
+        int left = fx + m, bottom = h, y = bottom - m - bh, bw = R(92), lw = R(124);
+        button(W_SETTINGS, left, y, bw, bh, "Settings", 1);
+        button(W_CONTROLS, left + bw + m, y, bw, bh, "Controls", 1);
+        if (ed.on)
+        {
+            int load_x = left + 2 * (bw + m);
+            button(W_PLUG_LOAD, load_x, y, lw, bh, "Load Plug-ins", 1);
+            plugins_plate(load_x + lw, bottom, fx + w - (load_x + lw));
+        }
+        else
+            plugins_plate(left + 2 * (bw + m), bottom, fx + w - (left + 2 * (bw + m)));
     }
     if (sh.modal)
         modal_panel();

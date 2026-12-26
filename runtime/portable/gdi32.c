@@ -610,6 +610,36 @@ void gdi_release_memory_dc(uint32_t hdc)
 
 /* --- brushes and fills -------------------------------------------------------------------------- */
 /* The color a brush paints at device (x, y); 0 when it is the null brush (*none set). */
+/* EVN-Native's optional menu palette remap. It is applied only to GDI solid fills,
+ * borders and muted red text; source bitmaps are deliberately left untouched. */
+static int g_evn_theme;
+static uint32_t g_evn_from[8], g_evn_to[8];
+static int g_evn_count;
+void gdi_set_evn_theme(int enabled) { g_evn_theme = !!enabled; }
+void gdi_set_evn_palette(const uint32_t* from, const uint32_t* to, int count)
+{
+    g_evn_count = count < 0 ? 0 : count > 8 ? 8 : count;
+    for (int i = 0; i < g_evn_count; ++i)
+        g_evn_from[i] = from[i] & 0xFFFFFFu, g_evn_to[i] = to[i] & 0xFFFFFFu;
+}
+static uint32_t evn_palette_color(uint32_t rgb)
+{
+    if (g_evn_theme)
+        for (int i = 0; i < g_evn_count; ++i)
+            if ((rgb & 0xFFFFFFu) == g_evn_from[i])
+                return g_evn_to[i];
+    return rgb & 0xFFFFFFu;
+}
+uint32_t gdi_evn_map_text_color(uint32_t rgb)
+{
+    if (!g_evn_theme) return rgb & 0xFFFFFFu;
+    unsigned r = (rgb >> 16) & 255u, gg = (rgb >> 8) & 255u, b = rgb & 255u;
+    /* Muted red menu lettering becomes white. Bright reds remain red. */
+    if (r > 28u && r < 176u && r > gg + 18u && r > b + 20u)
+        return 0xFFFFFFu;
+    return rgb & 0xFFFFFFu;
+}
+
 static uint32_t brush_rgb(GObj* dc, uint32_t hbrush, int32_t x, int32_t y, int* none)
 {
     GObj* br = gdi_obj(hbrush, G_BRUSH);
@@ -635,7 +665,7 @@ static uint32_t brush_rgb(GObj* dc, uint32_t hbrush, int32_t x, int32_t y, int* 
             return gdi_get_rgb(p, px, py);
         }
     }
-    return gdi_cr_to_rgb(br->u.brush.color);
+    return evn_palette_color(gdi_cr_to_rgb(br->u.brush.color));
 }
 
 /* the ternary raster operation on 24-bit values: bit i of the code is the result for
@@ -1461,6 +1491,7 @@ static void plot(GObj* d, GBitmap* b, const GRect* clip, int nc, int32_t x, int3
 /* a line in device coordinates, Bresenham, the last point left out (as LineTo does), width pixels wide */
 static void draw_line(GObj* d, int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t rgb, int width, int last)
 {
+    rgb = evn_palette_color(rgb);
     GBitmap* b = gdi_dc_bitmap(d);
     if (!b)
         return;

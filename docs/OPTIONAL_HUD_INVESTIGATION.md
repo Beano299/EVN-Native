@@ -50,3 +50,14 @@ Proceed with data-source tracing before drawing a HUD. No HUD controls or gamepl
 
 Use the local CE r4 symbol map and the pinned executable in a debugger/decompiler to follow the game's own reads and writes for one candidate value at a time (start with player ship identity or shield/energy display). Record the owning structure, pointer chain, field width/type, units, update point and null/transition conditions. Then validate against live gameplay and multiple ship/target states before adding any runtime read. No guest-memory address has been approved for HUD use yet.
 
+### Follow-up against the CE source tree
+
+Read-only review of the public EV Nova CE source tree found two useful but limited clues:
+
+- `src/stat-display-fix.asm` patches the Player Info dialog's turning, acceleration and speed calculations (around CE-r4 addresses `0x0049AF49`, `0x0049B052` and `0x0049B14E/0x0049B1C0`). This confirms where those *display calculations* occur, but the patch operates on temporary floating-point values on the stack; it does not identify a stable player-ship structure or a live HUD data pointer.
+- `src/scale-status-bar.asm` adjusts status-bar and minimap layout. It confirms the status bar is drawn by the game and has several rendering/layout call sites, but it does not expose semantic values for shields, energy, fuel, target or navigation.
+
+The CE header `inc/nova.h` types several UI objects (contexts, canvases and dialogs) and declares the known globals. It does not define the gameplay object structures required for a live status overlay. The symbol map's `g_nv_statusBarAreas` is geometry, not the status values themselves.
+
+**Conclusion unchanged:** there is still no defensible live gameplay field or pointer chain to read. The next meaningful step requires inspecting the exact CE-r4 executable in a debugger/decompiler (or observing the relevant values during gameplay) and tracing the game's own accesses. Do not turn the Player Info stack temporaries, UI geometry globals, or nearby addresses into runtime HUD reads.
+

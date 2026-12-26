@@ -25,6 +25,7 @@ static uint32_t evn_from[10], evn_to[10];
 static unsigned evn_palette_count;
 
 /* Temporary diagnostics for identifying how the original red menu panels are drawn. */
+/* Build-trigger marker: diagnostic-only branch; rendering behaviour remains unchanged. */
 #define EVN_THEME_DIAG 1
 static unsigned evn_diag_blit_logs;
 static unsigned evn_diag_brush_logs;

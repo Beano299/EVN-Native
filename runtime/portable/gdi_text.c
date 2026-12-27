@@ -570,6 +570,20 @@ static uint32_t draw_text(GObj* d, const uint16_t* src, int n, uint32_t rect, ui
             int32_t x = (flags & DT_CENTER) ? r.l + (width - lines[i].w) / 2 : (flags & DT_RIGHT) ? r.r - lines[i].w : r.l;
             int32_t dx = x + s->vp_x, dy = y + s->vp_y;
             const GRect* clip = (flags & DT_NOCLIP) ? NULL : &box;
+            /* Optional EVN infill panels: only the measured gameplay HUD bands.
+             * The game leaves these text DCs transparent (bk_mode=TRANSPARENT), so
+             * the normal GDI opaque-background path never paints behind them.
+             * Keep the original menu/dialogue treatment and source artwork untouched. */
+            if (gdi_evn_theme_enabled() && !(flags & DT_CALCRECT) &&
+                (r.l >= 1800 || r.t >= 1000))
+            {
+                GRect panel = { r.l - 6, dy - 4, r.r + s->vp_x, dy + lh + 4 };
+                if (r.t >= 1000)
+                    panel.r = r.r + s->vp_x;
+                fill(d, panel, &box, 0x071A35u);
+                fill(d, (GRect){ panel.l, panel.t, panel.r, panel.t + 2 }, &box, 0x1687C7u);
+                fill(d, (GRect){ panel.l, panel.b - 2, panel.r, panel.b }, &box, 0x1687C7u);
+            }
             if (s->bk_mode == 2)
                 fill(d, (GRect){ dx, dy, dx + lines[i].w, dy + lh }, clip, bg);
             draw_run(d, f, dx, dy, t + lines[i].start, lines[i].len, fg, clip);

@@ -1103,7 +1103,7 @@ static void modal_panel(void)
         text_center(small, px + pw - MR(78), y + MR(5), MR(42), MR(18), scale_label, sh.bright);
         modal_button(W_OPT_TEXT_UP, px + pw - MR(40) - sbw, sy, sbw, sbh, "+");
         y += rh;
-        text_center(small, px, y + MR(2), pw, MR(16), "Text and shell menus resize immediately.", sh.dim);
+        text_center(small, px, y + MR(2), pw, MR(16), "Text size changes immediately; menu layout stays fixed.", sh.dim);
         text_center(small, px, y + MR(20), pw, MR(16), "Some original game dialogs retain fixed layouts.", sh.dim);
     }
     else
@@ -2142,8 +2142,7 @@ static void activate(int id)
         if (sh.set_ui < 1.0f) sh.set_ui = 1.0f;
         if (sh.set_ui > 2.0f) sh.set_ui = 2.0f;
         sh.set_ui = roundf(sh.set_ui * 10.0f) / 10.0f;
-        /* Keep shell geometry and guest GDI text in step while the game is running. */
-        sh.ui = sh.set_ui;
+        /* Change guest GDI text only; keep shell and menu geometry at its launch size. */
         gdi_set_text_scale(sh.set_ui);
         rt_log("[shell] text size changed immediately to %.0f%%\n", (double)(sh.set_ui * 100.0f));
         json_save_num("ui_scale", sh.set_ui);

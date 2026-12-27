@@ -630,7 +630,7 @@ static void sh_DrawTextW(Guest* g)
         trace_geometry = v && !strcmp(v, "all");
     }
     if (trace_geometry)
-        rt_log("[text-geometry] DrawTextW from %08x rect=%d,%d,%d,%d flags=%08x bk=%d text=%.*s\\n",
+        rt_log("[text-geometry] DrawTextW from %08x rect=%d,%d,%d,%d flags=%08x bk=%d text=%.*s\n",
             rd32(g->esp), (int32_t)rd32(ARG(3)), (int32_t)rd32(ARG(3) + 4), (int32_t)rd32(ARG(3) + 8),
             (int32_t)rd32(ARG(3) + 12), ARG(4), d->u.dc.s.bk_mode, n > 100 ? 100 : n, narrow);
     free(narrow);

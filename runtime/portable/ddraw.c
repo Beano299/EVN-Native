@@ -547,24 +547,64 @@ static void copy_rect(Obj* d, GRect dr, Obj* s, GRect sr, int clip, const uint32
     }
 }
 
-/* EVN_TRACE_BLITS=1: bounded DirectDraw call-site trace for identifying the game's
- * in-game menu artwork operations before applying any menu-only transform. */
+/* Bounded, de-duplicated DirectDraw geometry trace. On Android it is written to
+ * Diagnostics/evnova-menu-trace.txt beside the main runtime log, keeping the shareable
+ * menu evidence separate from the much larger general diagnostic log. */
 #if defined(__ANDROID__)
-static int trace_blits = 1; /* Android diagnostics: no shell environment setup required. */
+static int trace_blits = 1;
+static FILE* trace_blit_file;
+static char trace_blit_seen[256][192];
+static unsigned trace_blit_records;
+static void trace_blit_open(void)
+{
+    if (trace_blit_file) return;
+    const char* log_path = getenv("EVN_LOG_PATH");
+    if (log_path && *log_path) {
+        char path[1024];
+        const char* slash = strrchr(log_path, '/');
+        size_t dir_len = slash ? (size_t)(slash - log_path + 1) : 0;
+        if (dir_len + sizeof("evnova-menu-trace.txt") <= sizeof(path)) {
+            if (dir_len) memcpy(path, log_path, dir_len);
+            strcpy(path + dir_len, "evnova-menu-trace.txt");
+            trace_blit_file = fopen(path, "w");
+        }
+    }
+    if (trace_blit_file)
+        fputs("EVN DirectDraw menu geometry (unique blit signatures)\\n", trace_blit_file);
+}
 #else
 static int trace_blits = -1;
 #endif
-static unsigned trace_blit_records;
 static void trace_blit(Guest* g, const char* op, Obj* d, Obj* s, GRect dr, GRect sr, uint32_t flags)
 {
+#if !defined(__ANDROID__)
     if (trace_blits < 0)
         trace_blits = getenv("EVN_TRACE_BLITS") && *getenv("EVN_TRACE_BLITS") == '1';
-    if (!trace_blits || trace_blit_records++ >= 4096)
+#endif
+    if (!trace_blits)
         return;
-    rt_log("[blit-geometry] %s caller=%08x dst=%d:%dx%d rect=%d,%d,%d,%d src=%d:%dx%d rect=%d,%d,%d,%d flags=%08x\\n",
+    char line[192];
+    snprintf(line, sizeof(line), "%s caller=%08x dst=%d:%dx%d rect=%d,%d,%d,%d src=%d:%dx%d rect=%d,%d,%d,%d flags=%08x",
         op, rd32(g->esp), idx_of(d), d->w, d->h, dr.l, dr.t, dr.r, dr.b,
         s ? idx_of(s) : -1, s ? s->w : 0, s ? s->h : 0,
         sr.l, sr.t, sr.r, sr.b, flags);
+#if defined(__ANDROID__)
+    trace_blit_open();
+    for (unsigned i = 0; i < trace_blit_records; ++i)
+        if (!strcmp(trace_blit_seen[i], line))
+            return;
+    if (trace_blit_records >= sizeof(trace_blit_seen) / sizeof(trace_blit_seen[0]))
+        return;
+    strcpy(trace_blit_seen[trace_blit_records++], line);
+    if (trace_blit_file) {
+        fprintf(trace_blit_file, "%s\\n", line);
+        fflush(trace_blit_file);
+    } else {
+        rt_log("[blit-geometry] %s\\n", line);
+    }
+#else
+    rt_log("[blit-geometry] %s\\n", line);
+#endif
 }
 
 /* Blt(this, dst rect, src, src rect, flags, DDBLTFX*) */

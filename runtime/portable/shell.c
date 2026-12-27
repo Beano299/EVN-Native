@@ -2243,6 +2243,12 @@ static float read_ui_scale(const char* game_guest)
 
 void shell_init(const char* game_guest, int argc, char** argv)
 {
+#if defined(__ANDROID__)
+    /* Temporary diagnostic build: capture Nova's HUD text rectangles so the
+     * enhanced infill panels can be placed on the actual text layout boxes. */
+    if (!getenv("EVN_TRACE_TEXT"))
+        setenv("EVN_TRACE_TEXT", "all", 0);
+#endif
     if (rt_image_timestamp != CE_R4)
     {
         rt_log("[shell] not Community Edition r4: no side panel or buttons\n");

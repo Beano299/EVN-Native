@@ -2142,7 +2142,8 @@ static void activate(int id)
         if (sh.set_ui < 1.0f) sh.set_ui = 1.0f;
         if (sh.set_ui > 2.0f) sh.set_ui = 2.0f;
         sh.set_ui = roundf(sh.set_ui * 10.0f) / 10.0f;
-        /* GDI font objects already selected into game DCs are refreshed in place. */
+        /* Keep shell geometry and guest GDI text in step while the game is running. */
+        sh.ui = sh.set_ui;
         gdi_set_text_scale(sh.set_ui);
         rt_log("[shell] text size changed immediately to %.0f%%\n", (double)(sh.set_ui * 100.0f));
         json_save_num("ui_scale", sh.set_ui);

@@ -51,9 +51,14 @@ target/release/ev-recomp recomp \
     --out generated/pilot-trace \
     --functions 0x004CB260,0x004EEF30,0x004EEFC0,0x004F0FB0,0x004F1000,0x00500180,0x005072A0,0x00508510,0x005278D0,0x00527930,0x00527BD0,0x00527C30,0x00527D40,0x00527F10,0x00527FD0,0x00528070,0x00528120,0x00528130,0x00528160,0x00486880,0x004AB8D0,0x004BC5C0 \
     --patches meta/EV_Nova.ce-r4.patches.json
-echo "--- Original pilot-loading C translation ---"
-cat generated/pilot-trace/funcs_*.c
-echo "--- End pilot-loading C translation ---"
+echo "--- Original pilot-loading C translation summary ---"
+for file in generated/pilot-trace/funcs_*.c; do
+    [[ -f "$file" ]] || continue
+    printf '%s: ' "$file"
+    wc -l < "$file"
+    sed -n '1,12p' "$file"
+done
+echo "--- End pilot-loading C translation summary ---"
 
 echo "Building the Android ARM64 debug APK..."
 ./android/gradlew -p android :app:assembleDebug

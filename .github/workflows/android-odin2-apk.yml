@@ -35,6 +35,7 @@ on:
       - 'runtime/portable/evn_misc.c'
       - 'runtime/portable/k32_io.c'
       - 'runtime/portable/user32.c'
+      - 'runtime/portable/ddraw.c'
       - 'runtime/runtime.c'
       - 'runtime/portable/input.c'
       - 'runtime/portable/music.c'

@@ -1931,7 +1931,7 @@ static void show(void)
                               (sx >= (uint32_t)(title_art_x + 625) && sx <= (uint32_t)(title_art_x + 815)) ||
                               (sx >= (uint32_t)(title_art_x + 455) && sx <= (uint32_t)(title_art_x + 570) &&
                                sy >= (uint32_t)(title_art_y + 655) && sy <= (uint32_t)(title_art_y + 735))) &&
-                            red > green + 28u && red > blue + 32u && red > 48u)
+                            red > green + 28u && red > blue + 32u && red > 48u))
                         {
                             /* Pilot-detail lettering and its small red ship accent become white. */
                             game_pixel = 0x00FFFFFFu;

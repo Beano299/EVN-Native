@@ -2248,6 +2248,7 @@ void shell_init(const char* game_guest, int argc, char** argv)
      * enhanced infill panels can be placed on the actual text layout boxes. */
     if (!getenv("EVN_TRACE_TEXT"))
         setenv("EVN_TRACE_TEXT", "all", 0);
+    rt_log("[shell] HUD text geometry diagnostics enabled (first 256 calls)\\n");
 #endif
     if (rt_image_timestamp != CE_R4)
     {

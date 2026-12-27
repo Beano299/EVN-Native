@@ -33,6 +33,7 @@
 #endif
 
 #include "evn.h"
+#include "gdi.h"
 #include "fonts.h"
 #include "gthread.h"
 #include "input.h"

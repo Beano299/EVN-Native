@@ -616,6 +616,7 @@ static int g_evn_theme;
 static uint32_t g_evn_from[8], g_evn_to[8];
 static int g_evn_count;
 void gdi_set_evn_theme(int enabled) { g_evn_theme = !!enabled; }
+int gdi_evn_theme_enabled(void) { return g_evn_theme; }
 void gdi_set_evn_palette(const uint32_t* from, const uint32_t* to, int count)
 {
     g_evn_count = count < 0 ? 0 : count > 8 ? 8 : count;

@@ -2491,3 +2491,4 @@ void shell_init(const char* game_guest, int argc, char** argv)
     user32_key_hook = shell_key;
     user32_input_held = shell_held;
     rt_log("[shell] checkpoint: shell_init completed\n");
+}

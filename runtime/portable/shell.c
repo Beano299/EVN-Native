@@ -2181,6 +2181,15 @@ void shell_flip(Guest* g)
         sh.hover = sh.press = W_NONE;
     }
     sh.screen = screen;
+#if defined(__ANDROID__)
+    /* Start after the game enters play, so the 256-record cap is spent on HUD
+     * text geometry rather than title-menu and pilot-dialog text. */
+    if (screen == SCR_PLAY && !getenv("EVN_TRACE_TEXT"))
+    {
+        setenv("EVN_TRACE_TEXT", "all", 0);
+        rt_log("[shell] HUD text geometry diagnostics enabled (first 256 gameplay calls)\\n");
+    }
+#endif
 }
 
 void shell_present(const uint32_t* px, int w, int h)
@@ -2243,13 +2252,6 @@ static float read_ui_scale(const char* game_guest)
 
 void shell_init(const char* game_guest, int argc, char** argv)
 {
-#if defined(__ANDROID__)
-    /* Temporary diagnostic build: capture Nova's HUD text rectangles so the
-     * enhanced infill panels can be placed on the actual text layout boxes. */
-    if (!getenv("EVN_TRACE_TEXT"))
-        setenv("EVN_TRACE_TEXT", "all", 0);
-    rt_log("[shell] HUD text geometry diagnostics enabled (first 256 calls)\\n");
-#endif
     if (rt_image_timestamp != CE_R4)
     {
         rt_log("[shell] not Community Edition r4: no side panel or buttons\n");

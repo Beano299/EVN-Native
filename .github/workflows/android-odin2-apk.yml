@@ -41,6 +41,7 @@ on:
       - 'runtime/portable/quicktime.c'
       - 'runtime/portable/dinput.c'
       - 'runtime/portable/pe.c'
+      - 'tests/boot.c'
 
 permissions:
   contents: read

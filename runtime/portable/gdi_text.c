@@ -46,6 +46,15 @@ typedef struct More
 } More;
 
 static GSize* g_sizes;
+static float g_text_scale = 1.0f;
+
+void gdi_set_text_scale(float scale)
+{
+    if (!isfinite(scale)) scale = 1.0f;
+    if (scale < 0.75f) scale = 0.75f;
+    if (scale > 2.0f) scale = 2.0f;
+    g_text_scale = scale;
+}
 
 struct GFont
 {
@@ -163,6 +172,18 @@ static GFont* font_new(int32_t height, int weight, int italic, int underline, in
     f->italic = italic, f->underline = underline, f->strike = strike;
     int synth_bold;
     GFace* gf = font_face(face, f->weight >= 600, &synth_bold);
+    /* Scale the guest's actual GDI font requests as well as EVN's own panels. A zero
+     * LOGFONT height means the default 12-pixel em size; preserve that default's
+     * semantics while applying the player's selected multiplier. */
+    if (height == 0)
+        height = -(int32_t)lroundf(12.0f * g_text_scale);
+    else
+    {
+        float scaled = fabsf((float)height) * g_text_scale;
+        int32_t magnitude = (int32_t)lroundf(scaled);
+        if (magnitude < 1) magnitude = 1;
+        height = height < 0 ? -magnitude : magnitude;
+    }
     f->sz = size_for(gf, height, synth_bold, quality != 3);
     return f;
 }

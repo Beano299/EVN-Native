@@ -1013,7 +1013,107 @@ static void checkbox_row(int id, int x, int y, int w, int h, const char* label, 
     wid_add(id, x, y, w, h);
 }
 
-static void plugins_panel(void);
+static void plugins_panel(void)
+{
+    int pages = (ed.navail + PL_PER_PAGE - 1) / PL_PER_PAGE;
+    if (pages < 1) pages = 1;
+    if (ed.page >= pages) ed.page = pages - 1;
+    int first = ed.page * PL_PER_PAGE, rows = ed.navail - first < PL_PER_PAGE ? ed.navail - first : PL_PER_PAGE;
+    int rh = MR(24), pw = MR(480), body = ed.navail ? rows * rh : MR(72);
+    int ph = MR(76) + body + MR(30) + (pages > 1 ? MR(24) : 0) + MR(48);
+    int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
+    frame(px, py, pw, ph, 4);
+    wid_add(W_MODAL, px, py, pw, ph);
+    TFont* title = tfont(sh.btn_font, MR((float)sh.btn_font_sz + 4), 1);
+    TFont* f = tfont(sh.intf_font, MR((float)sh.intf_font_sz), 0);
+    TFont* small = tfont(sh.intf_font, MR((float)sh.intf_sub_sz), 0);
+    text_center(title, px, py + MR(10), pw, MR(24), "PLUG-INS", sh.bright);
+    fill(px + MR(20), py + MR(38), pw - MR(40), 1, sh.menu2, 255);
+    char line[1300];
+    snprintf(line, sizeof line, "For %s. Nova reads them as it starts: the game restarts, same pilot.", ed.name);
+    text_center(small, px, py + MR(44), pw, MR(16), line, sh.dim);
+    int y = py + MR(68), ix = px + MR(16), iw = pw - MR(32);
+    if (!ed.navail)
+    {
+        snprintf(line, sizeof line, "No plug-ins for %s yet. Put them in its Plugins folder:", ed.name);
+        text_center(f, px, y + MR(8), pw, MR(20), line, sh.list_text);
+        char where[1100];
+        const char* home = getenv("HOME");
+        size_t hl = home ? strlen(home) : 0;
+        snprintf(where, sizeof where, "%s%s/Plugins", hl && !strncmp(ed.dir, home, hl) ? "~" : "",
+            hl && !strncmp(ed.dir, home, hl) ? ed.dir + hl : ed.dir);
+        text_center(small, px, y + MR(34), pw, MR(18), where, sh.menu1);
+    }
+    for (int i = 0; i < rows; ++i)
+    {
+        int k = first + i;
+        char p[1400], note[32];
+        PlatStat st;
+        snprintf(p, sizeof p, "%s/%s", ed.src[k], ed.avail[k]);
+        if (plat_stat(p, &st) && st.is_dir) snprintf(note, sizeof note, "folder");
+        else
+        {
+            double kb = (double)(plat_stat(p, &st) ? st.size : 0) / 1024.0;
+            if (kb < 1024.0) snprintf(note, sizeof note, "%.0f KB", kb < 1.0 ? 1.0 : kb);
+            else snprintf(note, sizeof note, "%.1f MB", kb / 1024.0);
+        }
+        modal_checkbox_row(W_PL_ROW + k, ix, y + i * rh, iw, rh - MR(2), ed.avail[k], note, ed.pick[k]);
+    }
+    y += body + MR(6);
+    if (pages > 1)
+    {
+        snprintf(line, sizeof line, "Page %d of %d", ed.page + 1, pages);
+        text_center(small, px, y, pw, MR(20), line, sh.dim);
+        if (ed.page > 0) modal_button(W_PL_PREV, px + pw / 2 - MR(120), y, MR(40), MR(20), "<");
+        if (ed.page + 1 < pages) modal_button(W_PL_NEXT, px + pw / 2 + MR(80), y, MR(40), MR(20), ">");
+        y += MR(24);
+    }
+    int changed = 0;
+    for (int i = 0; i < ed.navail; ++i) changed |= !ed.pick[i] != !ed.chosen[i];
+    int bh = MR(26), by = py + ph - bh - MR(14);
+    if (changed) modal_button(W_PL_APPLY, px + MR(16), by, MR(150), bh, "Restart with these");
+    else modal_button_off(px + MR(16), by, MR(150), bh, "Restart with these");
+    modal_button(W_PL_FOLDER, px + (pw - MR(130)) / 2, by, MR(130), bh, "Show Folder");
+    modal_button(W_CLOSE, px + pw - MR(16) - MR(96), by, MR(96), bh, "Cancel");
+}
+static int MR(float v) { return (int)lroundf(v * menu_scale()); }
+
+static void modal_button(int id, int x, int y, int w, int h, const char* label)
+{
+    int hot = sh.hover == id, down = hot && sh.press == id;
+    frame(x, y, w, h, 2);
+    int ix = x + 3, iy = y + 3, iw = w - 6, ih = h - 6;
+    for (int j = 0; j < ih; ++j)
+        fill(ix, iy + j, iw, 1, shade(hot ? sh.menu1 : sh.menu2, (down ? 45 : 85) - 50 * j / (ih > 1 ? ih : 1)), 255);
+    TFont* f = tfont(sh.btn_font, MR((float)sh.btn_font_sz), 0);
+    text_center(f, ix, iy, iw, ih, label, down ? sh.btn_down : sh.btn_up);
+    wid_add(id, x, y, w, h);
+}
+
+static void modal_button_off(int x, int y, int w, int h, const char* label)
+{
+    frame(x, y, w, h, 2);
+    TFont* f = tfont(sh.btn_font, MR((float)sh.btn_font_sz), 0);
+    text_center(f, x + 3, y + 3, w - 6, h - 6, label, sh.btn_grey);
+}
+
+static void modal_checkbox_row(int id, int x, int y, int w, int h,
+    const char* label, const char* note, int on)
+{
+    int hot = sh.hover == id;
+    if (hot) fill(x, y, w, h, sh.list_hi, sh.press == id ? 255 : 150);
+    int bs = MR(12), bx = x + MR(8), by = y + (h - bs) / 2;
+    fill(bx, by, bs, bs, sh.dim, 255);
+    fill(bx + 1, by + 1, bs - 2, bs - 2, 0, 255);
+    if (on) fill(bx + 3, by + 3, bs - 6, bs - 6, sh.menu1, 255);
+    TFont* f = tfont(sh.intf_font, MR((float)sh.intf_font_sz), 0);
+    TFont* small = tfont(sh.intf_font, MR((float)sh.intf_sub_sz), 0);
+    text_at(f, bx + bs + MR(10), y + (h - f->ascent - f->descent) / 2, label, sh.list_text);
+    if (note)
+        text_at(small, x + w - MR(8) - text_w(small, note),
+            y + (h - small->ascent - small->descent) / 2, note, sh.dim);
+    wid_add(id, x, y, w, h);
+}
 
 static void modal_panel(void)
 {
@@ -1023,42 +1123,42 @@ static void modal_panel(void)
         plugins_panel();
         return;
     }
-    int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
+    int pw = sh.modal == M_CONTROLS ? MR(460) : MR(400);
     int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : 5;
-    int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
-    int ph = R(48) + rows * rh + R(76) + (sh.modal == M_SETTINGS ? R(18) : 0);
+    int rh = sh.modal == M_CONTROLS ? MR(20) : MR(28);
+    int ph = MR(48) + rows * rh + MR(76) + (sh.modal == M_SETTINGS ? MR(18) : 0);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
     frame(px, py, pw, ph, 4);
     wid_add(W_MODAL, px, py, pw, ph);
-    TFont* title = tfont(sh.btn_font, R((float)sh.btn_font_sz + 4), 1);
-    TFont* f = tfont(sh.intf_font, R((float)sh.intf_font_sz), 0);
-    TFont* s = tfont(sh.intf_font, R((float)sh.intf_sub_sz), 0);
-    text_center(title, px, py + R(10), pw, R(24), sh.modal == M_CONTROLS ? "CONTROLS" : "SETTINGS", sh.bright);
-    fill(px + R(20), py + R(38), pw - R(40), 1, sh.menu2, 255);
-    int y = py + R(48), ix = px + R(16), iw = pw - R(32);
+    TFont* title = tfont(sh.btn_font, MR((float)sh.btn_font_sz + 4), 1);
+    TFont* f = tfont(sh.intf_font, MR((float)sh.intf_font_sz), 0);
+    TFont* small = tfont(sh.intf_font, MR((float)sh.intf_sub_sz), 0);
+    text_center(title, px, py + MR(10), pw, MR(24), sh.modal == M_CONTROLS ? "CONTROLS" : "SETTINGS", sh.bright);
+    fill(px + MR(20), py + MR(38), pw - MR(40), 1, sh.menu2, 255);
+    int y = py + MR(48), ix = px + MR(16), iw = pw - MR(32);
     if (sh.modal == M_SETTINGS)
     {
         int full = is_full();
-        checkbox_row(W_OPT_FULL, ix, y, iw, rh - R(2), "Full screen", "Alt+Enter, Cmd+F", full);
+        modal_checkbox_row(W_OPT_FULL, ix, y, iw, rh - MR(2), "Full screen", "Alt+Enter, Cmd+F", full);
         y += rh;
-        checkbox_row(W_OPT_SIDE, ix, y, iw, rh - R(2), "Side panel in space",
+        modal_checkbox_row(W_OPT_SIDE, ix, y, iw, rh - MR(2), "Side panel in space",
             sh.set_side != sh.side_at_start ? "from the next start"
             : sh.set_side && !sh.side ? "the screen is too narrow" : NULL, sh.set_side);
         y += rh;
-        checkbox_row(W_OPT_SOUND, ix, y, iw, rh - R(2), "Sound effects", NULL, !sh.set_mute);
+        modal_checkbox_row(W_OPT_SOUND, ix, y, iw, rh - MR(2), "Sound effects", NULL, !sh.set_mute);
         y += rh;
-        checkbox_row(W_OPT_PRESENT, ix, y, iw, rh - R(2), "Blue/cyan HUD and menus", "experimental presentation", sh.set_presentation);
+        modal_checkbox_row(W_OPT_PRESENT, ix, y, iw, rh - MR(2), "Blue/cyan HUD and menus", "experimental presentation", sh.set_presentation);
         y += rh;
-        text_at(f, ix + R(8), y + (rh - f->ascent - f->descent) / 2, "Text & interface size", sh.list_text);
+        text_at(f, ix + MR(8), y + (rh - f->ascent - f->descent) / 2, "Text & interface size", sh.list_text);
         char scale_label[24];
         snprintf(scale_label, sizeof scale_label, "%d%%", (int)lroundf(sh.set_ui * 100.0f));
-        int sbw = R(34), sbh = R(22), sy = y + (rh - sbh) / 2;
-        button(W_OPT_TEXT_DOWN, px + pw - R(116), sy, sbw, sbh, "-", 1);
-        text_center(s, px + pw - R(78), y + R(5), R(42), R(18), scale_label, sh.bright);
-        button(W_OPT_TEXT_UP, px + pw - R(40) - sbw, sy, sbw, sbh, "+", 1);
+        int sbw = MR(34), sbh = MR(22), sy = y + (rh - sbh) / 2;
+        modal_button(W_OPT_TEXT_DOWN, px + pw - MR(116), sy, sbw, sbh, "-");
+        text_center(small, px + pw - MR(78), y + MR(5), MR(42), MR(18), scale_label, sh.bright);
+        modal_button(W_OPT_TEXT_UP, px + pw - MR(40) - sbw, sy, sbw, sbh, "+");
         y += rh;
-        text_center(s, px, y + R(2), pw, R(16), "Text changes apply immediately; some original panels keep fixed layouts.", sh.dim);
-        text_center(s, px, y + R(20), pw, R(16), "Nova's own preferences: Set Prefs, on the main menu.", sh.dim);
+        text_center(small, px, y + MR(2), pw, MR(16), "Text and shell menus resize immediately.", sh.dim);
+        text_center(small, px, y + MR(20), pw, MR(16), "Some original game dialogs retain fixed layouts.", sh.dim);
     }
     else
     {
@@ -1068,16 +1168,15 @@ static void modal_panel(void)
             int cx = ix + (i / rows) * cw, cy = y + (i % rows) * rh;
             int dik = (int)(int16_t)rd16(CONTROLS[i].at), sc = input_scancode_of_dik(dik);
             const char* k = sc ? SDL_GetScancodeName((SDL_Scancode)sc) : "-";
-            if (!strncmp(k, "Left ", 5))
-                k += 5;
-            text_at(f, cx + R(8), cy + (rh - f->ascent - f->descent) / 2, CONTROLS[i].name, sh.list_text);
-            text_at(f, cx + cw - R(12) - text_w(f, k), cy + (rh - f->ascent - f->descent) / 2, k, sh.menu1);
+            if (!strncmp(k, "Left ", 5)) k += 5;
+            text_at(f, cx + MR(8), cy + (rh - f->ascent - f->descent) / 2, CONTROLS[i].name, sh.list_text);
+            text_at(f, cx + cw - MR(12) - text_w(f, k), cy + (rh - f->ascent - f->descent) / 2, k, sh.menu1);
         }
         y += rows * rh;
-        text_center(s, px, y + R(6), pw, R(16), "Arrow keys fly the ship. Change the keys in Set Prefs.", sh.dim);
+        text_center(small, px, y + MR(6), pw, MR(16), "Arrow keys fly the ship. Change the keys in Set Prefs.", sh.dim);
     }
-    int bw = R(96), bh = R(26);
-    button(W_CLOSE, px + (pw - bw) / 2, py + ph - bh - R(14), bw, bh, "Close", 1);
+    int bw = MR(96), bh = MR(26);
+    modal_button(W_CLOSE, px + (pw - bw) / 2, py + ph - bh - MR(14), bw, bh, "Close");
 }
 
 /* --- editions: each game's own plug-ins and pilots ------------------------------------------------

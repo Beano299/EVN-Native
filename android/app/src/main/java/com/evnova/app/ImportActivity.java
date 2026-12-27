@@ -369,6 +369,15 @@ public final class ImportActivity extends Activity {
             else if(hasGameFiles()) { selectedEdition=NOVA; launchGame(NOVA); }
             else chooseZip(PICK_NOVA);
         });
+        addCommand(commandPanel,"🎮   Controller Configuration",0xFF174D72,()->{
+            showStyledMenu("CONTROLLER CONFIGURATION",
+                new String[]{"Gamepad Settings","Controller Diagnostics","Back"},
+                new Runnable[]{
+                    ()->EVNovaGamepad.showLauncherSettings(this),
+                    ()->EVNovaActivity.showControllerDiagnostics(this),
+                    ()->{}
+                });
+        });
         addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->{
             showStyledMenu("ANDROID SETTINGS / IMPORT",
                 new String[]{
@@ -389,15 +398,6 @@ public final class ImportActivity extends Activity {
                     ()->{}});
         });
         addCommand(commandPanel,"🧩   Plug-in Manager",0xFF126A98,()->showPluginHome());
-        addCommand(commandPanel,"🎮   Controller Configuration",0xFF174D72,()->{
-            showStyledMenu("CONTROLLER CONFIGURATION",
-                new String[]{"Gamepad Settings","Controller Diagnostics","Back"},
-                new Runnable[]{
-                    ()->EVNovaGamepad.showLauncherSettings(this),
-                    ()->EVNovaActivity.showControllerDiagnostics(this),
-                    ()->{}
-                });
-        });
         addCommand(commandPanel,"✦   EV Maps Library",0xFF126A98,()->showMapMenu());
         addCommand(commandPanel,"⏻   Quit Application",0xFF6B2935,()->finishAffinity());
 
@@ -563,9 +563,9 @@ public final class ImportActivity extends Activity {
 
     private void showPluginResources(){
         showStyledMenu("PLUG-IN RESOURCES",
-            new String[]{"Escape Velocity Project — Our website","Escape Velocity Community & Downloads","Guy's EV Stuff — ports and plug-ins","Ambrosia Garden — community resources","EV Classic converted plug-ins discussion","EV Override converted plug-ins discussion","Cythera Guides — EV Nova archive","Back"},
+            new String[]{"Escape Velocity Project — Coming Soon","Escape Velocity Community & Downloads","Guy's EV Stuff — ports and plug-ins","Ambrosia Garden — community resources","EV Classic converted plug-ins discussion","EV Override converted plug-ins discussion","Cythera Guides — EV Nova archive","Back"},
             new Runnable[]{
-                ()->openPluginResource("https://beano299.github.io/escape-velocity-project/"),
+                null, // Project website is not ready; show Coming Soon without opening a link.
                 ()->openPluginResource("https://escape-velocity.games/"),
                 ()->openPluginResource("https://andrews05.github.io/evstuff/"),
                 ()->openPluginResource("https://community.ambrosia.garden/d/5-resources"),

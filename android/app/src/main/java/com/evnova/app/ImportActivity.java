@@ -388,7 +388,7 @@ public final class ImportActivity extends Activity {
                     ()->{}
                 });
         });
-        addCommand(commandPanel,"🧪   Copy Runtime Diagnostics",0xFF174D72,()->copyRuntimeDiagnostics());
+        addCommand(commandPanel,"🧪   Runtime Diagnostics",0xFF174D72,()->showRuntimeDiagnostics());
         addCommand(commandPanel,"✦   EV Maps Library",0xFF126A98,()->showMapMenu());
         addCommand(commandPanel,"⏻   Quit Application",0xFF6B2935,()->finishAffinity());
 
@@ -1077,30 +1077,125 @@ public final class ImportActivity extends Activity {
     }
 
 
-    /** Copy the native game's diagnostic log from shared app-private storage. */
-    private void copyRuntimeDiagnostics(){
+    /** Show the latest native startup log and device/build context inside the launcher. */
+    private String buildRuntimeDiagnosticsReport(){
+        StringBuilder report=new StringBuilder();
         File log=new File(userFolder(),"Diagnostics/evnova-runtime.log");
+        report.append("EVN-NATIVE RUNTIME DIAGNOSTICS\\n");
+        report.append("Captured: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss z",Locale.US).format(new Date())).append('\\n');
+        report.append("Android: ").append(android.os.Build.VERSION.RELEASE)
+            .append(" (API ").append(android.os.Build.VERSION.SDK_INT).append(")\\n");
+        report.append("Device: ").append(android.os.Build.MANUFACTURER).append(' ')
+            .append(android.os.Build.MODEL).append('\\n');
+        report.append("App package: ").append(getPackageName()).append('\\n');
+        report.append("Nova files: ").append(hasGameFiles()?"installed":"not detected").append('\\n');
+        report.append("Classic: ").append(hasEdition(CLASSIC)?"installed":"not detected").append('\\n');
+        report.append("Override: ").append(hasEdition(OVERRIDE)?"installed":"not detected").append('\\n');
+        report.append("Log file: ").append(log.getAbsolutePath()).append('\\n');
+        report.append("Log status: ");
         if(!log.isFile()||log.length()==0){
-            new AlertDialog.Builder(this).setTitle("Runtime diagnostics")
-                .setMessage("No runtime log is available yet. Launch a game, try Open Pilot, exit to the launcher, then try again.")
-                .setPositiveButton("OK",null).show();
-            return;
+            report.append("not created or empty\\n\\n");
+            report.append("No native runtime log is available yet. Launch one game, wait for it to fail or reach its title screen, return to this launcher, then reopen Diagnostics.");
+            return report.toString();
         }
-        try(BufferedReader reader=new BufferedReader(new InputStreamReader(new FileInputStream(log),java.nio.charset.StandardCharsets.UTF_8))){
-            StringBuilder report=new StringBuilder();String line;
+        report.append(log.length()).append(" bytes; modified ")
+            .append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss z",Locale.US).format(new Date(log.lastModified())))
+            .append("\\n\\n----- NATIVE RUNTIME LOG -----\\n");
+        try(BufferedReader reader=new BufferedReader(new InputStreamReader(
+                new FileInputStream(log),java.nio.charset.StandardCharsets.UTF_8))){
+            String line;int chars=0;
             while((line=reader.readLine())!=null){
-                if(report.length()>500000)throw new Exception("The diagnostic log is unexpectedly large. Please try again after restarting the game.");
-                report.append(line).append('\n');
+                chars+=line.length()+1;
+                if(chars>450000){
+                    report.append("\\n[Report truncated at 450 KB.]\\n");
+                    break;
+                }
+                report.append(line).append('\\n');
             }
-            android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-            if(clipboard==null)throw new Exception("Android clipboard is unavailable.");
-            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("EV Nova runtime diagnostics",report.toString()));
-            new AlertDialog.Builder(this).setTitle("Runtime diagnostics copied")
-                .setMessage("The native runtime log has been copied. Paste it into this ChatGPT conversation.")
-                .setPositiveButton("OK",null).show();
         }catch(Exception e){
-            new AlertDialog.Builder(this).setTitle("Could not copy diagnostics")
-                .setMessage(e.getMessage()).setPositiveButton("OK",null).show();
+            report.append("[Could not read runtime log: ").append(e.getMessage()).append("]\\n");
+        }
+        return report.toString();
+    }
+
+    /** Launcher diagnostics remain available after the separate game process crashes. */
+    private void showRuntimeDiagnostics(){
+        String report=buildRuntimeDiagnosticsReport();
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16),dp(14),dp(16),dp(14));
+        panel.setBackground(panelBackground(0xFF071A2D));
+
+        TextView heading=new TextView(this);
+        heading.setText("RUNTIME DIAGNOSTICS");
+        heading.setTextColor(0xFF75DDFB);
+        heading.setTextSize(17);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setGravity(Gravity.CENTER);
+        panel.addView(heading,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(38)));
+
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setBackgroundColor(0xFF04111F);
+        TextView output=new TextView(this);
+        output.setText(report);
+        output.setTextColor(0xFFD7EAF7);
+        output.setTextSize(11);
+        output.setTypeface(Typeface.MONOSPACE);
+        output.setTextIsSelectable(true);
+        output.setPadding(dp(12),dp(12),dp(12),dp(12));
+        scroll.addView(output,new ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams scrollParams=new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,0,1f);
+        scrollParams.topMargin=dp(8);
+        scrollParams.bottomMargin=dp(8);
+        panel.addView(scroll,scrollParams);
+
+        LinearLayout actions=new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER);
+        Button copy=new Button(this);
+        copy.setText("Copy Report");
+        copy.setAllCaps(false);
+        copy.setTextColor(Color.WHITE);
+        copy.setTextSize(13);
+        copy.setBackground(panelBackground(0xFF103653));
+        Button close=new Button(this);
+        close.setText("Close");
+        close.setAllCaps(false);
+        close.setTextColor(Color.WHITE);
+        close.setTextSize(13);
+        close.setBackground(panelBackground(0xFF263F57));
+        LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(0,dp(46),1f);
+        actionParams.leftMargin=dp(4);
+        actionParams.rightMargin=dp(4);
+        actions.addView(copy,actionParams);
+        actions.addView(close,new LinearLayout.LayoutParams(actionParams));
+        panel.addView(actions);
+
+        AlertDialog dialog=new AlertDialog.Builder(this).create();
+        copy.setOnClickListener(v->{
+            android.content.ClipboardManager clipboard=(android.content.ClipboardManager)
+                getSystemService(CLIPBOARD_SERVICE);
+            if(clipboard!=null){
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                    "EVN-Native runtime diagnostics",output.getText()));
+                copy.setText("Copied");
+            }
+        });
+        close.setOnClickListener(v->dialog.dismiss());
+        dialog.setView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int width=getResources().getDisplayMetrics().widthPixels;
+            int height=getResources().getDisplayMetrics().heightPixels;
+            dialog.getWindow().setLayout(Math.min(width-dp(32),dp(760)),
+                Math.min((int)(height*0.84f),dp(760)));
         }
     }
 

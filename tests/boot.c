@@ -35,6 +35,7 @@
 #endif
 
 #include "boot.h"
+#include "runtime.h"
 #include "gthread.h"
 #include "gwin.h"
 #include "k32.h"
@@ -228,6 +229,9 @@ static int watch_game(DWORD* code)
 int boot_run(const char* game_dir, const char* user_dir, const char* module_path, int argc, char** argv)
 {
     catch_crashes();
+#if defined(__ANDROID__)
+    rt_log("[boot] stage 00: boot_run entered; game_dir=%s user_dir=%s argc=%d\\n", game_dir ? game_dir : "(null)", user_dir ? user_dir : "(null)", argc);
+#endif
 #ifdef _WIN32
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
@@ -274,6 +278,7 @@ int boot_run(const char* game_dir, const char* user_dir, const char* module_path
     }
     printf("game module %s (build %s)\n", mod, xi_game->build);
 #endif
+    rt_log("[boot] stage 01: reserving guest window\\n");
     if (!gwin_init())
     {
         printf("cannot reserve the guest window\n");
@@ -304,7 +309,11 @@ int boot_run(const char* game_dir, const char* user_dir, const char* module_path
     k32_io_init();
     k32_misc_init();
     user32_init();
+    rt_log("[boot] stage 04: initialising edition shell\\n");
     shell_init(GAME_DIR, argc, argv);
+#if defined(__ANDROID__)
+    rt_log("[boot] stage 05: edition shell ready\\n");
+#endif
     msvcrt_init();
     evn_misc_init();
     quicktime_init();
@@ -316,6 +325,9 @@ int boot_run(const char* game_dir, const char* user_dir, const char* module_path
     vfs_init(GAME_DIR);
     reg_init(NULL, 0, NULL);
     rt_set_native_handler(thunk_dispatch);
+#if defined(__ANDROID__)
+    rt_log("[boot] stage 06: runtime shims ready; loading executable %s\\n", exe);
+#endif
     if (!pe_load(exe))
         return 1;
     msvcrt_bind(GAME_DIR "\\" EXE_NAME);

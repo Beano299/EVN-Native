@@ -408,7 +408,15 @@ static void sh_TextOutA(Guest* g)
     const char* str = ARGS(3);
     int n = (int)ARG(4);
     trace_a("TextOutA", g, str, n);
+    static int trace_geometry = -1;
+    if (trace_geometry < 0)
+    {
+        const char* v = getenv("EVN_TRACE_TEXT");
+        trace_geometry = v && !strcmp(v, "all");
+    }
     int32_t x = (int32_t)ARG(1), y = (int32_t)ARG(2);
+    if (trace_geometry)
+        rt_log("[text-geometry] TextOutA from %08x x=%d y=%d bk=%d text=%.*s\\n", rd32(g->esp), x, y, s->bk_mode, n > 100 ? 100 : n, str);
     int align = s->text_align;
     if (align & 1) /* TA_UPDATECP */
         x = s->cur_x, y = s->cur_y;
@@ -587,6 +595,16 @@ static void sh_DrawTextA(Guest* g)
         RET(0, 5);
     int32_t n = text_len(ARG(1), (int32_t)ARG(2), 0);
     trace_a("DrawTextA", g, ARGS(1), n);
+    static int trace_geometry = -1;
+    if (trace_geometry < 0)
+    {
+        const char* v = getenv("EVN_TRACE_TEXT");
+        trace_geometry = v && !strcmp(v, "all");
+    }
+    if (trace_geometry)
+        rt_log("[text-geometry] DrawTextA from %08x rect=%d,%d,%d,%d flags=%08x bk=%d text=%.*s\\n",
+            rd32(g->esp), (int32_t)rd32(ARG(3)), (int32_t)rd32(ARG(3) + 4), (int32_t)rd32(ARG(3) + 8),
+            (int32_t)rd32(ARG(3) + 12), ARG(4), gdi_obj(ARG(0), G_DC)->u.dc.s.bk_mode, n > 100 ? 100 : n, ARGS(1));
     uint16_t* w = mac_text(rd32(g->esp)) ? widen_mac(ARGS(1), n) : widen(ARGS(1), n);
     uint32_t r = draw_text(d, w, n, ARG(3), ARG(4));
     free(w);

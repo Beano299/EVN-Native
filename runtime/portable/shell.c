@@ -1013,69 +1013,7 @@ static void checkbox_row(int id, int x, int y, int w, int h, const char* label, 
     wid_add(id, x, y, w, h);
 }
 
-static void plugins_panel(void)
-{
-    int pages = (ed.navail + PL_PER_PAGE - 1) / PL_PER_PAGE;
-    if (pages < 1) pages = 1;
-    if (ed.page >= pages) ed.page = pages - 1;
-    int first = ed.page * PL_PER_PAGE, rows = ed.navail - first < PL_PER_PAGE ? ed.navail - first : PL_PER_PAGE;
-    int rh = MR(24), pw = MR(480), body = ed.navail ? rows * rh : MR(72);
-    int ph = MR(76) + body + MR(30) + (pages > 1 ? MR(24) : 0) + MR(48);
-    int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
-    frame(px, py, pw, ph, 4);
-    wid_add(W_MODAL, px, py, pw, ph);
-    TFont* title = tfont(sh.btn_font, MR((float)sh.btn_font_sz + 4), 1);
-    TFont* f = tfont(sh.intf_font, MR((float)sh.intf_font_sz), 0);
-    TFont* small = tfont(sh.intf_font, MR((float)sh.intf_sub_sz), 0);
-    text_center(title, px, py + MR(10), pw, MR(24), "PLUG-INS", sh.bright);
-    fill(px + MR(20), py + MR(38), pw - MR(40), 1, sh.menu2, 255);
-    char line[1300];
-    snprintf(line, sizeof line, "For %s. Nova reads them as it starts: the game restarts, same pilot.", ed.name);
-    text_center(small, px, py + MR(44), pw, MR(16), line, sh.dim);
-    int y = py + MR(68), ix = px + MR(16), iw = pw - MR(32);
-    if (!ed.navail)
-    {
-        snprintf(line, sizeof line, "No plug-ins for %s yet. Put them in its Plugins folder:", ed.name);
-        text_center(f, px, y + MR(8), pw, MR(20), line, sh.list_text);
-        char where[1100];
-        const char* home = getenv("HOME");
-        size_t hl = home ? strlen(home) : 0;
-        snprintf(where, sizeof where, "%s%s/Plugins", hl && !strncmp(ed.dir, home, hl) ? "~" : "",
-            hl && !strncmp(ed.dir, home, hl) ? ed.dir + hl : ed.dir);
-        text_center(small, px, y + MR(34), pw, MR(18), where, sh.menu1);
-    }
-    for (int i = 0; i < rows; ++i)
-    {
-        int k = first + i;
-        char p[1400], note[32];
-        PlatStat st;
-        snprintf(p, sizeof p, "%s/%s", ed.src[k], ed.avail[k]);
-        if (plat_stat(p, &st) && st.is_dir) snprintf(note, sizeof note, "folder");
-        else
-        {
-            double kb = (double)(plat_stat(p, &st) ? st.size : 0) / 1024.0;
-            if (kb < 1024.0) snprintf(note, sizeof note, "%.0f KB", kb < 1.0 ? 1.0 : kb);
-            else snprintf(note, sizeof note, "%.1f MB", kb / 1024.0);
-        }
-        modal_checkbox_row(W_PL_ROW + k, ix, y + i * rh, iw, rh - MR(2), ed.avail[k], note, ed.pick[k]);
-    }
-    y += body + MR(6);
-    if (pages > 1)
-    {
-        snprintf(line, sizeof line, "Page %d of %d", ed.page + 1, pages);
-        text_center(small, px, y, pw, MR(20), line, sh.dim);
-        if (ed.page > 0) modal_button(W_PL_PREV, px + pw / 2 - MR(120), y, MR(40), MR(20), "<");
-        if (ed.page + 1 < pages) modal_button(W_PL_NEXT, px + pw / 2 + MR(80), y, MR(40), MR(20), ">");
-        y += MR(24);
-    }
-    int changed = 0;
-    for (int i = 0; i < ed.navail; ++i) changed |= !ed.pick[i] != !ed.chosen[i];
-    int bh = MR(26), by = py + ph - bh - MR(14);
-    if (changed) modal_button(W_PL_APPLY, px + MR(16), by, MR(150), bh, "Restart with these");
-    else modal_button_off(px + MR(16), by, MR(150), bh, "Restart with these");
-    modal_button(W_PL_FOLDER, px + (pw - MR(130)) / 2, by, MR(130), bh, "Show Folder");
-    modal_button(W_CLOSE, px + pw - MR(16) - MR(96), by, MR(96), bh, "Cancel");
-}
+static void plugins_panel(void);
 static int MR(float v) { return (int)lroundf(v * menu_scale()); }
 
 static void modal_button(int id, int x, int y, int w, int h, const char* label)
@@ -1826,35 +1764,33 @@ static void plugins_plate(int x, int bottom, int available)
 static void plugins_panel(void)
 {
     int pages = (ed.navail + PL_PER_PAGE - 1) / PL_PER_PAGE;
-    if (pages < 1)
-        pages = 1;
-    if (ed.page >= pages)
-        ed.page = pages - 1;
+    if (pages < 1) pages = 1;
+    if (ed.page >= pages) ed.page = pages - 1;
     int first = ed.page * PL_PER_PAGE, rows = ed.navail - first < PL_PER_PAGE ? ed.navail - first : PL_PER_PAGE;
-    int rh = R(24), pw = R(480), body = ed.navail ? rows * rh : R(72);
-    int ph = R(76) + body + R(30) + (pages > 1 ? R(24) : 0) + R(48);
+    int rh = MR(24), pw = MR(480), body = ed.navail ? rows * rh : MR(72);
+    int ph = MR(76) + body + MR(30) + (pages > 1 ? MR(24) : 0) + MR(48);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
     frame(px, py, pw, ph, 4);
     wid_add(W_MODAL, px, py, pw, ph);
-    TFont* title = tfont(sh.btn_font, R((float)sh.btn_font_sz + 4), 1);
-    TFont* f = tfont(sh.intf_font, R((float)sh.intf_font_sz), 0);
-    TFont* s = tfont(sh.intf_font, R((float)sh.intf_sub_sz), 0);
-    text_center(title, px, py + R(10), pw, R(24), "PLUG-INS", sh.bright);
-    fill(px + R(20), py + R(38), pw - R(40), 1, sh.menu2, 255);
+    TFont* title = tfont(sh.btn_font, MR((float)sh.btn_font_sz + 4), 1);
+    TFont* f = tfont(sh.intf_font, MR((float)sh.intf_font_sz), 0);
+    TFont* small = tfont(sh.intf_font, MR((float)sh.intf_sub_sz), 0);
+    text_center(title, px, py + MR(10), pw, MR(24), "PLUG-INS", sh.bright);
+    fill(px + MR(20), py + MR(38), pw - MR(40), 1, sh.menu2, 255);
     char line[1300];
     snprintf(line, sizeof line, "For %s. Nova reads them as it starts: the game restarts, same pilot.", ed.name);
-    text_center(s, px, py + R(44), pw, R(16), line, sh.dim);
-    int y = py + R(68), ix = px + R(16), iw = pw - R(32);
+    text_center(small, px, py + MR(44), pw, MR(16), line, sh.dim);
+    int y = py + MR(68), ix = px + MR(16), iw = pw - MR(32);
     if (!ed.navail)
     {
         snprintf(line, sizeof line, "No plug-ins for %s yet. Put them in its Plugins folder:", ed.name);
-        text_center(f, px, y + R(8), pw, R(20), line, sh.list_text);
+        text_center(f, px, y + MR(8), pw, MR(20), line, sh.list_text);
         char where[1100];
         const char* home = getenv("HOME");
         size_t hl = home ? strlen(home) : 0;
         snprintf(where, sizeof where, "%s%s/Plugins", hl && !strncmp(ed.dir, home, hl) ? "~" : "",
             hl && !strncmp(ed.dir, home, hl) ? ed.dir + hl : ed.dir);
-        text_center(s, px, y + R(34), pw, R(18), where, sh.menu1);
+        text_center(small, px, y + MR(34), pw, MR(18), where, sh.menu1);
     }
     for (int i = 0; i < rows; ++i)
     {
@@ -1862,40 +1798,31 @@ static void plugins_panel(void)
         char p[1400], note[32];
         PlatStat st;
         snprintf(p, sizeof p, "%s/%s", ed.src[k], ed.avail[k]);
-        if (plat_stat(p, &st) && st.is_dir)
-            snprintf(note, sizeof note, "folder");
+        if (plat_stat(p, &st) && st.is_dir) snprintf(note, sizeof note, "folder");
         else
         {
             double kb = (double)(plat_stat(p, &st) ? st.size : 0) / 1024.0;
-            if (kb < 1024.0)
-                snprintf(note, sizeof note, "%.0f KB", kb < 1.0 ? 1.0 : kb);
-            else
-                snprintf(note, sizeof note, "%.1f MB", kb / 1024.0);
+            if (kb < 1024.0) snprintf(note, sizeof note, "%.0f KB", kb < 1.0 ? 1.0 : kb);
+            else snprintf(note, sizeof note, "%.1f MB", kb / 1024.0);
         }
-        checkbox_row(W_PL_ROW + k, ix, y + i * rh, iw, rh - R(2), ed.avail[k], note, ed.pick[k]);
+        modal_checkbox_row(W_PL_ROW + k, ix, y + i * rh, iw, rh - MR(2), ed.avail[k], note, ed.pick[k]);
     }
-    y += body + R(6);
+    y += body + MR(6);
     if (pages > 1)
     {
         snprintf(line, sizeof line, "Page %d of %d", ed.page + 1, pages);
-        text_center(s, px, y, pw, R(20), line, sh.dim);
-        if (ed.page > 0)
-            button(W_PL_PREV, px + pw / 2 - R(120), y, R(40), R(20), "<", 1);
-        if (ed.page + 1 < pages)
-            button(W_PL_NEXT, px + pw / 2 + R(80), y, R(40), R(20), ">", 1);
-        y += R(24);
+        text_center(small, px, y, pw, MR(20), line, sh.dim);
+        if (ed.page > 0) modal_button(W_PL_PREV, px + pw / 2 - MR(120), y, MR(40), MR(20), "<");
+        if (ed.page + 1 < pages) modal_button(W_PL_NEXT, px + pw / 2 + MR(80), y, MR(40), MR(20), ">");
+        y += MR(24);
     }
     int changed = 0;
-    for (int i = 0; i < ed.navail; ++i)
-        changed |= !ed.pick[i] != !ed.chosen[i];
-    int bh = R(26), by = py + ph - bh - R(14);
-    if (changed)
-        button(W_PL_APPLY, px + R(16), by, R(150), bh, "Restart with these", 1);
-    else
-        button_off(px + R(16), by, R(150), bh, "Restart with these");
-    button(W_PL_FOLDER, px + (pw - R(130)) / 2, by, R(130), bh, "Show Folder", 1);
-    button(W_CLOSE, px + pw - R(16) - R(96), by, R(96), bh, "Cancel", 1);
-    (void)f;
+    for (int i = 0; i < ed.navail; ++i) changed |= !ed.pick[i] != !ed.chosen[i];
+    int bh = MR(26), by = py + ph - bh - MR(14);
+    if (changed) modal_button(W_PL_APPLY, px + MR(16), by, MR(150), bh, "Restart with these");
+    else modal_button_off(px + MR(16), by, MR(150), bh, "Restart with these");
+    modal_button(W_PL_FOLDER, px + (pw - MR(130)) / 2, by, MR(130), bh, "Show Folder");
+    modal_button(W_CLOSE, px + pw - MR(16) - MR(96), by, MR(96), bh, "Cancel");
 }
 
 /* --- the canvas ----------------------------------------------------------------------------------- */

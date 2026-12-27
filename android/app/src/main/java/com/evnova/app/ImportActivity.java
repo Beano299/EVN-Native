@@ -652,6 +652,7 @@ public final class ImportActivity extends Activity {
         panel.addView(close,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,dp(44)));
         AlertDialog dialog=new AlertDialog.Builder(this).create();
+        copyTrace.setOnClickListener(v->copyMenuTraceToClipboard());
         close.setOnClickListener(v->dialog.dismiss());
         dialog.setView(panel);
         dialog.setCanceledOnTouchOutside(true);
@@ -1163,6 +1164,13 @@ public final class ImportActivity extends Activity {
         copy.setTextColor(Color.WHITE);
         copy.setTextSize(13);
         copy.setBackground(panelBackground(0xFF103653));
+        Button copyTrace=new Button(this);
+        copyTrace.setText("Copy Menu Trace");
+        copyTrace.setAllCaps(false);
+        copyTrace.setTextColor(Color.WHITE);
+        copyTrace.setTextSize(11);
+        copyTrace.setPadding(dp(2),0,dp(2),0);
+        copyTrace.setBackground(panelBackground(0xFF103653));
         Button close=new Button(this);
         close.setText("Close");
         close.setAllCaps(false);
@@ -1170,9 +1178,10 @@ public final class ImportActivity extends Activity {
         close.setTextSize(13);
         close.setBackground(panelBackground(0xFF263F57));
         LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(0,dp(46),1f);
-        actionParams.leftMargin=dp(4);
-        actionParams.rightMargin=dp(4);
+        actionParams.leftMargin=dp(3);
+        actionParams.rightMargin=dp(3);
         actions.addView(copy,actionParams);
+        actions.addView(copyTrace,new LinearLayout.LayoutParams(actionParams));
         actions.addView(close,new LinearLayout.LayoutParams(actionParams));
         panel.addView(actions);
 
@@ -1196,6 +1205,41 @@ public final class ImportActivity extends Activity {
             int height=getResources().getDisplayMetrics().heightPixels;
             dialog.getWindow().setLayout(Math.min(width-dp(32),dp(760)),
                 Math.min((int)(height*0.84f),dp(760)));
+        }
+    }
+
+    /** Copy the compact DirectDraw menu trace without exposing Android's private app folder. */
+    private void copyMenuTraceToClipboard(){
+        File trace=new File(userFolder(),"Diagnostics/evnova-menu-trace.txt");
+        if(!trace.isFile()||trace.length()==0){
+            android.widget.Toast.makeText(this,
+                "Menu trace not found yet. Launch Nova, open an original in-game menu, return here and try again.",
+                android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        try(BufferedReader reader=new BufferedReader(new InputStreamReader(
+                new FileInputStream(trace),java.nio.charset.StandardCharsets.UTF_8))){
+            StringBuilder contents=new StringBuilder();
+            String line;
+            while((line=reader.readLine())!=null){
+                if(contents.length()>60000){
+                    contents.append("\n[Trace truncated for sharing.]");
+                    break;
+                }
+                contents.append(line).append('\n');
+            }
+            android.content.ClipboardManager clipboard=(android.content.ClipboardManager)
+                getSystemService(CLIPBOARD_SERVICE);
+            if(clipboard!=null){
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                    "EVN-Native menu trace",contents.toString()));
+                android.widget.Toast.makeText(this,
+                    "Menu trace copied. Paste it into this chat.",
+                    android.widget.Toast.LENGTH_LONG).show();
+            }
+        }catch(Exception e){
+            android.widget.Toast.makeText(this,"Could not read menu trace: "+e.getMessage(),
+                android.widget.Toast.LENGTH_LONG).show();
         }
     }
 

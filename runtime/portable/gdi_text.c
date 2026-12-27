@@ -48,21 +48,48 @@ typedef struct More
 static GSize* g_sizes;
 static float g_text_scale = 1.0f;
 
+struct GFont
+{
+    GSize* sz;
+    int32_t base_height; /* guest LOGFONT height, before EVN scaling */
+    int weight, italic, underline, strike;
+    struct GFont* next;
+};
+
+static GFont g_default;
+static GFont* g_live_fonts;
+
+static int32_t scaled_height(int32_t height)
+{
+    if (height == 0)
+        return -(int32_t)lroundf(12.0f * g_text_scale);
+    float magnitude = fabsf((float)height) * g_text_scale;
+    int32_t pixels = (int32_t)lroundf(magnitude);
+    if (pixels < 1) pixels = 1;
+    return height < 0 ? -pixels : pixels;
+}
+
 void gdi_set_text_scale(float scale)
 {
     if (!isfinite(scale)) scale = 1.0f;
     if (scale < 0.75f) scale = 0.75f;
     if (scale > 2.0f) scale = 2.0f;
+    if (fabsf(g_text_scale - scale) < 0.001f)
+        return;
     g_text_scale = scale;
+    /* Existing game DCs keep their selected GFont objects. Repoint each one at
+     * the correctly sized shared cache entry so the change takes effect now. */
+    for (GFont* f = g_live_fonts; f; f = f->next)
+        f->sz = size_for(f->sz->face, scaled_height(f->base_height), f->sz->bold, f->sz->aa);
+    g_default.sz = size_for(g_default.sz->face, scaled_height(-12), g_default.sz->bold, g_default.sz->aa);
 }
 
-struct GFont
+static GFont* track_font(GFont* f)
 {
-    GSize* sz;
-    int weight, italic, underline, strike;
-};
-
-static GFont g_default;
+    if (f)
+        f->next = g_live_fonts, g_live_fonts = f;
+    return f;
+}
 
 /* Keep the diagnostic log useful on a frame-by-frame renderer. */
 static int trace_geometry_records;
@@ -172,19 +199,8 @@ static GFont* font_new(int32_t height, int weight, int italic, int underline, in
     f->italic = italic, f->underline = underline, f->strike = strike;
     int synth_bold;
     GFace* gf = font_face(face, f->weight >= 600, &synth_bold);
-    /* Scale the guest's actual GDI font requests as well as EVN's own panels. A zero
-     * LOGFONT height means the default 12-pixel em size; preserve that default's
-     * semantics while applying the player's selected multiplier. */
-    if (height == 0)
-        height = -(int32_t)lroundf(12.0f * g_text_scale);
-    else
-    {
-        float scaled = fabsf((float)height) * g_text_scale;
-        int32_t magnitude = (int32_t)lroundf(scaled);
-        if (magnitude < 1) magnitude = 1;
-        height = height < 0 ? -magnitude : magnitude;
-    }
-    f->sz = size_for(gf, height, synth_bold, quality != 3);
+    f->base_height = height;
+    f->sz = size_for(gf, scaled_height(height), synth_bold, quality != 3);
     return f;
 }
 
@@ -193,13 +209,20 @@ GFont* gdi_font_create(uint32_t lf)
     char face[33];
     memcpy(face, GUEST_PTR(lf + 28), 32);
     face[32] = 0;
-    return font_new((int32_t)rd32(lf), (int)rd32(lf + 16), rd8(lf + 20), rd8(lf + 21), rd8(lf + 22), rd8(lf + 26), face);
+    return track_font(font_new((int32_t)rd32(lf), (int)rd32(lf + 16), rd8(lf + 20), rd8(lf + 21), rd8(lf + 22), rd8(lf + 26), face));
 }
 
 void gdi_font_destroy(GFont* f)
 {
     if (f && f != &g_default)
+    {
+        GFont** link = &g_live_fonts;
+        while (*link && *link != f)
+            link = &(*link)->next;
+        if (*link == f)
+            *link = f->next;
         free(f);
+    }
 }
 
 GFont* gdi_default_font(void) { return &g_default; }
@@ -350,7 +373,7 @@ static void sh_CreateFontIndirectA(Guest* g) { RET(ARG(0) ? new_font_obj(gdi_fon
 static void sh_CreateFontA(Guest* g)
 {
     const char* face = ARG(13) ? ARGS(13) : "";
-    RET(new_font_obj(font_new((int32_t)ARG(0), (int)ARG(4), ARG(5) & 0xFF, ARG(6) & 0xFF, ARG(7) & 0xFF, (int)(ARG(11) & 0xFF), face)), 14);
+    RET(new_font_obj(track_font(font_new((int32_t)ARG(0), (int)ARG(4), ARG(5) & 0xFF, ARG(6) & 0xFF, ARG(7) & 0xFF, (int)(ARG(11) & 0xFF), face))), 14);
 }
 
 static void write_textmetric(uint32_t tm, GFont* f, int ntm)

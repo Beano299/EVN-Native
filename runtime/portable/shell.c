@@ -2104,7 +2104,7 @@ static void activate(int id)
         sh.set_ui = roundf(sh.set_ui * 10.0f) / 10.0f;
         /* GDI font objects already selected into game DCs are refreshed in place. */
         gdi_set_text_scale(sh.set_ui);
-        rt_log("[shell] text size changed immediately to %.0f%%\\n", (double)(sh.set_ui * 100.0f));
+        rt_log("[shell] text size changed immediately to %.0f%%\n", (double)(sh.set_ui * 100.0f));
         json_save_num("ui_scale", sh.set_ui);
     }
     else if (id >= W_SHORT && id < W_SHORT + N_SHORTCUTS)

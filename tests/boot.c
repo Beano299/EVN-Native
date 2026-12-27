@@ -230,7 +230,7 @@ int boot_run(const char* game_dir, const char* user_dir, const char* module_path
 {
     catch_crashes();
 #if defined(__ANDROID__)
-    rt_log("[boot] stage 00: boot_run entered; game_dir=%s user_dir=%s argc=%d\\n", game_dir ? game_dir : "(null)", user_dir ? user_dir : "(null)", argc);
+    rt_log("[boot] stage 00: boot_run entered; game_dir=%s user_dir=%s argc=%d\n", game_dir ? game_dir : "(null)", user_dir ? user_dir : "(null)", argc);
 #endif
 #ifdef _WIN32
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -278,7 +278,7 @@ int boot_run(const char* game_dir, const char* user_dir, const char* module_path
     }
     printf("game module %s (build %s)\n", mod, xi_game->build);
 #endif
-    rt_log("[boot] stage 01: reserving guest window\\n");
+    rt_log("[boot] stage 01: reserving guest window\n");
     if (!gwin_init())
     {
         printf("cannot reserve the guest window\n");
@@ -288,7 +288,13 @@ int boot_run(const char* game_dir, const char* user_dir, const char* module_path
     xi_game_bind();
 #endif
     printf("guest window at %p\n", (void*)rt_guest_base);
+#if defined(__ANDROID__)
+    rt_log("[boot] stage 02: guest window ready at %p\n", (void*)rt_guest_base);
+#endif
     gt_init();
+#if defined(__ANDROID__)
+    rt_log("[boot] stage 03: guest threads initialised\n");
+#endif
     vfs_mount(GAME_DIR, game_dir);
     const char* user = user_dir && *user_dir ? user_dir :
         (getenv("EVN_USER") && *getenv("EVN_USER") ? getenv("EVN_USER") : "evn-user");
@@ -309,10 +315,10 @@ int boot_run(const char* game_dir, const char* user_dir, const char* module_path
     k32_io_init();
     k32_misc_init();
     user32_init();
-    rt_log("[boot] stage 04: initialising edition shell\\n");
+    rt_log("[boot] stage 04: initialising edition shell\n");
     shell_init(GAME_DIR, argc, argv);
 #if defined(__ANDROID__)
-    rt_log("[boot] stage 05: edition shell ready\\n");
+    rt_log("[boot] stage 05: edition shell ready\n");
 #endif
     msvcrt_init();
     evn_misc_init();
@@ -326,15 +332,25 @@ int boot_run(const char* game_dir, const char* user_dir, const char* module_path
     reg_init(NULL, 0, NULL);
     rt_set_native_handler(thunk_dispatch);
 #if defined(__ANDROID__)
-    rt_log("[boot] stage 06: runtime shims ready; loading executable %s\\n", exe);
+    rt_log("[boot] stage 06: runtime shims ready; loading executable %s\n", exe);
 #endif
     if (!pe_load(exe))
         return 1;
     msvcrt_bind(GAME_DIR "\\" EXE_NAME);
     unsigned missing = thunk_report_missing();
     printf("imports with no shim yet: %u (the run stops at the first one called)\n", missing);
+#if defined(__ANDROID__)
+    rt_log("[boot] stage 07: executable mapped; imports checked (%u missing)\n", missing);
+    rt_log("[boot] stage 08: running TLS callbacks\n");
+#endif
     pe_tls_callbacks(1);
+#if defined(__ANDROID__)
+    rt_log("[boot] stage 09: TLS callbacks complete; entering guest OEP %08x\n", rt_image_oep);
+#endif
     uint32_t result = guest_call(rt_image_oep, 0, NULL);
+#if defined(__ANDROID__)
+    rt_log("[boot] stage 10: guest entry point returned %u\n", result);
+#endif
     printf("the entry point returned %u\n", result);
     return 0;
 }

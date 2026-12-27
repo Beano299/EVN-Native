@@ -1799,23 +1799,31 @@ static void compose(void)
     }
     else if (sh.screen == SCR_MENU)
     {
-        /* Keep the complete action row at the left edge of the game frame, away from
-         * the right-hand on-screen controls: Settings, Controls, then Load Plug-ins. */
-        int left = fx + m, bottom = h, y = bottom - m - bh, bw = R(92), lw = R(124);
-        button(W_SETTINGS, left, y, bw, bh, "Settings", 1);
-        button(W_CONTROLS, left + bw + m, y, bw, bh, "Controls", 1);
+        /* Centre the action bar beneath the title artwork, rather than pinning it
+         * to the display's far-left edge. Keep plug-in actions first, then Settings
+         * and Controls; the status plate uses the remaining space to their right. */
+        int bottom = h, y = bottom - m - bh, bw = R(92), lw = R(124), uw = R(80);
+        int row_w = ed.on ? lw + uw + 2 * bw + 3 * m : 2 * bw + m;
+        int left = fx + (w - row_w) / 2;
         if (ed.on)
         {
-            int load_x = left + 2 * (bw + m), unload_x = load_x + lw + m, uw = R(80);
+            int load_x = left, unload_x = load_x + lw + m;
+            int settings_x = unload_x + uw + m, controls_x = settings_x + bw + m;
             button(W_PLUG_LOAD, load_x, y, lw, bh, "Load Plug-ins", 1);
             if (ed_count(ed.chosen))
                 button(W_PLUG_UNLOAD, unload_x, y, uw, bh, "Unload", 1);
             else
                 button_off(unload_x, y, uw, bh, "Unload");
-            plugins_plate(unload_x + uw, bottom, fx + w - (unload_x + uw));
+            button(W_SETTINGS, settings_x, y, bw, bh, "Settings", 1);
+            button(W_CONTROLS, controls_x, y, bw, bh, "Controls", 1);
+            plugins_plate(controls_x + bw, bottom, fx + w - (controls_x + bw));
         }
         else
-            plugins_plate(left + 2 * (bw + m), bottom, fx + w - (left + 2 * (bw + m)));
+        {
+            button(W_SETTINGS, left, y, bw, bh, "Settings", 1);
+            button(W_CONTROLS, left + bw + m, y, bw, bh, "Controls", 1);
+            plugins_plate(left + row_w, bottom, fx + w - (left + row_w));
+        }
     }
     if (sh.modal)
         modal_panel();
@@ -1916,7 +1924,7 @@ static void show(void)
                         int emblem_y = (int)sy - (title_art_y + 512);
                         if (emblem_x * emblem_x + emblem_y * emblem_y < 86 * 86)
                             title_button_region = 0;
-                        if (title_button_region &&
+                        if (sh.set_presentation && title_button_region &&
                             red > green + 18u && red > blue + 22u && red > 24u)
                         {
                             unsigned br = red / 6u;

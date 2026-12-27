@@ -549,13 +549,17 @@ static void copy_rect(Obj* d, GRect dr, Obj* s, GRect sr, int clip, const uint32
 
 /* EVN_TRACE_BLITS=1: bounded DirectDraw call-site trace for identifying the game's
  * in-game menu artwork operations before applying any menu-only transform. */
+#if defined(__ANDROID__)
+static int trace_blits = 1; /* Android diagnostics: no shell environment setup required. */
+#else
 static int trace_blits = -1;
+#endif
 static unsigned trace_blit_records;
 static void trace_blit(Guest* g, const char* op, Obj* d, Obj* s, GRect dr, GRect sr, uint32_t flags)
 {
     if (trace_blits < 0)
         trace_blits = getenv("EVN_TRACE_BLITS") && *getenv("EVN_TRACE_BLITS") == '1';
-    if (!trace_blits || trace_blit_records++ >= 384)
+    if (!trace_blits || trace_blit_records++ >= 4096)
         return;
     rt_log("[blit-geometry] %s caller=%08x dst=%d:%dx%d rect=%d,%d,%d,%d src=%d:%dx%d rect=%d,%d,%d,%d flags=%08x\\n",
         op, rd32(g->esp), idx_of(d), d->w, d->h, dr.l, dr.t, dr.r, dr.b,

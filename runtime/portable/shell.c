@@ -1057,7 +1057,7 @@ static void modal_panel(void)
         text_center(s, px + pw - R(78), y + R(5), R(42), R(18), scale_label, sh.bright);
         button(W_OPT_TEXT_UP, px + pw - R(40) - sbw, sy, sbw, sbh, "+", 1);
         y += rh;
-        text_center(s, px, y + R(2), pw, R(16), "Changes apply when you next launch the game.", sh.dim);
+        text_center(s, px, y + R(2), pw, R(16), "Text changes apply immediately; some original panels keep fixed layouts.", sh.dim);
         text_center(s, px, y + R(20), pw, R(16), "Nova's own preferences: Set Prefs, on the main menu.", sh.dim);
     }
     else
@@ -1977,7 +1977,7 @@ static void show(void)
                             game_pixel = (br << 16) | (bg << 8) | bb;
                             red = br; green = bg; blue = bb;
                         }
-                        else if (title_menu_active &&
+                        else if (sh.set_presentation && title_menu_active &&
                             sy >= (uint32_t)(title_art_y + 615) && sy <= (uint32_t)(title_art_y + 750) &&
                             (((sx >= (uint32_t)(title_art_x + 300) && sx <= (uint32_t)(title_art_x + 440)) ||
                               (sx >= (uint32_t)(title_art_x + 625) && sx <= (uint32_t)(title_art_x + 815)) ||
@@ -2102,6 +2102,9 @@ static void activate(int id)
         if (sh.set_ui < 1.0f) sh.set_ui = 1.0f;
         if (sh.set_ui > 2.0f) sh.set_ui = 2.0f;
         sh.set_ui = roundf(sh.set_ui * 10.0f) / 10.0f;
+        /* GDI font objects already selected into game DCs are refreshed in place. */
+        gdi_set_text_scale(sh.set_ui);
+        rt_log("[shell] text size changed immediately to %.0f%%\\n", (double)(sh.set_ui * 100.0f));
         json_save_num("ui_scale", sh.set_ui);
     }
     else if (id >= W_SHORT && id < W_SHORT + N_SHORTCUTS)

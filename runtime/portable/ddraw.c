@@ -547,6 +547,22 @@ static void copy_rect(Obj* d, GRect dr, Obj* s, GRect sr, int clip, const uint32
     }
 }
 
+/* EVN_TRACE_BLITS=1: bounded DirectDraw call-site trace for identifying the game's
+ * in-game menu artwork operations before applying any menu-only transform. */
+static int trace_blits = -1;
+static unsigned trace_blit_records;
+static void trace_blit(Guest* g, const char* op, Obj* d, Obj* s, GRect dr, GRect sr, uint32_t flags)
+{
+    if (trace_blits < 0)
+        trace_blits = getenv("EVN_TRACE_BLITS") && *getenv("EVN_TRACE_BLITS") == '1';
+    if (!trace_blits || trace_blit_records++ >= 384)
+        return;
+    rt_log("[blit-geometry] %s caller=%08x dst=%d:%dx%d rect=%d,%d,%d,%d src=%d:%dx%d rect=%d,%d,%d,%d flags=%08x\\n",
+        op, rd32(g->esp), idx_of(d), d->w, d->h, dr.l, dr.t, dr.r, dr.b,
+        s ? idx_of(s) : -1, s ? s->w : 0, s ? s->h : 0,
+        sr.l, sr.t, sr.r, sr.b, flags);
+}
+
 /* Blt(this, dst rect, src, src rect, flags, DDBLTFX*) */
 static void surf_Blt(Guest* g)
 {
@@ -554,6 +570,8 @@ static void surf_Blt(Guest* g)
     uint32_t flags = ARG(4), fx = ARG(5);
     Obj* s = ARG(2) ? obj_of(ARG(2), K_SURF) : NULL;
     GRect dr = ARG(1) ? rd_rect(ARG(1)) : (GRect){ 0, 0, o->w, o->h };
+    GRect trace_sr = s ? (ARG(3) ? rd_rect(ARG(3)) : (GRect){ 0, 0, s->w, s->h }) : (GRect){ 0, 0, 0, 0 };
+    trace_blit(g, "Blt", o, s, dr, trace_sr, flags);
     if (flags & BLT_COLORFILL)
         color_fill(o, dr, fx ? rd32(fx + 80) : 0);
     else if ((flags & BLT_ROP) && fx && rd32(fx + 8) != 0xCC0020u)
@@ -597,6 +615,7 @@ static void surf_BltFast(Guest* g)
     GRect sr = ARG(4) ? rd_rect(ARG(4)) : (GRect){ 0, 0, s->w, s->h };
     int32_t x = (int32_t)ARG(1), y = (int32_t)ARG(2);
     GRect dr = { x, y, x + (sr.r - sr.l), y + (sr.b - sr.t) };
+    trace_blit(g, "BltFast", o, s, dr, sr, ARG(5));
     uint32_t ks[2] = { s->ck_src_lo, s->ck_src_hi }, kd[2] = { o->ck_dst_lo, o->ck_dst_hi };
     copy_rect(o, dr, s, sr, 0, (ARG(5) & BLTFAST_SRCCOLORKEY) && s->ck_src ? ks : NULL,
         (ARG(5) & BLTFAST_DESTCOLORKEY) && o->ck_dst ? kd : NULL, 0);

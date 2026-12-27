@@ -412,7 +412,7 @@ static void sh_TextOutA(Guest* g)
     int n = (int)ARG(4);
     trace_a("TextOutA", g, str, n);
     static int trace_geometry = -1;
-    if (trace_geometry < 0)
+    if (trace_geometry <= 0)
     {
         const char* v = getenv("EVN_TRACE_TEXT");
         trace_geometry = v && !strcmp(v, "all");
@@ -599,7 +599,7 @@ static void sh_DrawTextA(Guest* g)
     int32_t n = text_len(ARG(1), (int32_t)ARG(2), 0);
     trace_a("DrawTextA", g, ARGS(1), n);
     static int trace_geometry = -1;
-    if (trace_geometry < 0)
+    if (trace_geometry <= 0)
     {
         const char* v = getenv("EVN_TRACE_TEXT");
         trace_geometry = v && !strcmp(v, "all");
@@ -627,7 +627,7 @@ static void sh_DrawTextW(Guest* g)
         w[i] = rd16(ARG(1) + 2 * (uint32_t)i), narrow[i] = w[i] < 0x80 ? (char)w[i] : '#';
     trace_a("DrawTextW", g, narrow, n);
     static int trace_geometry = -1;
-    if (trace_geometry < 0)
+    if (trace_geometry <= 0)
     {
         const char* v = getenv("EVN_TRACE_TEXT");
         trace_geometry = v && !strcmp(v, "all");

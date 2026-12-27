@@ -73,6 +73,8 @@ enum
     W_OPT_SIDE,
     W_OPT_SOUND,
     W_OPT_PRESENT,
+    W_OPT_TEXT_DOWN,
+    W_OPT_TEXT_UP,
     W_MODAL, /* the panel itself: takes the clicks between its widgets */
     W_PLUG_LOAD,
     W_PLUG_UNLOAD,
@@ -123,6 +125,7 @@ static struct
     int screen;
     char settings[1024];
     int set_side, set_mute, set_presentation; /* the player's settings */
+    float set_ui; /* preferred text/interface scale, applied next launch */
     int side_at_start;
     float zoom;      /* the screen's pixels to one of the game's (user32_set_zoom) */
 
@@ -243,6 +246,39 @@ static float json_num(const char* text, const char* key, float dflt)
 
 /* the file with "key" set: its value replaced, or the key added; the rest kept as it is (the
  * launcher keeps its own settings in the same file) */
+static void json_save_num(const char* key, float v)
+{
+    char* old = read_file(sh.settings, NULL);
+    const char* text = old && strchr(old, '{') ? old : "{\n}\n";
+    char q[80], value[32];
+    snprintf(q, sizeof q, "\"%s\"", key);
+    snprintf(value, sizeof value, "%.2f", (double)v);
+    size_t n = strlen(text) + 128;
+    char* out = (char*)malloc(n);
+    const char* p = strstr(text, q);
+    if (p)
+    {
+        const char* v0 = p + strlen(q);
+        while (*v0 == ' ' || *v0 == '\t' || *v0 == ':') ++v0;
+        const char* v1 = v0;
+        while (isdigit((unsigned char)*v1) || *v1 == '.' || *v1 == '-') ++v1;
+        snprintf(out, n, "%.*s%s%s", (int)(v0 - text), text, value, v1);
+    }
+    else
+    {
+        const char* end = strrchr(text, '}');
+        const char* last = end;
+        while (last > text && (last[-1] == ' ' || last[-1] == '\n' || last[-1] == '\r' || last[-1] == '\t')) --last;
+        int comma = last > text && last[-1] != '{';
+        snprintf(out, n, "%.*s%s\n  %s: %s\n%s", (int)(last - text), text, comma ? "," : "", q, value, end);
+    }
+    FILE* f = fopen(sh.settings, "wb");
+    if (f) { fputs(out, f); fclose(f); }
+    else rt_log("[shell] cannot write %s\n", sh.settings);
+    free(out);
+    free(old);
+}
+
 static void json_save_bool(const char* key, int v)
 {
     char* old = read_file(sh.settings, NULL);
@@ -988,7 +1024,7 @@ static void modal_panel(void)
         return;
     }
     int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
-    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : 4;
+    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : 5;
     int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
     int ph = R(48) + rows * rh + R(76) + (sh.modal == M_SETTINGS ? R(18) : 0);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
@@ -1013,8 +1049,16 @@ static void modal_panel(void)
         y += rh;
         checkbox_row(W_OPT_PRESENT, ix, y, iw, rh - R(2), "Blue/cyan HUD and menus", "experimental presentation", sh.set_presentation);
         y += rh;
-        text_center(s, px, y + R(6), pw, R(16), "Nova's own preferences: Set Prefs, on the main menu.", sh.dim);
-        text_center(s, px, y + R(24), pw, R(16), "Zoom: in the launcher, before you play.", sh.dim);
+        text_at(f, ix + R(8), y + (rh - f->ascent - f->descent) / 2, "Text & interface size", sh.list_text);
+        char scale_label[24];
+        snprintf(scale_label, sizeof scale_label, "%d%%", (int)lroundf(sh.set_ui * 100.0f));
+        int sbw = R(34), sbh = R(22), sy = y + (rh - sbh) / 2;
+        button(W_OPT_TEXT_DOWN, px + pw - R(116), sy, sbw, sbh, "-", 1);
+        text_center(s, px + pw - R(78), y + R(5), R(42), R(18), scale_label, sh.bright);
+        button(W_OPT_TEXT_UP, px + pw - R(40) - sbw, sy, sbw, sbh, "+", 1);
+        y += rh;
+        text_center(s, px, y + R(2), pw, R(16), "Changes apply when you next launch the game.", sh.dim);
+        text_center(s, px, y + R(20), pw, R(16), "Nova's own preferences: Set Prefs, on the main menu.", sh.dim);
     }
     else
     {
@@ -2052,6 +2096,14 @@ static void activate(int id)
         presentation_palette();
         json_save_bool("presentation_enhanced", sh.set_presentation);
     }
+    else if (id == W_OPT_TEXT_DOWN || id == W_OPT_TEXT_UP)
+    {
+        sh.set_ui += id == W_OPT_TEXT_UP ? 0.10f : -0.10f;
+        if (sh.set_ui < 1.0f) sh.set_ui = 1.0f;
+        if (sh.set_ui > 2.0f) sh.set_ui = 2.0f;
+        sh.set_ui = roundf(sh.set_ui * 10.0f) / 10.0f;
+        json_save_num("ui_scale", sh.set_ui);
+    }
     else if (id >= W_SHORT && id < W_SHORT + N_SHORTCUTS)
     {
         int dik = (int)(int16_t)rd16(SHORTCUTS[id - W_SHORT].at), sc = input_scancode_of_dik(dik);
@@ -2284,6 +2336,9 @@ void shell_init(const char* game_guest, int argc, char** argv)
     sh.set_side = json_bool(set, "side_panel", 1);
     sh.set_mute = json_bool(set, "mute", 0);
     sh.set_presentation = json_bool(set, "presentation_enhanced", 1);
+    sh.set_ui = json_num(set, "ui_scale", 1.50f);
+    if (sh.set_ui < 1.0f) sh.set_ui = 1.0f;
+    if (sh.set_ui > 2.0f) sh.set_ui = 2.0f;
     /* the launcher's Display choices: a window or full screen, and the zoom */
     float z = json_num(set, "zoom", 0.0f);
 #if defined(__ANDROID__)
@@ -2331,6 +2386,8 @@ void shell_init(const char* game_guest, int argc, char** argv)
 #endif
     if (us && atof(us) >= 0.5)
         sh.ui = (float)atof(us);
+    else
+        sh.ui = sh.set_ui;
     if (sh.ui != ui_file)
     {
         char v[32];

@@ -1923,6 +1923,7 @@ static void show(void)
     {
         uint32_t sw = 0, shh = 0;
         user32_screen_size(&sw, &shh);
+    rt_log("[shell] checkpoint: screen size query returned %u x %u\n", sw, shh);
     rt_log("[shell] checkpoint: screen size %u x %u\n", sw, shh);
         if (sw >= 640 && shh >= 480)
         {
@@ -2422,12 +2423,14 @@ void shell_init(const char* game_guest, int argc, char** argv)
     user32_desktop_mode(&gw, &gh, &ghz);
     rt_log("[shell] checkpoint: desktop mode %u x %u\n", gw, gh);
     sh.zoom = user32_zoom();
+    rt_log("[shell] checkpoint: user32_zoom returned %.2f\n", (double)sh.zoom);
     if (sh.zoom > 1.0f && gw && gh && (gw < 1024 || gh < 768))
     {
         float k = fmaxf(1024.0f / (float)gw, 768.0f / (float)gh);
         sh.zoom = fmaxf(1.0f, sh.zoom / k);
         user32_set_zoom(sh.zoom);
     }
+    rt_log("[shell] checkpoint: zoom adjustment complete\n");
     float ui_file = sh.ui;
     const char* us = getenv("EVN_UI_SCALE");
 #if defined(__ANDROID__)
@@ -2440,15 +2443,21 @@ void shell_init(const char* game_guest, int argc, char** argv)
         sh.ui = (float)atof(us);
     else
         sh.ui = sh.set_ui;
+    rt_log("[shell] checkpoint: before gdi_set_text_scale %.2f\n", (double)sh.ui);
     gdi_set_text_scale(sh.ui);
+    rt_log("[shell] checkpoint: after gdi_set_text_scale\n");
     rt_log("[shell] applying game text scale %.2f (settings: %s)\\n", (double)sh.ui, sh.settings);
     if (sh.ui != ui_file)
     {
         char v[32];
         snprintf(v, sizeof v, "%.2f", (double)sh.ui);
+        rt_log("[shell] checkpoint: before evn_ini_override\n");
         evn_ini_override("EV Nova", "ui_scale", v);
+        rt_log("[shell] checkpoint: after evn_ini_override\n");
     }
+    rt_log("[shell] checkpoint: before side panel sizing\n");
     sh.sb = R(194);
+    rt_log("[shell] checkpoint: after side panel sizing (%d)\n", sh.sb);
     const char* env = getenv("EVN_SIDE_PANEL");
     int want = env && *env ? *env != '0' : sh.set_side;
     uint32_t sw, shh;
@@ -2457,7 +2466,9 @@ void shell_init(const char* game_guest, int argc, char** argv)
     if (want && (int)sw - sh.sb >= 1024)
     {
         sh.side = sh.sb;
+        rt_log("[shell] checkpoint: before reserve width %d\n", sh.side);
         user32_reserve_width(sh.side);
+        rt_log("[shell] checkpoint: after reserve width\n");
     }
     rt_log("[shell] screen %u x %u at zoom %.2f%s, %s, ui_scale %.2f: %s\n", sw, shh, (double)sh.zoom,
         z > 0.0f ? "" : " (the screen's own)", user32_is_windowed() ? "a window" : "full screen", (double)sh.ui,
@@ -2466,11 +2477,17 @@ void shell_init(const char* game_guest, int argc, char** argv)
     load_look(game_guest);
     rt_log("[shell] checkpoint: after load_look\n");
     if (sh.side)
+    {
+        rt_log("[shell] checkpoint: before load_status_art\n");
         load_status_art(game_guest);
+        rt_log("[shell] checkpoint: after load_status_art\n");
+    }
+    rt_log("[shell] checkpoint: before wave_mute\n");
     wave_mute(sh.set_mute);
+    rt_log("[shell] checkpoint: after wave_mute\n");
     user32_canvas_mouse = shell_mouse;
     user32_on_display = shell_display;
     sh.prev_key = user32_key_hook;
     user32_key_hook = shell_key;
     user32_input_held = shell_held;
-}
+    rt_log("[shell] checkpoint: shell_init completed\n");

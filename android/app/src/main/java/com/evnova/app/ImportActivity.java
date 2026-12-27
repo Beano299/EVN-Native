@@ -652,7 +652,6 @@ public final class ImportActivity extends Activity {
         panel.addView(close,new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,dp(44)));
         AlertDialog dialog=new AlertDialog.Builder(this).create();
-        copyTrace.setOnClickListener(v->copyMenuTraceToClipboard());
         close.setOnClickListener(v->dialog.dismiss());
         dialog.setView(panel);
         dialog.setCanceledOnTouchOutside(true);
@@ -1195,6 +1194,7 @@ public final class ImportActivity extends Activity {
                 copy.setText("Copied");
             }
         });
+        copyTrace.setOnClickListener(v->copyMenuTraceToClipboard());
         close.setOnClickListener(v->dialog.dismiss());
         dialog.setView(panel);
         dialog.setCanceledOnTouchOutside(true);

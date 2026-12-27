@@ -125,6 +125,7 @@ int gdi_dc_clip(GObj* dc, GRect* out, int max);
 
 /* Text (gdi_text.c). */
 void gdi_text_init(const char* game_dir_guest);
+void gdi_set_text_scale(float scale); /* scales game-created GDI fonts, not just EVN panels */
 GFont* gdi_font_create(uint32_t logfont); /* from a LOGFONTA in guest memory */
 void gdi_font_destroy(GFont* f);
 GFont* gdi_default_font(void);

@@ -1880,16 +1880,18 @@ static void compose(void)
     }
     else if (sh.screen == SCR_MENU)
     {
-        /* Centre the action bar beneath the title artwork, rather than pinning it
-         * to the display's far-left edge. Keep plug-in actions first, then Settings
-         * and Controls; the status plate uses the remaining space to their right. */
+        /* Match the original EVN launcher strip: plug-in status first, followed
+         * by Load Plug-ins, Unload, Settings and Controls. Keep the whole strip
+         * centred beneath the title artwork on wide Android displays. */
         int bottom = h, y = bottom - m - bh, bw = R(92), lw = R(124), uw = R(80);
-        int row_w = ed.on ? lw + uw + 2 * bw + 3 * m : 2 * bw + m;
-        int left = fx + (w - row_w) / 2;
+        int plate_w = R(164);
         if (ed.on)
         {
-            int load_x = left, unload_x = load_x + lw + m;
+            int row_w = plate_w + lw + uw + 2 * bw + 4 * m;
+            int left = fx + (w - row_w) / 2;
+            int load_x = left + plate_w + m, unload_x = load_x + lw + m;
             int settings_x = unload_x + uw + m, controls_x = settings_x + bw + m;
+            plugins_plate(left, bottom, plate_w);
             button(W_PLUG_LOAD, load_x, y, lw, bh, "Load Plug-ins", 1);
             if (ed_count(ed.chosen))
                 button(W_PLUG_UNLOAD, unload_x, y, uw, bh, "Unload", 1);
@@ -1897,13 +1899,14 @@ static void compose(void)
                 button_off(unload_x, y, uw, bh, "Unload");
             button(W_SETTINGS, settings_x, y, bw, bh, "Settings", 1);
             button(W_CONTROLS, controls_x, y, bw, bh, "Controls", 1);
-            plugins_plate(controls_x + bw, bottom, fx + w - (controls_x + bw));
         }
         else
         {
-            button(W_SETTINGS, left, y, bw, bh, "Settings", 1);
-            button(W_CONTROLS, left + bw + m, y, bw, bh, "Controls", 1);
-            plugins_plate(left + row_w, bottom, fx + w - (left + row_w));
+            int row_w = plate_w + 2 * bw + 2 * m;
+            int left = fx + (w - row_w) / 2;
+            plugins_plate(left, bottom, plate_w);
+            button(W_SETTINGS, left + plate_w + m, y, bw, bh, "Settings", 1);
+            button(W_CONTROLS, left + plate_w + 2 * m + bw, y, bw, bh, "Controls", 1);
         }
     }
     if (sh.modal)

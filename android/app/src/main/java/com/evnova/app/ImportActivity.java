@@ -1081,39 +1081,39 @@ public final class ImportActivity extends Activity {
     private String buildRuntimeDiagnosticsReport(){
         StringBuilder report=new StringBuilder();
         File log=new File(userFolder(),"Diagnostics/evnova-runtime.log");
-        report.append("EVN-NATIVE RUNTIME DIAGNOSTICS\\n");
-        report.append("Captured: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss z",Locale.US).format(new Date())).append('\\n');
+        report.append("EVN-NATIVE RUNTIME DIAGNOSTICS\n");
+        report.append("Captured: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss z",Locale.US).format(new Date())).append('\n');
         report.append("Android: ").append(android.os.Build.VERSION.RELEASE)
-            .append(" (API ").append(android.os.Build.VERSION.SDK_INT).append(")\\n");
+            .append(" (API ").append(android.os.Build.VERSION.SDK_INT).append(")\n");
         report.append("Device: ").append(android.os.Build.MANUFACTURER).append(' ')
-            .append(android.os.Build.MODEL).append('\\n');
-        report.append("App package: ").append(getPackageName()).append('\\n');
-        report.append("Nova files: ").append(hasGameFiles()?"installed":"not detected").append('\\n');
-        report.append("Classic: ").append(hasEdition(CLASSIC)?"installed":"not detected").append('\\n');
-        report.append("Override: ").append(hasEdition(OVERRIDE)?"installed":"not detected").append('\\n');
-        report.append("Log file: ").append(log.getAbsolutePath()).append('\\n');
+            .append(android.os.Build.MODEL).append('\n');
+        report.append("App package: ").append(getPackageName()).append('\n');
+        report.append("Nova files: ").append(hasGameFiles()?"installed":"not detected").append('\n');
+        report.append("Classic: ").append(hasEdition(CLASSIC)?"installed":"not detected").append('\n');
+        report.append("Override: ").append(hasEdition(OVERRIDE)?"installed":"not detected").append('\n');
+        report.append("Log file: ").append(log.getAbsolutePath()).append('\n');
         report.append("Log status: ");
         if(!log.isFile()||log.length()==0){
-            report.append("not created or empty\\n\\n");
+            report.append("not created or empty\n\n");
             report.append("No native runtime log is available yet. Launch one game, wait for it to fail or reach its title screen, return to this launcher, then reopen Diagnostics.");
             return report.toString();
         }
         report.append(log.length()).append(" bytes; modified ")
             .append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss z",Locale.US).format(new Date(log.lastModified())))
-            .append("\\n\\n----- NATIVE RUNTIME LOG -----\\n");
+            .append("\n\n----- NATIVE RUNTIME LOG -----\n");
         try(BufferedReader reader=new BufferedReader(new InputStreamReader(
                 new FileInputStream(log),java.nio.charset.StandardCharsets.UTF_8))){
             String line;int chars=0;
             while((line=reader.readLine())!=null){
                 chars+=line.length()+1;
                 if(chars>450000){
-                    report.append("\\n[Report truncated at 450 KB.]\\n");
+                    report.append("\n[Report truncated at 450 KB.]\n");
                     break;
                 }
-                report.append(line).append('\\n');
+                report.append(line).append('\n');
             }
         }catch(Exception e){
-            report.append("[Could not read runtime log: ").append(e.getMessage()).append("]\\n");
+            report.append("[Could not read runtime log: ").append(e.getMessage()).append("]\n");
         }
         return report.toString();
     }

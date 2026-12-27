@@ -1019,8 +1019,9 @@ static void plugins_panel(void);
  * The fit limits prevent large text from pushing a modal beyond a small display. */
 static float menu_scale(void)
 {
-    /* Diagnostic rollback: keep the original menu geometry while retaining live text scaling. */
-    return 1.0f;
+    /* Restore the original shell panel dimensions: before the live text-only change,
+     * Settings and Controls used the launch-time interface scale for their layout. */
+    return sh.ui;
 }
 static int MR(float v) { return (int)lroundf(v * menu_scale()); }
 

@@ -1019,13 +1019,8 @@ static void plugins_panel(void);
  * The fit limits prevent large text from pushing a modal beyond a small display. */
 static float menu_scale(void)
 {
-    float z = sh.set_ui;
-    float fit_w = sh.cw > 0 ? (float)sh.cw * 0.90f / 480.0f : z;
-    float fit_h = sh.ch > 0 ? (float)sh.ch * 0.90f / 418.0f : z;
-    if (z > fit_w) z = fit_w;
-    if (z > fit_h) z = fit_h;
-    if (z < 0.75f) z = 0.75f;
-    return z;
+    /* Diagnostic rollback: keep the original menu geometry while retaining live text scaling. */
+    return 1.0f;
 }
 static int MR(float v) { return (int)lroundf(v * menu_scale()); }
 

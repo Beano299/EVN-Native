@@ -59,6 +59,8 @@ struct GFont
 static GFont g_default;
 static GFont* g_live_fonts;
 
+static GSize* size_for(GFace* face, int32_t height, int bold, int aa);
+
 static int32_t scaled_height(int32_t height)
 {
     if (height == 0)

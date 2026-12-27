@@ -388,6 +388,7 @@ public final class ImportActivity extends Activity {
                     ()->{}
                 });
         });
+        addCommand(commandPanel,"🧪   Copy Runtime Diagnostics",0xFF174D72,()->copyRuntimeDiagnostics());
         addCommand(commandPanel,"✦   EV Maps Library",0xFF126A98,()->showMapMenu());
         addCommand(commandPanel,"⏻   Quit Application",0xFF6B2935,()->finishAffinity());
 

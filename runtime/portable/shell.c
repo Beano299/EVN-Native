@@ -1611,7 +1611,9 @@ static void ed_setup(const char* game_guest)
         ed.on = 1;
         rt_log("[shell] edition %s (%s): %d of its %d plug-ins%s%s\n", ed.name, ed.dir, ed_count(ed.chosen), ed.navail,
             ed.tc[0] ? "; the TC in " : "", ed.tc);
+        rt_log("[shell] checkpoint: before fonts_use_tc\n");
         fonts_use_tc(ed.tc[0] ? TC_GUEST : NULL, g_files_guest);
+        rt_log("[shell] checkpoint: after fonts_use_tc\n");
         return;
     }
     /* no editions: the game's own folder, all of it loaded, as Nova does */
@@ -1921,6 +1923,7 @@ static void show(void)
     {
         uint32_t sw = 0, shh = 0;
         user32_screen_size(&sw, &shh);
+    rt_log("[shell] checkpoint: screen size %u x %u\n", sw, shh);
         if (sw >= 640 && shh >= 480)
         {
             static uint32_t* menu_backdrop;
@@ -2121,7 +2124,9 @@ static void activate(int id)
     else if (id == W_OPT_SOUND)
     {
         sh.set_mute = !sh.set_mute;
-        wave_mute(sh.set_mute);
+        rt_log("[shell] checkpoint: before wave_mute\n");
+    wave_mute(sh.set_mute);
+    rt_log("[shell] checkpoint: after wave_mute\n");
         json_save_bool("mute", sh.set_mute);
     }
     else if (id == W_OPT_PRESENT)
@@ -2341,6 +2346,7 @@ static float read_ui_scale(const char* game_guest)
 
 void shell_init(const char* game_guest, int argc, char** argv)
 {
+    rt_log("[shell] checkpoint: shell_init entered\n");
     if (rt_image_timestamp != CE_R4)
     {
         rt_log("[shell] not Community Edition r4: no side panel or buttons\n");
@@ -2349,7 +2355,9 @@ void shell_init(const char* game_guest, int argc, char** argv)
     sh.on = 1;
     ed.argc = argc, ed.argv = argv;
     ed_setup(game_guest);
+    rt_log("[shell] checkpoint: ed_setup returned\n");
     sh.ui = read_ui_scale(game_guest);
+    rt_log("[shell] checkpoint: read_ui_scale returned %.2f\n", (double)sh.ui);
     game_guest = g_files_guest; /* the game's data: a TC's own */
     /* settings.json: in the player's folder, else beside the game's (EVN_SETTINGS: another file) */
     char gd[1024];
@@ -2369,7 +2377,9 @@ void shell_init(const char* game_guest, int argc, char** argv)
             strcpy(gd, ".");
         snprintf(sh.settings, sizeof sh.settings, "%s/settings.json", gd);
     }
+    rt_log("[shell] checkpoint: settings path selected: %s\n", sh.settings);
     char* set = read_file(sh.settings, NULL);
+    rt_log("[shell] checkpoint: settings file read\n");
     sh.set_side = json_bool(set, "side_panel", 1);
     sh.set_mute = json_bool(set, "mute", 0);
     sh.set_presentation = json_bool(set, "presentation_enhanced", 1);
@@ -2383,7 +2393,9 @@ void shell_init(const char* game_guest, int argc, char** argv)
      * centered desktop-style window leaves it tiny with large black margins on a
      * landscape handheld. Keep Android in immersive full-screen mode; desktop builds
      * continue to honour the player's saved window preference. */
+    rt_log("[shell] checkpoint: before window mode\n");
     user32_set_windowed(0);
+    rt_log("[shell] checkpoint: after window mode\n");
 #else
     user32_set_windowed(json_bool(set, "window", 0));
 #endif
@@ -2403,9 +2415,12 @@ void shell_init(const char* game_guest, int argc, char** argv)
         z = (float)atof(ze);
     if (z < 1.0f || z > 8.0f || getenv("EVN_SCREEN"))
         z = 0.0f;
+    rt_log("[shell] checkpoint: before set zoom\n");
     user32_set_zoom(z);
+    rt_log("[shell] checkpoint: after set zoom\n");
     uint32_t gw, gh, ghz;
     user32_desktop_mode(&gw, &gh, &ghz);
+    rt_log("[shell] checkpoint: desktop mode %u x %u\n", gw, gh);
     sh.zoom = user32_zoom();
     if (sh.zoom > 1.0f && gw && gh && (gw < 1024 || gh < 768))
     {
@@ -2447,7 +2462,9 @@ void shell_init(const char* game_guest, int argc, char** argv)
     rt_log("[shell] screen %u x %u at zoom %.2f%s, %s, ui_scale %.2f: %s\n", sw, shh, (double)sh.zoom,
         z > 0.0f ? "" : " (the screen's own)", user32_is_windowed() ? "a window" : "full screen", (double)sh.ui,
         sh.side ? "a side panel in space" : want ? "too narrow for the side panel" : "no side panel");
+    rt_log("[shell] checkpoint: before load_look\n");
     load_look(game_guest);
+    rt_log("[shell] checkpoint: after load_look\n");
     if (sh.side)
         load_status_art(game_guest);
     wave_mute(sh.set_mute);

@@ -570,7 +570,7 @@ static void trace_blit_open(void)
         }
     }
     if (trace_blit_file)
-        fputs("EVN DirectDraw menu geometry (unique blit signatures)\\n", trace_blit_file);
+        fputs("EVN DirectDraw menu geometry (unique blit signatures)\n", trace_blit_file);
 }
 #else
 static int trace_blits = -1;
@@ -597,13 +597,13 @@ static void trace_blit(Guest* g, const char* op, Obj* d, Obj* s, GRect dr, GRect
         return;
     strcpy(trace_blit_seen[trace_blit_records++], line);
     if (trace_blit_file) {
-        fprintf(trace_blit_file, "%s\\n", line);
+        fprintf(trace_blit_file, "%s\n", line);
         fflush(trace_blit_file);
     } else {
-        rt_log("[blit-geometry] %s\\n", line);
+        rt_log("[blit-geometry] %s\n", line);
     }
 #else
-    rt_log("[blit-geometry] %s\\n", line);
+    rt_log("[blit-geometry] %s\n", line);
 #endif
 }
 

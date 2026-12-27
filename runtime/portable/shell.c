@@ -1960,7 +1960,7 @@ static void show(void)
                          * central emblem, logo, ship art and bright-red accents intact. */
                         int title_art_x = (sh.cw - 1024) / 2;
                         int title_art_y = (sh.ch - 768) / 2;
-                        int title_button_region = sh.screen == SCR_MENU &&
+                        int title_button_region = title_menu_active &&
                             (((sx >= (uint32_t)(title_art_x + 330) && sx <= (uint32_t)(title_art_x + 500)) ||
                               (sx >= (uint32_t)(title_art_x + 510) && sx <= (uint32_t)(title_art_x + 690))) &&
                              sy >= (uint32_t)(title_art_y + 408) && sy <= (uint32_t)(title_art_y + 590));
@@ -1977,7 +1977,7 @@ static void show(void)
                             game_pixel = (br << 16) | (bg << 8) | bb;
                             red = br; green = bg; blue = bb;
                         }
-                        else if (sh.screen == SCR_MENU &&
+                        else if (title_menu_active &&
                             sy >= (uint32_t)(title_art_y + 615) && sy <= (uint32_t)(title_art_y + 750) &&
                             (((sx >= (uint32_t)(title_art_x + 300) && sx <= (uint32_t)(title_art_x + 440)) ||
                               (sx >= (uint32_t)(title_art_x + 625) && sx <= (uint32_t)(title_art_x + 815)) ||
@@ -2388,6 +2388,8 @@ void shell_init(const char* game_guest, int argc, char** argv)
         sh.ui = (float)atof(us);
     else
         sh.ui = sh.set_ui;
+    gdi_set_text_scale(sh.ui);
+    rt_log("[shell] applying game text scale %.2f (settings: %s)\\n", (double)sh.ui, sh.settings);
     if (sh.ui != ui_file)
     {
         char v[32];

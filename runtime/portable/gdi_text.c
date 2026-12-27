@@ -82,8 +82,12 @@ void gdi_set_text_scale(float scale)
     /* Existing game DCs keep their selected GFont objects. Repoint each one at
      * the correctly sized shared cache entry so the change takes effect now. */
     for (GFont* f = g_live_fonts; f; f = f->next)
-        f->sz = size_for(f->sz->face, scaled_height(f->base_height), f->sz->bold, f->sz->aa);
-    g_default.sz = size_for(g_default.sz->face, scaled_height(-12), g_default.sz->bold, g_default.sz->aa);
+        if (f->sz)
+            f->sz = size_for(f->sz->face, scaled_height(f->base_height), f->sz->bold, f->sz->aa);
+    /* shell_init can apply the saved scale before gdi_text_init creates the
+     * default font. In that case the global scale is enough; init will use it. */
+    if (g_default.sz)
+        g_default.sz = size_for(g_default.sz->face, scaled_height(-12), g_default.sz->bold, g_default.sz->aa);
 }
 
 static GFont* track_font(GFont* f)
@@ -760,5 +764,5 @@ void gdi_text_init(const char* game_dir_guest)
     fonts_init(game_dir_guest);
     int synth_bold;
     g_default.weight = 400;
-    g_default.sz = size_for(font_face("System", 0, &synth_bold), -12, 0, 1);
+    g_default.sz = size_for(font_face("System", 0, &synth_bold), scaled_height(-12), 0, 1);
 }

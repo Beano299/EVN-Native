@@ -106,6 +106,7 @@ uint32_t gdi_new_obj(GKind kind);
 
 /* EVN-Native optional menu palette treatment. Colours are 0x00RRGGBB. */
 void gdi_set_evn_theme(int enabled);
+int gdi_evn_theme_enabled(void);
 void gdi_set_evn_palette(const uint32_t* from, const uint32_t* to, int count);
 uint32_t gdi_evn_map_text_color(uint32_t rgb);
 

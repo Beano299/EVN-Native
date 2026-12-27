@@ -55,6 +55,9 @@ struct GFont
 
 static GFont g_default;
 
+/* Keep the diagnostic log useful on a frame-by-frame renderer. */
+static int trace_geometry_records;
+
 /* cp1252's 0x80..0x9F */
 static const uint16_t CP1252[32] = { 0x20AC, 0xFFFD, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
                                      0x2039, 0x0152, 0xFFFD, 0x017D, 0xFFFD, 0xFFFD, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
@@ -415,7 +418,7 @@ static void sh_TextOutA(Guest* g)
         trace_geometry = v && !strcmp(v, "all");
     }
     int32_t x = (int32_t)ARG(1), y = (int32_t)ARG(2);
-    if (trace_geometry)
+    if (trace_geometry && trace_geometry_records++ < 256)
         rt_log("[text-geometry] TextOutA from %08x x=%d y=%d bk=%d text=%.*s\n", rd32(g->esp), x, y, s->bk_mode, n > 100 ? 100 : n, str);
     int align = s->text_align;
     if (align & 1) /* TA_UPDATECP */
@@ -601,7 +604,7 @@ static void sh_DrawTextA(Guest* g)
         const char* v = getenv("EVN_TRACE_TEXT");
         trace_geometry = v && !strcmp(v, "all");
     }
-    if (trace_geometry)
+    if (trace_geometry && trace_geometry_records++ < 256)
         rt_log("[text-geometry] DrawTextA from %08x rect=%d,%d,%d,%d flags=%08x bk=%d text=%.*s\n",
             rd32(g->esp), (int32_t)rd32(ARG(3)), (int32_t)rd32(ARG(3) + 4), (int32_t)rd32(ARG(3) + 8),
             (int32_t)rd32(ARG(3) + 12), ARG(4), gdi_obj(ARG(0), G_DC)->u.dc.s.bk_mode, n > 100 ? 100 : n, ARGS(1));
@@ -629,7 +632,7 @@ static void sh_DrawTextW(Guest* g)
         const char* v = getenv("EVN_TRACE_TEXT");
         trace_geometry = v && !strcmp(v, "all");
     }
-    if (trace_geometry)
+    if (trace_geometry && trace_geometry_records++ < 256)
         rt_log("[text-geometry] DrawTextW from %08x rect=%d,%d,%d,%d flags=%08x bk=%d text=%.*s\n",
             rd32(g->esp), (int32_t)rd32(ARG(3)), (int32_t)rd32(ARG(3) + 4), (int32_t)rd32(ARG(3) + 8),
             (int32_t)rd32(ARG(3) + 12), ARG(4), d->u.dc.s.bk_mode, n > 100 ? 100 : n, narrow);

@@ -206,6 +206,80 @@ static void install_nearest_map_hooks(void)
 }
 #endif
 
+#if !defined(XI_SPLIT) && defined(EV_HOOK_DIALOG_SCALE)
+extern GuestFn rt_hook_dialog_created;
+extern float shell_game_menu_scale(void);
+
+static int dialog_is_scalable(uint16_t id)
+{
+    return (id >= 0x03E8 && id <= 0x03FF && id != 0x03F2) ||
+           (id >= 0x0BB8 && id <= 0x0BBD);
+}
+
+static int scale_dialog_coord(int value, int percent)
+{
+    int64_t n = (int64_t)value * percent;
+    int v = n >= 0 ? (int)((n + 50) / 100) : (int)((n - 50) / 100);
+    if (v < -32768) v = -32768;
+    if (v > 32767) v = 32767;
+    return v;
+}
+
+/* Called after DITL elements are created, but before Nova builds the dialog's clip region. */
+static void dialog_created_hook(Guest* g)
+{
+    uint32_t object = g->ebx;
+    uint16_t id = (uint16_t)rd16(g->esp + 0x10);
+    if (!object || !dialog_is_scalable(id))
+        return;
+
+    int percent = (int)(shell_game_menu_scale() * 100.0f + 0.5f);
+    if (percent <= 100 || percent > 200)
+        return;
+
+    uint32_t count = rd32(object + 0x1C);
+    uint32_t elements = rd32(object + 0x2C);
+    if (count > 256 || (count && !elements))
+        return;
+
+    int left = (int16_t)rd16(object + 0x0C);
+    int top = (int16_t)rd16(object + 0x0E);
+    int right = (int16_t)rd16(object + 0x10);
+    int bottom = (int16_t)rd16(object + 0x12);
+    int width = right - left, height = bottom - top;
+    if (width <= 0 || height <= 0 || width > 8192 || height > 8192)
+        return;
+
+    int new_width = scale_dialog_coord(width, percent);
+    int new_height = scale_dialog_coord(height, percent);
+    int new_left = left - (new_width - width) / 2;
+    int new_top = top - (new_height - height) / 2;
+    int new_right = new_left + new_width;
+    int new_bottom = new_top + new_height;
+
+    wr16(object + 0x0C, (uint16_t)(int16_t)scale_dialog_coord(new_left, 100));
+    wr16(object + 0x0E, (uint16_t)(int16_t)scale_dialog_coord(new_top, 100));
+    wr16(object + 0x10, (uint16_t)(int16_t)scale_dialog_coord(new_right, 100));
+    wr16(object + 0x12, (uint16_t)(int16_t)scale_dialog_coord(new_bottom, 100));
+
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        uint32_t element = elements + i * 0x28u;
+        for (uint32_t off = 0x14; off <= 0x1A; off += 2)
+        {
+            int value = (int16_t)rd16(element + off);
+            wr16(element + off, (uint16_t)(int16_t)scale_dialog_coord(value, percent));
+        }
+    }
+}
+
+static void install_dialog_scale_hook(void)
+{
+    rt_hook_dialog_created = dialog_created_hook;
+    rt_log("[recomp] CE r4 in-game dialog size hook installed\n");
+}
+#endif
+
 /* Maps a pinned build at load_base: sections, POL1 into .text, relocations (when load_base is not
  * the preferred base: the PE directory, which covers .rdata/.data, and the POL1 stub's private
  * .text table at the start of .reloc - unless the directory is that table), imports to thunks. */
@@ -328,6 +402,9 @@ int pe_load(const char* retail_path)
     rt_set_image(rt_image_base); /* at the preferred base: RD = 0 */
 #if !defined(XI_SPLIT) && defined(EV_HOOK_NEAREST_MAP)
     install_nearest_map_hooks();
+#endif
+#if !defined(XI_SPLIT) && defined(EV_HOOK_DIALOG_SCALE)
+    install_dialog_scale_hook();
 #endif
     return 1;
 }

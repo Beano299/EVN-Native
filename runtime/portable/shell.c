@@ -75,6 +75,8 @@ enum
     W_OPT_ENHANCED,
     W_OPT_EFFECTS,
     W_OPT_HUD_REPORT,
+    W_OPT_MENU_MINUS,
+    W_OPT_MENU_PLUS,
     W_MODAL, /* the panel itself: takes the clicks between its widgets */
     W_PLUG_LOAD,
     W_PLUG_UNLOAD,
@@ -127,6 +129,7 @@ static struct
     char settings[1024];
     char presentation[1024];
     int set_side, set_mute; /* the player's settings */
+    int game_menu_scale; /* original in-game dialogs, percent */
     int presentation_enhanced, presentation_effects;
     int side_at_start;
     float zoom;      /* the screen's pixels to one of the game's (user32_set_zoom) */
@@ -285,6 +288,49 @@ static void json_save_bool_file(const char* path, const char* key, int v)
     free(old);
 }
 
+
+/* Save an integer setting without disturbing the launcher's other JSON values. */
+static void json_save_int_file(const char* path, const char* key, int v)
+{
+    char* old = read_file(path, NULL);
+    const char* text = old && strchr(old, '{') ? old : "{\n}\n";
+    char q[80];
+    snprintf(q, sizeof q, "\"%s\"", key);
+    size_t n = strlen(text) + 128;
+    char* out = (char*)malloc(n);
+    const char* p = strstr(text, q);
+    if (p)
+    {
+        const char* v0 = p + strlen(q);
+        while (*v0 == ' ' || *v0 == '\t' || *v0 == ':')
+            ++v0;
+        const char* v1 = v0;
+        if (*v1 == '-' || *v1 == '+')
+            ++v1;
+        while (isdigit((unsigned char)*v1))
+            ++v1;
+        snprintf(out, n, "%.*s%d%s", (int)(v0 - text), text, v, v1);
+    }
+    else
+    {
+        const char* end = strrchr(text, '}');
+        const char* last = end;
+        while (last > text && (last[-1] == ' ' || last[-1] == '\n' || last[-1] == '\r' || last[-1] == '\t'))
+            --last;
+        int comma = last > text && last[-1] != '{';
+        snprintf(out, n, "%.*s%s\n  %s: %d\n%s", (int)(last - text), text, comma ? "," : "", q, v, end);
+    }
+    FILE* f = fopen(path, "wb");
+    if (f)
+    {
+        fputs(out, f);
+        fclose(f);
+    }
+    else
+        rt_log("[shell] cannot write %s\n", path);
+    free(out);
+    free(old);
+}
 
 static void json_save_bool(const char* key, int v)
 {
@@ -1067,7 +1113,7 @@ static void modal_panel(void)
         return;
     }
     int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
-    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 6 : 3;
+    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 7 : 3;
     int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
     int ph = R(48) + rows * rh + R(76) + (sh.modal == M_SETTINGS ? R(18) : 0);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
@@ -1095,6 +1141,16 @@ static void modal_panel(void)
         checkbox_row(W_OPT_EFFECTS, ix, y, iw, rh - R(2), "Visual effects", "optional presentation", sh.presentation_effects);
         y += rh;
         checkbox_row(W_OPT_HUD_REPORT, ix, y, iw, rh - R(2), "HUD diagnostic report", "tap to copy the latest pixel report", 0);
+        y += rh;
+        int bw = R(24), bh = R(22), gap = R(4), vw = R(48);
+        int gx = ix + iw - R(8) - (bw * 2 + vw + gap * 2);
+        int gy = y + (rh - bh) / 2;
+        char menu_size[16];
+        snprintf(menu_size, sizeof menu_size, "%d%%", sh.game_menu_scale);
+        text_at(f, ix + R(8), y + (rh - f->ascent - f->descent) / 2, "Game Menu Size", sh.list_text);
+        button(W_OPT_MENU_MINUS, gx, gy, bw, bh, "-", 0);
+        text_center(f, gx + bw + gap, y, vw, rh - R(2), menu_size, sh.bright);
+        button(W_OPT_MENU_PLUS, gx + bw + gap + vw + gap, gy, bw, bh, "+", 0);
         y += rh;
         const char* profile = sh.presentation_enhanced ? "Profile: EVN-NATIVE"
             : sh.presentation_effects ? "Profile: CUSTOM" : "Profile: ORIGINAL";
@@ -2223,6 +2279,13 @@ static void activate(int id)
     }
     else if (id == W_OPT_HUD_REPORT)
         copy_hud_diagnostic_report();
+    else if (id == W_OPT_MENU_MINUS || id == W_OPT_MENU_PLUS)
+    {
+        sh.game_menu_scale += id == W_OPT_MENU_PLUS ? 10 : -10;
+        if (sh.game_menu_scale < 100) sh.game_menu_scale = 100;
+        if (sh.game_menu_scale > 200) sh.game_menu_scale = 200;
+        json_save_int_file(sh.settings, "game_menu_scale", sh.game_menu_scale);
+    }
     else if (id >= W_SHORT && id < W_SHORT + N_SHORTCUTS)
     {
         int dik = (int)(int16_t)rd16(SHORTCUTS[id - W_SHORT].at), sc = input_scancode_of_dik(dik);
@@ -2405,6 +2468,8 @@ static float read_ui_scale(const char* game_guest)
     return ui;
 }
 
+float shell_game_menu_scale(void) { return sh.on ? (float)sh.game_menu_scale / 100.0f : 1.0f; }
+
 void shell_init(const char* game_guest, int argc, char** argv)
 {
     if (rt_image_timestamp != CE_R4)
@@ -2440,6 +2505,10 @@ void shell_init(const char* game_guest, int argc, char** argv)
     char* set = read_file(sh.settings, NULL);
     sh.set_side = json_bool(set, "side_panel", 1);
     sh.set_mute = json_bool(set, "mute", 0);
+    float menu_scale = json_num(set, "game_menu_scale", 150.0f);
+    if (menu_scale < 100.0f) menu_scale = 100.0f;
+    if (menu_scale > 200.0f) menu_scale = 200.0f;
+    sh.game_menu_scale = (int)(menu_scale + 0.5f);
     if (ed.on)
     {
         snprintf(sh.presentation, sizeof sh.presentation, "%s/presentation.json", ed.dir);

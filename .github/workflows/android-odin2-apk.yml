@@ -33,6 +33,7 @@ on:
       - 'android/app/src/main/java/com/evnova/app/**'
       - 'android/app/src/main/java/org/libsdl/app/**'
       - 'android/app/jni/**'
+      - 'android/app/jni/src/CMakeLists.txt'
       - 'crates/**'
       - 'Cargo.toml'
       - 'Cargo.lock'

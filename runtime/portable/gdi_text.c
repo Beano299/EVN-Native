@@ -307,6 +307,27 @@ static GFont* dc_font(GObj* d)
     return o && o->u.font ? o->u.font : &g_default;
 }
 
+#if defined(EV_HOOK_DIALOG_SCALE)
+extern float shell_game_menu_scale(void);
+
+static int is_dialog_text_caller(uint32_t from)
+{
+    return from == 0x004bc943u || from == 0x004bc964u ||
+           from == 0x004bcb9bu || from == 0x004bcd0au;
+}
+
+static GFont scaled_dialog_font(GFont* base, float scale)
+{
+    GFont f = *base;
+    int height = base->sz->em ? -base->sz->em : base->sz->cell;
+    int scaled = (int)lroundf((float)height * scale);
+    if (!scaled)
+        scaled = height < 0 ? -1 : 1;
+    f.sz = size_for(base->sz->face, scaled, base->sz->bold, base->sz->aa);
+    return f;
+}
+#endif
+
 /* --- the shims ---------------------------------------------------------------------------------- */
 static uint32_t new_font_obj(GFont* f)
 {
@@ -447,10 +468,9 @@ typedef struct Line
     int start, len, w;
 } Line;
 
-static uint32_t draw_text(GObj* d, const uint16_t* src, int n, uint32_t rect, uint32_t flags)
+static uint32_t draw_text(GObj* d, GFont* f, const uint16_t* src, int n, uint32_t rect, uint32_t flags)
 {
     GDCState* s = &d->u.dc.s;
-    GFont* f = dc_font(d);
     /* the text as drawn: prefixes taken out, tabs expanded */
     uint16_t* t = (uint16_t*)malloc(sizeof *t * ((size_t)n * 8 + 1));
     int m = 0, col = 0;
@@ -591,8 +611,16 @@ static void sh_DrawTextA(Guest* g)
     GRect tr = { (int32_t)rd32(ARG(3)) + d->u.dc.s.vp_x, (int32_t)rd32(ARG(3) + 4) + d->u.dc.s.vp_y,
                  (int32_t)rd32(ARG(3) + 8) + d->u.dc.s.vp_x, (int32_t)rd32(ARG(3) + 12) + d->u.dc.s.vp_y };
     gdi_trace_draw("DrawTextA", d, tr, NULL, (GRect){ 0, 0, 0, 0 }, ARG(4), rd32(g->esp));
-    uint16_t* w = mac_text(rd32(g->esp)) ? widen_mac(ARGS(1), n) : widen(ARGS(1), n);
-    uint32_t r = draw_text(d, w, n, ARG(3), ARG(4));
+    uint32_t caller = rd32(g->esp);
+    uint16_t* w = mac_text(caller) ? widen_mac(ARGS(1), n) : widen(ARGS(1), n);
+    GFont* font = dc_font(d);
+#if defined(EV_HOOK_DIALOG_SCALE)
+    GFont scaled;
+    float scale = shell_game_menu_scale();
+    if (is_dialog_text_caller(caller) && scale > 1.0f)
+        scaled = scaled_dialog_font(font, scale), font = &scaled;
+#endif
+    uint32_t r = draw_text(d, font, w, n, ARG(3), ARG(4));
     free(w);
     RET(r, 5);
 }
@@ -613,7 +641,15 @@ static void sh_DrawTextW(Guest* g)
     GRect tr = { (int32_t)rd32(ARG(3)) + d->u.dc.s.vp_x, (int32_t)rd32(ARG(3) + 4) + d->u.dc.s.vp_y,
                  (int32_t)rd32(ARG(3) + 8) + d->u.dc.s.vp_x, (int32_t)rd32(ARG(3) + 12) + d->u.dc.s.vp_y };
     gdi_trace_draw("DrawTextW", d, tr, NULL, (GRect){ 0, 0, 0, 0 }, ARG(4), rd32(g->esp));
-    uint32_t r = draw_text(d, w, n, ARG(3), ARG(4));
+    uint32_t caller = rd32(g->esp);
+    GFont* font = dc_font(d);
+#if defined(EV_HOOK_DIALOG_SCALE)
+    GFont scaled;
+    float scale = shell_game_menu_scale();
+    if (is_dialog_text_caller(caller) && scale > 1.0f)
+        scaled = scaled_dialog_font(font, scale), font = &scaled;
+#endif
+    uint32_t r = draw_text(d, font, w, n, ARG(3), ARG(4));
     free(w);
     RET(r, 5);
 }

@@ -44,7 +44,7 @@ if [[ "${EVN_SKIP_GAME_TRANSLATION:-0}" != "1" ]]; then
         --retail generated/images/ce-r4/EV_Nova.exe \
         --out generated/c --all --stats \
         --patches meta/EV_Nova.ce-r4.patches.json \
-        --hooks nearest_begin=0x004A43DE,nearest_hit=0x004A4773,nearest_twin=0x004A4A24,nearest_twin=0x004A4A30,nearest_finish=0x004A4424
+        --hooks nearest_begin=0x004A43DE,nearest_hit=0x004A4773,nearest_twin=0x004A4A24,nearest_twin=0x004A4A30,nearest_finish=0x004A4424,dialog_created=0x004CF7FB
 
     echo "Extracting pilot stream callbacks plus title-menu dispatch and screen-loop functions..."
     target/release/ev-recomp recomp \

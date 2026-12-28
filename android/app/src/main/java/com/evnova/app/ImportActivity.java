@@ -1208,19 +1208,21 @@ public final class ImportActivity extends Activity {
         }
     }
 
-    /** Copy the compact DirectDraw menu trace, falling back to geometry records in the runtime log. */
+    /** Copy DirectDraw menu geometry, falling back when the dedicated file has only its header. */
     private void copyMenuTraceToClipboard(){
         File trace=new File(userFolder(),"Diagnostics/evnova-menu-trace.txt");
         File log=new File(userFolder(),"Diagnostics/evnova-runtime.log");
         final int shareLimit=6000;
         StringBuilder contents=new StringBuilder();
         boolean trimmed=false;
+        boolean hasTraceRecords=false;
         try{
             if(trace.isFile()&&trace.length()>0){
                 try(BufferedReader reader=new BufferedReader(new InputStreamReader(
                         new FileInputStream(trace),java.nio.charset.StandardCharsets.UTF_8))){
                     String line;
                     while((line=reader.readLine())!=null){
+                        if(line.contains("caller="))hasTraceRecords=true;
                         contents.append(line).append('\n');
                         if(contents.length()>shareLimit){
                             int removeTo=contents.length()-shareLimit;
@@ -1231,27 +1233,36 @@ public final class ImportActivity extends Activity {
                         }
                     }
                 }
-            }else if(log.isFile()&&log.length()>0){
-                // If native code could not open the separate trace file, ddraw.c
-                // writes the same records into the main runtime log via rt_log().
-                try(BufferedReader reader=new BufferedReader(new InputStreamReader(
-                        new FileInputStream(log),java.nio.charset.StandardCharsets.UTF_8))){
-                    String line;
-                    while((line=reader.readLine())!=null){
-                        if(!line.contains("[blit-geometry]"))continue;
-                        contents.append(line).append('\n');
-                        if(contents.length()>shareLimit){
-                            int removeTo=contents.length()-shareLimit;
-                            int nextLine=contents.indexOf("\n",removeTo);
-                            if(nextLine>=0)contents.delete(0,nextLine+1);
-                            else contents.delete(0,removeTo);
-                            trimmed=true;
-                        }
-                    }
-                }
-                if(contents.length()>0)contents.insert(0,"EVN DirectDraw menu geometry (extracted from runtime log)\n");
             }
-            if(contents.length()==0){
+
+            // The dedicated file is created with a heading before the first blit.
+            // Treat a heading-only file as empty and use the mirrored runtime log.
+            if(!hasTraceRecords){
+                contents.setLength(0);
+                trimmed=false;
+                if(log.isFile()&&log.length()>0){
+                    try(BufferedReader reader=new BufferedReader(new InputStreamReader(
+                            new FileInputStream(log),java.nio.charset.StandardCharsets.UTF_8))){
+                        String line;
+                        while((line=reader.readLine())!=null){
+                            if(!line.contains("[blit-geometry]"))continue;
+                            hasTraceRecords=true;
+                            contents.append(line).append('\n');
+                            if(contents.length()>shareLimit){
+                                int removeTo=contents.length()-shareLimit;
+                                int nextLine=contents.indexOf("\n",removeTo);
+                                if(nextLine>=0)contents.delete(0,nextLine+1);
+                                else contents.delete(0,removeTo);
+                                trimmed=true;
+                            }
+                        }
+                    }
+                    if(hasTraceRecords)
+                        contents.insert(0,"EVN DirectDraw menu geometry (extracted from runtime log)\n");
+                }
+            }
+
+            if(!hasTraceRecords||contents.length()==0){
                 android.widget.Toast.makeText(this,
                     "No menu trace records yet. Launch Nova, open an original in-game menu, then try Copy Menu Trace again.",
                     android.widget.Toast.LENGTH_LONG).show();

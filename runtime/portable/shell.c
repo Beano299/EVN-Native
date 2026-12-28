@@ -1957,7 +1957,7 @@ float shell_hud_text_scale(int left, int right)
     if (sh.screen != SCR_PLAY || sh.lw <= 0 || sh.sb <= 0 || right <= left)
         return 1.0f;
     int hud_left = sh.lw - sh.sb;
-    return left >= hud_left && right <= sh.lw ? 0.92f : 1.0f;
+    return left < sh.lw && right > hud_left ? 0.88f : 1.0f;
 }
 
 static int panel_w(void) { return sh.side ? sh.cw - sh.lw : 0; }

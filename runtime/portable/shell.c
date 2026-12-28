@@ -119,7 +119,8 @@ typedef struct Wid
 static struct
 {
     int on;      /* CE r4: the shell is up */
-    float ui;    /* ddraw.ini's ui_scale */
+    float ui;    /* the game's ddraw.ini ui_scale: dialogs and game fonts */
+    float shell_ui; /* Android shell/HUD scale, kept independent of the game's dialogs */
     int sb;      /* the status bar's width: round(194 * ui) */
     int side;    /* the side panel's width (reserved off the game's screen), 0: none */
     int screen;
@@ -164,7 +165,7 @@ static unsigned hud_diag_red_candidates, hud_diag_bright_red_preserved, hud_diag
 static int hud_diag_strip_w, hud_diag_strip_h;
 static unsigned hud_diag_frames;
 
-static int R(float v) { return (int)lroundf(v * sh.ui); }
+static int R(float v) { return (int)lroundf(v * sh.shell_ui); }
 
 static void copy_hud_diagnostic_report(void)
 {
@@ -626,7 +627,7 @@ static void load_status_art(const char* game_guest)
     for (int y = 0; y < shh; ++y)
         for (int x = 0; x < sw; ++x)
         {
-            int sx = (int)((float)x * (float)w / (float)sw), sy = (int)((float)y / sh.ui);
+            int sx = (int)((float)x * (float)w / (float)sw), sy = (int)((float)y / sh.shell_ui);
             sh.strip[(size_t)y * (size_t)sw + (size_t)x] = px[(size_t)(sy < h ? sy : h - 1) * (size_t)w + (size_t)(sx < w ? sx : w - 1)];
         }
     free(px);
@@ -2414,6 +2415,9 @@ void shell_init(const char* game_guest, int argc, char** argv)
     sh.on = 1;
     ed.argc = argc, ed.argv = argv;
     ed_setup(game_guest);
+    /* The game can enlarge its original dialogs independently. Keep the Android shell's
+     * status strip, action bar and Settings/Controls at their original geometry. */
+    sh.shell_ui = 1.0f;
     sh.ui = read_ui_scale(game_guest);
     game_guest = g_files_guest; /* the game's data: a TC's own */
     /* settings.json: in the player's folder, else beside the game's (EVN_SETTINGS: another file) */

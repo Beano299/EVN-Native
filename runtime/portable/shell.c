@@ -1113,7 +1113,7 @@ static void modal_panel(void)
         return;
     }
     int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
-    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 7 : 3;
+    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 6 : 3;
     int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
     int ph = R(48) + rows * rh + R(76) + (sh.modal == M_SETTINGS ? R(18) : 0);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
@@ -1142,21 +1142,19 @@ static void modal_panel(void)
         y += rh;
         checkbox_row(W_OPT_HUD_REPORT, ix, y, iw, rh - R(2), "HUD diagnostic report", "tap to copy the latest pixel report", 0);
         y += rh;
-        int bw = R(24), bh = R(22), gap = R(4), vw = R(48);
-        int gx = ix + iw - R(8) - (bw * 2 + vw + gap * 2);
-        int gy = y + (rh - bh) / 2;
-        char menu_size[16];
-        snprintf(menu_size, sizeof menu_size, "%d%%", sh.game_menu_scale);
-        text_at(f, ix + R(8), y + (rh - f->ascent - f->descent) / 2, "Game Menu Size", sh.list_text);
-        button(W_OPT_MENU_MINUS, gx, gy, bw, bh, "-", 0);
-        text_center(f, gx + bw + gap, y, vw, rh - R(2), menu_size, sh.bright);
-        button(W_OPT_MENU_PLUS, gx + bw + gap + vw + gap, gy, bw, bh, "+", 0);
-        y += rh;
         const char* profile = sh.presentation_enhanced ? "Profile: EVN-NATIVE"
             : sh.presentation_effects ? "Profile: CUSTOM" : "Profile: ORIGINAL";
         text_center(s, px, y + R(2), pw, R(16), profile, sh.bright);
-        text_center(s, px, y + R(20), pw, R(16), "Nova's own preferences: Set Prefs, on the main menu.", sh.dim);
-        text_center(s, px, y + R(38), pw, R(16), "Zoom: in the launcher, before you play.", sh.dim);
+        int bw = R(24), bh = R(20), gap = R(4), vw = R(48);
+        int gx = ix + iw - R(8) - (bw * 2 + vw + gap * 2);
+        int gy = y + R(20);
+        char menu_size[16];
+        snprintf(menu_size, sizeof menu_size, "%d%%", sh.game_menu_scale);
+        text_at(f, ix + R(8), gy + (bh - f->ascent - f->descent) / 2, "Game Menu Size", sh.list_text);
+        button(W_OPT_MENU_MINUS, gx, gy, bw, bh, "-", 0);
+        text_center(f, gx + bw + gap, gy, vw, bh, menu_size, sh.bright);
+        button(W_OPT_MENU_PLUS, gx + bw + gap + vw + gap, gy, bw, bh, "+", 0);
+        text_center(s, px, y + R(44), pw, R(16), "Zoom: in the launcher, before you play.", sh.dim);
     }
     else
     {

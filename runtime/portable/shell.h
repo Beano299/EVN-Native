@@ -23,5 +23,7 @@ void shell_flip(Guest* g);
 /* 1 when the screen is one whose loop draws as fast as it can (the menu, space): its flips wait
  * for the display; 0 while loading, at the splash and in fades, where they don't */
 int shell_paced(void);
+/* Scale GDI text only when its bounds are wholly inside the original right-hand HUD strip. */
+float shell_hud_text_scale(int left, int right);
 /* A finished frame of the game's (0x00RRGGBB, w x h): the canvas around it, to the window. */
 void shell_present(const uint32_t* px, int w, int h);

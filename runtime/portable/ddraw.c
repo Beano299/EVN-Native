@@ -596,12 +596,14 @@ static void trace_blit(Guest* g, const char* op, Obj* d, Obj* s, GRect dr, GRect
     if (trace_blit_records >= sizeof(trace_blit_seen) / sizeof(trace_blit_seen[0]))
         return;
     strcpy(trace_blit_seen[trace_blit_records++], line);
+    /* Keep a copy in the main runtime log as well as the dedicated trace file.
+     * The Android diagnostics Copy Menu Trace action reads the runtime log, while
+     * app-private files are not directly shareable on many devices. */
     if (trace_blit_file) {
         fprintf(trace_blit_file, "%s\n", line);
         fflush(trace_blit_file);
-    } else {
-        rt_log("[blit-geometry] %s\n", line);
     }
+    rt_log("[blit-geometry] %s\n", line);
 #else
     rt_log("[blit-geometry] %s\n", line);
 #endif

@@ -252,7 +252,7 @@ static int dialog_has_scaled_art(uint16_t id)
 
 static void remember_dialog_blit_scale(uint32_t object, uint16_t id, uint16_t percent)
 {
-    if (!object || !dialog_has_scaled_art(id))
+    if (!object)
         return;
 
     for (unsigned i = 0; i < sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]; ++i)
@@ -323,10 +323,14 @@ static void dialog_created_hook(Guest* g)
         return;
 
     int percent = (int)(shell_game_menu_scale() * 100.0f + 0.5f);
-    if (percent <= 100 || percent > 200)
-        return;
+    if (percent < 100 || percent > 200)
+        percent = 100;
 
+    /* Refresh even at 100% so a reused dialog-object address cannot inherit
+     * an earlier menu's artwork scale. */
     remember_dialog_blit_scale(object, id, (uint16_t)percent);
+    if (percent <= 100)
+        return;
 
     uint32_t count = rd32(object + 0x1C);
     uint32_t elements = rd32(object + 0x2C);

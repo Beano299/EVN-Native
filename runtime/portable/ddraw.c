@@ -194,6 +194,27 @@ static void trace_blit_geometry(int op, const Obj* d, GRect dr, const Obj* s, GR
         item.dl, item.dt, item.dright, item.db,
         item.src, item.sw, item.sh, item.sl, item.st, item.sright, item.sb, item.flags);
 }
+/* Record distinct surface access paths as the game may draw directly into locked
+ * surface memory or through a surface DC rather than using DirectDraw blits. */
+static void trace_surface_access(int op, const Obj* s, GRect r)
+{
+    typedef struct SurfaceTrace { int op, surface, w, h, l, t, right, bottom; } SurfaceTrace;
+    static SurfaceTrace seen[256];
+    static unsigned count;
+    SurfaceTrace item = { op, idx_of(s), s ? s->w : 0, s ? s->h : 0,
+                          r.l, r.t, r.r, r.b };
+    for (unsigned i = 0; i < count; ++i)
+        if (!memcmp(&seen[i], &item, sizeof item))
+            return;
+    if (count >= sizeof seen / sizeof seen[0])
+        return;
+    seen[count++] = item;
+    static const char* names[] = { "Lock", "Unlock", "GetDC", "ReleaseDC" };
+    rt_log("[surface-access] op=%s surface=%d(%dx%d) rect=%d,%d,%d,%d\\n",
+           names[op], item.surface, item.w, item.h,
+           item.l, item.t, item.right, item.bottom);
+}
+
 static int com_version(uint32_t com) { return (int)rd32(com + 8); }
 
 #define SELF(kind_, nargs_)                         \
@@ -832,11 +853,10 @@ static void surf_Lock(Guest* g)
 {
     SELF(K_SURF, 5);
     uint32_t lp = o->bits;
+    GRect r = ARG(1) ? rd_rect(ARG(1)) : (GRect){ 0, 0, o->w, o->h };
+    trace_surface_access(0, o, r);
     if (ARG(1))
-    {
-        GRect r = rd_rect(ARG(1));
         lp += (uint32_t)(r.t * o->pitch + r.l * ((o->bpp + 7) / 8));
-    }
     fill_desc(o, ARG(2), lp);
     o->locks++;
     RET(DD_OK, 5);
@@ -848,6 +868,7 @@ static void surf_Unlock(Guest* g)
     if (!o->locks)
         RET(DDERR_NOTLOCKED, 2);
     o->locks--;
+    trace_surface_access(1, o, (GRect){ 0, 0, o->w, o->h });
     if (is_visible(o))
         present();
     RET(DD_OK, 2);
@@ -856,6 +877,7 @@ static void surf_Unlock(Guest* g)
 static void surf_GetDC(Guest* g)
 {
     SELF(K_SURF, 2);
+    trace_surface_access(2, o, (GRect){ 0, 0, o->w, o->h });
     if (!o->hdc)
     {
         uint32_t pal[256];
@@ -876,6 +898,7 @@ static void surf_GetDC(Guest* g)
 static void surf_ReleaseDC(Guest* g)
 {
     SELF(K_SURF, 2);
+    trace_surface_access(3, o, (GRect){ 0, 0, o->w, o->h });
     if (o->hdc && o->hdc == ARG(1))
     {
         gdi_release_memory_dc(o->hdc);

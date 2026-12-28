@@ -2417,7 +2417,6 @@ void shell_init(const char* game_guest, int argc, char** argv)
     ed_setup(game_guest);
     /* The game can enlarge its original dialogs independently. Keep the Android shell's
      * status strip, action bar and Settings/Controls at their original geometry. */
-    sh.shell_ui = 1.0f;
     sh.ui = read_ui_scale(game_guest);
     game_guest = g_files_guest; /* the game's data: a TC's own */
     /* settings.json: in the player's folder, else beside the game's (EVN_SETTINGS: another file) */
@@ -2507,6 +2506,9 @@ void shell_init(const char* game_guest, int argc, char** argv)
         snprintf(v, sizeof v, "%.2f", (double)sh.ui);
         evn_ini_override("EV Nova", "ui_scale", v);
     }
+    /* Retain the pre-split Android shell dimensions (Settings, Controls, status strip
+     * and action bar) while keeping this scale independent from future game-menu scaling. */
+    sh.shell_ui = sh.ui;
     sh.sb = R(194);
     const char* env = getenv("EVN_SIDE_PANEL");
     int want = env && *env ? *env != '0' : sh.set_side;

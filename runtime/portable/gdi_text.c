@@ -309,6 +309,7 @@ static GFont* dc_font(GObj* d)
 
 #if defined(EV_HOOK_DIALOG_SCALE)
 extern float shell_game_menu_scale(void);
+extern float shell_hud_text_scale(int left, int right);
 
 static int is_dialog_text_caller(uint32_t from)
 {
@@ -437,6 +438,17 @@ static void sh_TextOutA(Guest* g)
     int w = gdi_text_width(f, str, n), h = f->sz->ascent + f->sz->descent;
     int32_t left = (align & 6) == 6 ? x - w / 2 : (align & 6) == 2 ? x - w : x;
     int32_t top = (align & 24) == 24 ? y - f->sz->ascent : (align & 24) == 8 ? y - h : y;
+#if defined(EV_HOOK_DIALOG_SCALE)
+    GFont hud_scaled;
+    if (shell_hud_text_scale(left + s->vp_x, left + s->vp_x + w) < 0.999f)
+    {
+        hud_scaled = scaled_dialog_font(f, 0.92f);
+        f = &hud_scaled;
+        w = gdi_text_width(f, str, n), h = f->sz->ascent + f->sz->descent;
+        left = (align & 6) == 6 ? x - w / 2 : (align & 6) == 2 ? x - w : x;
+        top = (align & 24) == 24 ? y - f->sz->ascent : (align & 24) == 8 ? y - h : y;
+    }
+#endif
     left += s->vp_x, top += s->vp_y;
     gdi_trace_draw("TextOutA", d, (GRect){ left, top, left + w, top + h }, NULL,
                    (GRect){ 0, 0, 0, 0 }, 0, rd32(g->esp));
@@ -621,6 +633,8 @@ static void sh_DrawTextA(Guest* g)
     float scale = shell_game_menu_scale();
     if (is_dialog_text_caller(caller) && scale > 1.0f)
         scaled = scaled_dialog_font(font, scale), font = &scaled;
+    else if (!is_dialog_text_caller(caller) && shell_hud_text_scale(tr.l, tr.r) < 0.999f)
+        scaled = scaled_dialog_font(font, 0.92f), font = &scaled;
 #endif
     uint32_t r = draw_text(d, font, w, n, ARG(3), ARG(4));
     free(w);
@@ -650,6 +664,8 @@ static void sh_DrawTextW(Guest* g)
     float scale = shell_game_menu_scale();
     if (is_dialog_text_caller(caller) && scale > 1.0f)
         scaled = scaled_dialog_font(font, scale), font = &scaled;
+    else if (!is_dialog_text_caller(caller) && shell_hud_text_scale(tr.l, tr.r) < 0.999f)
+        scaled = scaled_dialog_font(font, 0.92f), font = &scaled;
 #endif
     uint32_t r = draw_text(d, font, w, n, ARG(3), ARG(4));
     free(w);

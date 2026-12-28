@@ -1411,6 +1411,21 @@ static void set_pixel(Guest* g, int v)
 static void sh_SetPixel(Guest* g) { set_pixel(g, 0); }
 static void sh_SetPixelV(Guest* g) { set_pixel(g, 1); }
 
+/* CE r4 dialog image elements: scale only the bitmap destination extents in
+ * the shared image renderer, and only while a supported dialog is topmost.
+ * Text, the HUD, minimap, and unrelated bitmap drawing keep their own sizes.
+ */
+extern int pe_dialog_blit_scale_percent(uint32_t caller);
+
+static int32_t dialog_art_extent(int32_t value, int percent)
+{
+    if (value <= 0 || value > 8192 || percent <= 100 || percent > 200)
+        return value;
+    int64_t scaled = (int64_t)value * percent;
+    scaled = (scaled + 50) / 100;
+    return scaled > 0x7FFFFFFF ? value : (int32_t)scaled;
+}
+
 /* BitBlt(dst, x, y, w, h, src, sx, sy, rop) */
 static void sh_BitBlt(Guest* g)
 {
@@ -1419,12 +1434,16 @@ static void sh_BitBlt(Guest* g)
     if (!d)
         RET(0, 9);
     GBitmap* sb = s ? gdi_dc_bitmap(s) : NULL;
+    uint32_t caller = rd32(g->esp);
+    int percent = pe_dialog_blit_scale_percent(caller);
+    int32_t width = dialog_art_extent((int32_t)ARG(3), percent);
+    int32_t height = dialog_art_extent((int32_t)ARG(4), percent);
     int32_t sx = (int32_t)ARG(6) + (s ? s->u.dc.s.vp_x : 0), sy = (int32_t)ARG(7) + (s ? s->u.dc.s.vp_y : 0);
     GRect dr = { (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y,
-                 (int32_t)ARG(1) + d->u.dc.s.vp_x + (int32_t)ARG(3), (int32_t)ARG(2) + d->u.dc.s.vp_y + (int32_t)ARG(4) };
+                 (int32_t)ARG(1) + d->u.dc.s.vp_x + width, (int32_t)ARG(2) + d->u.dc.s.vp_y + height };
     GRect sr = { sx, sy, sx + (int32_t)ARG(3), sy + (int32_t)ARG(4) };
-    gdi_trace_draw("BitBlt", d, dr, s, sr, ARG(8), rd32(g->esp));
-    blit(d, dr.l, dr.t, (int32_t)ARG(3), (int32_t)ARG(4), sb, sx, sy,
+    gdi_trace_draw("BitBlt", d, dr, s, sr, ARG(8), caller);
+    blit(d, dr.l, dr.t, width, height, sb, sx, sy,
         (int32_t)ARG(3), (int32_t)ARG(4), ARG(8));
     RET(1, 9);
 }
@@ -1437,12 +1456,16 @@ static void sh_StretchBlt(Guest* g)
     if (!d)
         RET(0, 11);
     GBitmap* sb = s ? gdi_dc_bitmap(s) : NULL;
+    uint32_t caller = rd32(g->esp);
+    int percent = pe_dialog_blit_scale_percent(caller);
+    int32_t width = dialog_art_extent((int32_t)ARG(3), percent);
+    int32_t height = dialog_art_extent((int32_t)ARG(4), percent);
     int32_t sx = (int32_t)ARG(6) + (s ? s->u.dc.s.vp_x : 0), sy = (int32_t)ARG(7) + (s ? s->u.dc.s.vp_y : 0);
     GRect dr = { (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y,
-                 (int32_t)ARG(1) + d->u.dc.s.vp_x + (int32_t)ARG(3), (int32_t)ARG(2) + d->u.dc.s.vp_y + (int32_t)ARG(4) };
+                 (int32_t)ARG(1) + d->u.dc.s.vp_x + width, (int32_t)ARG(2) + d->u.dc.s.vp_y + height };
     GRect sr = { sx, sy, sx + (int32_t)ARG(8), sy + (int32_t)ARG(9) };
-    gdi_trace_draw("StretchBlt", d, dr, s, sr, ARG(10), rd32(g->esp));
-    blit(d, dr.l, dr.t, (int32_t)ARG(3), (int32_t)ARG(4), sb, sx, sy,
+    gdi_trace_draw("StretchBlt", d, dr, s, sr, ARG(10), caller);
+    blit(d, dr.l, dr.t, width, height, sb, sx, sy,
         (int32_t)ARG(8), (int32_t)ARG(9), ARG(10));
     RET(1, 11);
 }

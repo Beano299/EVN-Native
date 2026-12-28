@@ -2357,6 +2357,14 @@ static int shell_mouse(int what, int x, int y, int button_no)
     return 1;
 }
 
+/* Nova's CE r4 dialog manager keeps a real stack at 0x864f40/0x864f44.
+ * The map loop at 0x4A3AA0 creates DLOG 0x07D0 and pushes it onto that stack.
+ * Calling it from the game's message pump nests the map over the current dialog;
+ * its normal close path pops the map and restores the dialog underneath.
+ */
+static int map_overlay_key_suppressed;
+static int map_overlay_active;
+
 static int shell_key(int scancode, int mods, int down)
 {
     if (sh.modal)
@@ -2364,6 +2372,38 @@ static int shell_key(int scancode, int mods, int down)
         if (down && (scancode == SDL_SCANCODE_ESCAPE || scancode == SDL_SCANCODE_RETURN))
             sh.modal = M_NONE;
         return down; /* a key let go is the game's: it may have had it down */
+    }
+
+    int map_dik = (int)(int16_t)rd16(SHORTCUTS[0].at);
+    int map_scancode = input_scancode_of_dik(map_dik);
+    if (map_scancode && scancode == map_scancode)
+    {
+        /* Once we consume the opening press, consume its release too. This also
+         * prevents key-repeat from recursively opening another map.
+         */
+        if (!down && map_overlay_key_suppressed)
+        {
+            map_overlay_key_suppressed = 0;
+            return 1;
+        }
+        if (down && map_overlay_key_suppressed)
+            return 1;
+
+        if (down && sh.screen == SCR_PLAY && !map_overlay_active)
+        {
+            uint32_t dialog_count = rd32(0x864F44u);
+            uint32_t dialog_top = rd32(0x864F40u);
+            uint32_t map_dialog = rd32(0x7DCF94u);
+            if (dialog_count && dialog_top && dialog_top != map_dialog)
+            {
+                map_overlay_key_suppressed = 1;
+                map_overlay_active = 1;
+                rt_log("[shell] opening galaxy map above active dialog (depth %u)\\n", dialog_count);
+                guest_call(0x004A3AA0u, 0, NULL);
+                map_overlay_active = 0;
+                return 1;
+            }
+        }
     }
     return sh.prev_key ? sh.prev_key(scancode, mods, down) : 0;
 }

@@ -2357,6 +2357,9 @@ static int shell_mouse(int what, int x, int y, int button_no)
     return 1;
 }
 
+/* Only intercept the configured Map key while another gameplay dialog is on top;
+ * ordinary map opening/closing in space continues through Nova's original input path.
+ */
 /* Nova's CE r4 dialog manager keeps a real stack at 0x864f40/0x864f44.
  * The map loop at 0x4A3AA0 creates DLOG 0x07D0 and pushes it onto that stack.
  * Calling it from the game's message pump nests the map over the current dialog;

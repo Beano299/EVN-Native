@@ -19,6 +19,47 @@
 
 static GObj* g_objs; /* GDI_MAX of them */
 
+/* One-shot, opt-in geometry trace for original menus. The game also draws its HUD
+ * through GDI, so record destination bounds, source bitmap size and guest caller;
+ * the distinct-entry cap keeps a full test session's log bounded. */
+void gdi_trace_draw(const char* op, GObj* dst, GRect dr, GObj* src, GRect sr, uint32_t rop, uint32_t caller)
+{
+    static int enabled = -1;
+    typedef struct Trace
+    {
+        char op[16];
+        uint32_t hwnd, rop, caller;
+        int dw, dh, dl, dt, dright, db;
+        int sw, sh, sl, st, sright, sb;
+    } Trace;
+    static Trace seen[768];
+    static unsigned count;
+    if (enabled < 0)
+        enabled = getenv("EVN_TRACE_GDI") != NULL;
+    if (!enabled || !dst)
+        return;
+    GBitmap* db = gdi_dc_bitmap(dst);
+    GBitmap* sb = src ? gdi_dc_bitmap(src) : NULL;
+    Trace item = { 0 };
+    snprintf(item.op, sizeof item.op, "%s", op ? op : "draw");
+    item.hwnd = dst->u.dc.hwnd;
+    item.rop = rop;
+    item.caller = caller;
+    item.dw = db ? db->w : 0, item.dh = db ? db->h : 0;
+    item.dl = dr.l, item.dt = dr.t, item.dright = dr.r, item.db = dr.b;
+    item.sw = sb ? sb->w : 0, item.sh = sb ? sb->h : 0;
+    item.sl = sr.l, item.st = sr.t, item.sright = sr.r, item.sb = sr.b;
+    for (unsigned i = 0; i < count; ++i)
+        if (!memcmp(&seen[i], &item, sizeof item))
+            return;
+    if (count >= sizeof seen / sizeof seen[0])
+        return;
+    seen[count++] = item;
+    rt_log("[gdi-geometry] op=%s hwnd=%08x dst=%dx%d rect=%d,%d,%d,%d src=%dx%d rect=%d,%d,%d,%d rop=%08x caller=%08x\n",
+           item.op, item.hwnd, item.dw, item.dh, item.dl, item.dt, item.dright, item.db,
+           item.sw, item.sh, item.sl, item.st, item.sright, item.sb, item.rop, item.caller);
+}
+
 /* Android presentation profile: use EVN colours for standard system accents. */
 static int evn_presentation_theme;
 static uint32_t evn_from[10], evn_to[10];
@@ -1373,7 +1414,11 @@ static void sh_BitBlt(Guest* g)
         RET(0, 9);
     GBitmap* sb = s ? gdi_dc_bitmap(s) : NULL;
     int32_t sx = (int32_t)ARG(6) + (s ? s->u.dc.s.vp_x : 0), sy = (int32_t)ARG(7) + (s ? s->u.dc.s.vp_y : 0);
-    blit(d, (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y, (int32_t)ARG(3), (int32_t)ARG(4), sb, sx, sy,
+    GRect dr = { (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y,
+                 (int32_t)ARG(1) + d->u.dc.s.vp_x + (int32_t)ARG(3), (int32_t)ARG(2) + d->u.dc.s.vp_y + (int32_t)ARG(4) };
+    GRect sr = { sx, sy, sx + (int32_t)ARG(3), sy + (int32_t)ARG(4) };
+    gdi_trace_draw("BitBlt", d, dr, s, sr, ARG(8), rd32(g->esp));
+    blit(d, dr.l, dr.t, (int32_t)ARG(3), (int32_t)ARG(4), sb, sx, sy,
         (int32_t)ARG(3), (int32_t)ARG(4), ARG(8));
     RET(1, 9);
 }
@@ -1387,7 +1432,11 @@ static void sh_StretchBlt(Guest* g)
         RET(0, 11);
     GBitmap* sb = s ? gdi_dc_bitmap(s) : NULL;
     int32_t sx = (int32_t)ARG(6) + (s ? s->u.dc.s.vp_x : 0), sy = (int32_t)ARG(7) + (s ? s->u.dc.s.vp_y : 0);
-    blit(d, (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y, (int32_t)ARG(3), (int32_t)ARG(4), sb, sx, sy,
+    GRect dr = { (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y,
+                 (int32_t)ARG(1) + d->u.dc.s.vp_x + (int32_t)ARG(3), (int32_t)ARG(2) + d->u.dc.s.vp_y + (int32_t)ARG(4) };
+    GRect sr = { sx, sy, sx + (int32_t)ARG(8), sy + (int32_t)ARG(9) };
+    gdi_trace_draw("StretchBlt", d, dr, s, sr, ARG(10), rd32(g->esp));
+    blit(d, dr.l, dr.t, (int32_t)ARG(3), (int32_t)ARG(4), sb, sx, sy,
         (int32_t)ARG(8), (int32_t)ARG(9), ARG(10));
     RET(1, 11);
 }
@@ -1965,6 +2014,7 @@ static void sh_FillRect(Guest* g)
             b->u.brush.color = gdi_rgb_to_cr(sys_color(brush - 1));
         brush = sys_brush[brush];
     }
+    gdi_trace_draw("FillRect", d, r, NULL, (GRect){ 0, 0, 0, 0 }, brush, rd32(g->esp));
     fill_device_rect(d, r, brush, 0xF0);
     RET(1, 3);
 }

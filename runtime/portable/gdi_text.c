@@ -415,6 +415,8 @@ static void sh_TextOutA(Guest* g)
     int32_t left = (align & 6) == 6 ? x - w / 2 : (align & 6) == 2 ? x - w : x;
     int32_t top = (align & 24) == 24 ? y - f->sz->ascent : (align & 24) == 8 ? y - h : y;
     left += s->vp_x, top += s->vp_y;
+    gdi_trace_draw("TextOutA", d, (GRect){ left, top, left + w, top + h }, NULL,
+                   (GRect){ 0, 0, 0, 0 }, 0, rd32(g->esp));
     if (s->bk_mode == 2)
         fill(d, (GRect){ left, top, left + w, top + h }, NULL, gdi_cr_to_rgb(gdi_evn_map_background_colorref(s->bk_color)));
     uint16_t* w16 = widen(str, n);
@@ -586,6 +588,9 @@ static void sh_DrawTextA(Guest* g)
         RET(0, 5);
     int32_t n = text_len(ARG(1), (int32_t)ARG(2), 0);
     trace_a("DrawTextA", g, ARGS(1), n);
+    GRect tr = { (int32_t)rd32(ARG(3)) + d->u.dc.s.vp_x, (int32_t)rd32(ARG(3) + 4) + d->u.dc.s.vp_y,
+                 (int32_t)rd32(ARG(3) + 8) + d->u.dc.s.vp_x, (int32_t)rd32(ARG(3) + 12) + d->u.dc.s.vp_y };
+    gdi_trace_draw("DrawTextA", d, tr, NULL, (GRect){ 0, 0, 0, 0 }, ARG(4), rd32(g->esp));
     uint16_t* w = mac_text(rd32(g->esp)) ? widen_mac(ARGS(1), n) : widen(ARGS(1), n);
     uint32_t r = draw_text(d, w, n, ARG(3), ARG(4));
     free(w);
@@ -605,6 +610,9 @@ static void sh_DrawTextW(Guest* g)
         w[i] = rd16(ARG(1) + 2 * (uint32_t)i), narrow[i] = w[i] < 0x80 ? (char)w[i] : '#';
     trace_a("DrawTextW", g, narrow, n);
     free(narrow);
+    GRect tr = { (int32_t)rd32(ARG(3)) + d->u.dc.s.vp_x, (int32_t)rd32(ARG(3) + 4) + d->u.dc.s.vp_y,
+                 (int32_t)rd32(ARG(3) + 8) + d->u.dc.s.vp_x, (int32_t)rd32(ARG(3) + 12) + d->u.dc.s.vp_y };
+    gdi_trace_draw("DrawTextW", d, tr, NULL, (GRect){ 0, 0, 0, 0 }, ARG(4), rd32(g->esp));
     uint32_t r = draw_text(d, w, n, ARG(3), ARG(4));
     free(w);
     RET(r, 5);

@@ -13,6 +13,11 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(__ANDROID__)
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #include "music.h"
 #include "runtime.h"
@@ -184,10 +189,14 @@ static int SDLCALL decode(void* arg)
     SDL_AudioStream* conv = NULL;
     int ok = 0, input_eos = 0, output_eos = 0;
     int sample_rate = RATE, channels = 2;
+    int fd = -1;
+    struct stat st;
     char why[256] = "media extractor could not open the file";
 
     ex = AMediaExtractor_new();
-    if (!ex || AMediaExtractor_setDataSource(ex, t->path) != AMEDIA_OK)
+    fd = open(t->path, O_RDONLY);
+    if (!ex || fd < 0 || fstat(fd, &st) != 0 ||
+        AMediaExtractor_setDataSourceFd(ex, fd, 0, st.st_size) != AMEDIA_OK)
         goto done;
 
     size_t tracks = AMediaExtractor_getTrackCount(ex);
@@ -368,6 +377,8 @@ done:
         AMediaFormat_delete(output_format);
     if (ex)
         AMediaExtractor_delete(ex);
+    if (fd >= 0)
+        close(fd);
     SDL_LockMutex(t->lock);
     t->decoded = 1;
     t->failed = !ok;

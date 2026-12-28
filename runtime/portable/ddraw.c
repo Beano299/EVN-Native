@@ -210,7 +210,7 @@ static void trace_surface_access(int op, const Obj* s, GRect r)
         return;
     seen[count++] = item;
     static const char* names[] = { "Lock", "Unlock", "GetDC", "ReleaseDC" };
-    rt_log("[surface-access] op=%s surface=%d(%dx%d) rect=%d,%d,%d,%d\\n",
+    rt_log("[surface-access] op=%s surface=%d(%dx%d) rect=%d,%d,%d,%d\n",
            names[op], item.surface, item.w, item.h,
            item.l, item.t, item.right, item.bottom);
 }

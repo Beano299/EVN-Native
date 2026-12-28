@@ -189,7 +189,7 @@ static void trace_blit_geometry(int op, const Obj* d, GRect dr, const Obj* s, GR
     if (count >= sizeof seen / sizeof seen[0])
         return;
     seen[count++] = item;
-    rt_log("[blit-geometry] op=%s dst=%d(%dx%d) rect=%d,%d,%d,%d src=%d(%dx%d) rect=%d,%d,%d,%d flags=%08x\\n",
+    rt_log("[blit-geometry] op=%s dst=%d(%dx%d) rect=%d,%d,%d,%d src=%d(%dx%d) rect=%d,%d,%d,%d flags=%08x\n",
         op == 1 ? "Blt" : "BltFast", item.dst, item.dw, item.dh,
         item.dl, item.dt, item.dright, item.db,
         item.src, item.sw, item.sh, item.sl, item.st, item.sright, item.sb, item.flags);

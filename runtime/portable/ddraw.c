@@ -163,6 +163,37 @@ static Obj* obj_of(uint32_t com, int kind)
 }
 
 static int idx_of(const Obj* o) { return o ? (int)(o - g_obj) : 0; }
+
+/* Android menu investigation: record distinct DirectDraw blit geometries so
+ * original game menus can be separated from the HUD and world before scaling.
+ * The cap keeps the runtime log bounded even when a screen redraws every frame. */
+static void trace_blit_geometry(int op, const Obj* d, GRect dr, const Obj* s, GRect sr, uint32_t flags)
+{
+    typedef struct BlitTrace
+    {
+        int op, dst, dw, dh, dl, dt, dright, db;
+        int src, sw, sh, sl, st, sright, sb;
+        uint32_t flags;
+    } BlitTrace;
+    static BlitTrace seen[256];
+    static unsigned count;
+    BlitTrace item = {
+        op, idx_of(d), d ? d->w : 0, d ? d->h : 0,
+        dr.l, dr.t, dr.r, dr.b,
+        idx_of(s), s ? s->w : 0, s ? s->h : 0,
+        sr.l, sr.t, sr.r, sr.b, flags
+    };
+    for (unsigned i = 0; i < count; ++i)
+        if (!memcmp(&seen[i], &item, sizeof item))
+            return;
+    if (count >= sizeof seen / sizeof seen[0])
+        return;
+    seen[count++] = item;
+    rt_log("[blit-geometry] op=%s dst=%d(%dx%d) rect=%d,%d,%d,%d src=%d(%dx%d) rect=%d,%d,%d,%d flags=%08x\\n",
+        op == 1 ? "Blt" : "BltFast", item.dst, item.dw, item.dh,
+        item.dl, item.dt, item.dright, item.db,
+        item.src, item.sw, item.sh, item.sl, item.st, item.sright, item.sb, item.flags);
+}
 static int com_version(uint32_t com) { return (int)rd32(com + 8); }
 
 #define SELF(kind_, nargs_)                         \
@@ -554,6 +585,8 @@ static void surf_Blt(Guest* g)
     uint32_t flags = ARG(4), fx = ARG(5);
     Obj* s = ARG(2) ? obj_of(ARG(2), K_SURF) : NULL;
     GRect dr = ARG(1) ? rd_rect(ARG(1)) : (GRect){ 0, 0, o->w, o->h };
+    GRect sr_trace = s && ARG(3) ? rd_rect(ARG(3)) : s ? (GRect){ 0, 0, s->w, s->h } : (GRect){ 0, 0, 0, 0 };
+    trace_blit_geometry(1, o, dr, s, sr_trace, flags);
     if (flags & BLT_COLORFILL)
         color_fill(o, dr, fx ? rd32(fx + 80) : 0);
     else if ((flags & BLT_ROP) && fx && rd32(fx + 8) != 0xCC0020u)
@@ -597,6 +630,7 @@ static void surf_BltFast(Guest* g)
     GRect sr = ARG(4) ? rd_rect(ARG(4)) : (GRect){ 0, 0, s->w, s->h };
     int32_t x = (int32_t)ARG(1), y = (int32_t)ARG(2);
     GRect dr = { x, y, x + (sr.r - sr.l), y + (sr.b - sr.t) };
+    trace_blit_geometry(2, o, dr, s, sr, ARG(5));
     uint32_t ks[2] = { s->ck_src_lo, s->ck_src_hi }, kd[2] = { o->ck_dst_lo, o->ck_dst_hi };
     copy_rect(o, dr, s, sr, 0, (ARG(5) & BLTFAST_SRCCOLORKEY) && s->ck_src ? ks : NULL,
         (ARG(5) & BLTFAST_DESTCOLORKEY) && o->ck_dst ? kd : NULL, 0);

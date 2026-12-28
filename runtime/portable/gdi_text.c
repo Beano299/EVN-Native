@@ -312,8 +312,10 @@ extern float shell_game_menu_scale(void);
 
 static int is_dialog_text_caller(uint32_t from)
 {
-    return from == 0x004bc943u || from == 0x004bc964u ||
-           from == 0x004bcb9bu || from == 0x004bcd0au;
+    /* These are the CALL instruction addresses in Nova; the GDI shim sees the
+     * return address pushed by CALL (five bytes after each E8 rel32 instruction). */
+    return from == 0x004bc948u || from == 0x004bc969u ||
+           from == 0x004bcba0u || from == 0x004bcd0fu;
 }
 
 static GFont scaled_dialog_font(GFont* base, float scale)

@@ -442,7 +442,7 @@ static void sh_TextOutA(Guest* g)
     GFont hud_scaled;
     if (shell_hud_text_scale(left + s->vp_x, left + s->vp_x + w) < 0.999f)
     {
-        hud_scaled = scaled_dialog_font(f, 0.92f);
+        hud_scaled = scaled_dialog_font(f, 0.88f);
         f = &hud_scaled;
         w = gdi_text_width(f, str, n), h = f->sz->ascent + f->sz->descent;
         left = (align & 6) == 6 ? x - w / 2 : (align & 6) == 2 ? x - w : x;
@@ -634,7 +634,7 @@ static void sh_DrawTextA(Guest* g)
     if (is_dialog_text_caller(caller) && scale > 1.0f)
         scaled = scaled_dialog_font(font, scale), font = &scaled;
     else if (!is_dialog_text_caller(caller) && shell_hud_text_scale(tr.l, tr.r) < 0.999f)
-        scaled = scaled_dialog_font(font, 0.92f), font = &scaled;
+        scaled = scaled_dialog_font(font, 0.88f), font = &scaled;
 #endif
     uint32_t r = draw_text(d, font, w, n, ARG(3), ARG(4));
     free(w);
@@ -665,7 +665,7 @@ static void sh_DrawTextW(Guest* g)
     if (is_dialog_text_caller(caller) && scale > 1.0f)
         scaled = scaled_dialog_font(font, scale), font = &scaled;
     else if (!is_dialog_text_caller(caller) && shell_hud_text_scale(tr.l, tr.r) < 0.999f)
-        scaled = scaled_dialog_font(font, 0.92f), font = &scaled;
+        scaled = scaled_dialog_font(font, 0.88f), font = &scaled;
 #endif
     uint32_t r = draw_text(d, font, w, n, ARG(3), ARG(4));
     free(w);

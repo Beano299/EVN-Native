@@ -1208,44 +1208,70 @@ public final class ImportActivity extends Activity {
         }
     }
 
-    /** Copy the compact DirectDraw menu trace without exposing Android's private app folder. */
+    /** Copy the compact DirectDraw menu trace, falling back to geometry records in the runtime log. */
     private void copyMenuTraceToClipboard(){
         File trace=new File(userFolder(),"Diagnostics/evnova-menu-trace.txt");
-        if(!trace.isFile()||trace.length()==0){
-            android.widget.Toast.makeText(this,
-                "Menu trace not found yet. Launch Nova, open an original in-game menu, return here and try again.",
-                android.widget.Toast.LENGTH_LONG).show();
-            return;
-        }
-        try(BufferedReader reader=new BufferedReader(new InputStreamReader(
-                new FileInputStream(trace),java.nio.charset.StandardCharsets.UTF_8))){
-            // Keep the most recent trace records so the result fits comfortably in chat.
-            final int shareLimit=6000;
-            StringBuilder contents=new StringBuilder();
-            boolean trimmed=false;
-            String line;
-            while((line=reader.readLine())!=null){
-                contents.append(line).append('\n');
-                if(contents.length()>shareLimit){
-                    int removeTo=contents.length()-shareLimit;
-                    int nextLine=contents.indexOf("\n",removeTo);
-                    if(nextLine>=0) contents.delete(0,nextLine+1);
-                    else contents.delete(0,removeTo);
-                    trimmed=true;
+        File log=new File(userFolder(),"Diagnostics/evnova-runtime.log");
+        final int shareLimit=6000;
+        StringBuilder contents=new StringBuilder();
+        boolean trimmed=false;
+        try{
+            if(trace.isFile()&&trace.length()>0){
+                try(BufferedReader reader=new BufferedReader(new InputStreamReader(
+                        new FileInputStream(trace),java.nio.charset.StandardCharsets.UTF_8))){
+                    String line;
+                    while((line=reader.readLine())!=null){
+                        contents.append(line).append('\n');
+                        if(contents.length()>shareLimit){
+                            int removeTo=contents.length()-shareLimit;
+                            int nextLine=contents.indexOf("\n",removeTo);
+                            if(nextLine>=0)contents.delete(0,nextLine+1);
+                            else contents.delete(0,removeTo);
+                            trimmed=true;
+                        }
+                    }
                 }
+            }else if(log.isFile()&&log.length()>0){
+                // If native code could not open the separate trace file, ddraw.c
+                // writes the same records into the main runtime log via rt_log().
+                try(BufferedReader reader=new BufferedReader(new InputStreamReader(
+                        new FileInputStream(log),java.nio.charset.StandardCharsets.UTF_8))){
+                    String line;
+                    while((line=reader.readLine())!=null){
+                        if(!line.contains("[blit-geometry]"))continue;
+                        contents.append(line).append('\n');
+                        if(contents.length()>shareLimit){
+                            int removeTo=contents.length()-shareLimit;
+                            int nextLine=contents.indexOf("\n",removeTo);
+                            if(nextLine>=0)contents.delete(0,nextLine+1);
+                            else contents.delete(0,removeTo);
+                            trimmed=true;
+                        }
+                    }
+                }
+                if(contents.length()>0)contents.insert(0,"EVN DirectDraw menu geometry (extracted from runtime log)\n");
             }
-            if(trimmed) contents.insert(0,"[Earlier trace records omitted; showing latest records.]\n");
+            if(contents.length()==0){
+                android.widget.Toast.makeText(this,
+                    "No menu trace records yet. Launch Nova, open an original in-game menu, then try Copy Menu Trace again.",
+                    android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            if(trimmed)contents.insert(0,"[Earlier trace records omitted; showing latest records.]\n");
             android.content.ClipboardManager clipboard=(android.content.ClipboardManager)
                 getSystemService(CLIPBOARD_SERVICE);
-            if(clipboard!=null){
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
-                    "EVN-Native menu trace",contents.toString()));
-                android.widget.Toast.makeText(this,
-                    "Menu trace copied. Paste it into this chat.",
+            if(clipboard==null){
+                android.widget.Toast.makeText(this,"Android clipboard is unavailable. Try again after reopening Diagnostics.",
                     android.widget.Toast.LENGTH_LONG).show();
+                return;
             }
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                "EVN-Native menu trace",contents.toString()));
+            android.widget.Toast.makeText(this,
+                "Menu trace copied ("+contents.length()+" characters). Paste it into this chat.",
+                android.widget.Toast.LENGTH_LONG).show();
         }catch(Exception e){
-            android.widget.Toast.makeText(this,"Could not read menu trace: "+e.getMessage(),
+            android.widget.Toast.makeText(this,"Could not copy menu trace: "+e.getMessage(),
                 android.widget.Toast.LENGTH_LONG).show();
         }
     }

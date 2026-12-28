@@ -541,8 +541,6 @@ int music_open(const char* host_path)
         const char* off = getenv("EVN_NOAUDIO");
         int init = !(off && *off && *off != '0') ? SDL_InitSubSystem(SDL_INIT_AUDIO) : -1;
         g_audio = init == 0;
-        rt_log("[music] SDL audio init: %s%s\n", g_audio ? "ready" : "unavailable",
-               g_audio ? "" : (off && *off && *off != '0' ? " (EVN_NOAUDIO)" : SDL_GetError()));
     }
     if (g_audio)
     {

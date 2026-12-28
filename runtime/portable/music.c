@@ -541,14 +541,14 @@ int music_open(const char* host_path)
         const char* off = getenv("EVN_NOAUDIO");
         int init = !(off && *off && *off != '0') ? SDL_InitSubSystem(SDL_INIT_AUDIO) : -1;
         g_audio = init == 0;
-        rt_log("[music] SDL audio init: %s%s (drivers=%d, current=%s)\\n",
+        rt_log("[music] SDL audio init: %s%s (drivers=%d, current=%s)\n",
                g_audio ? "ready" : "unavailable",
                g_audio ? "" : (off && *off && *off != '0' ? " (EVN_NOAUDIO)" : SDL_GetError()),
                SDL_GetNumAudioDrivers(),
                SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "none");
         if (!g_audio && !(off && *off && *off != '0'))
             for (int driver = 0; driver < SDL_GetNumAudioDrivers(); ++driver)
-                rt_log("[music] SDL audio driver[%d]=%s\\n", driver, SDL_GetAudioDriver(driver));
+                rt_log("[music] SDL audio driver[%d]=%s\n", driver, SDL_GetAudioDriver(driver));
     }
     if (g_audio)
     {

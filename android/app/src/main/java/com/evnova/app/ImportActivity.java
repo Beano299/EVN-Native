@@ -1219,15 +1219,22 @@ public final class ImportActivity extends Activity {
         }
         try(BufferedReader reader=new BufferedReader(new InputStreamReader(
                 new FileInputStream(trace),java.nio.charset.StandardCharsets.UTF_8))){
+            // Keep the most recent trace records so the result fits comfortably in chat.
+            final int shareLimit=6000;
             StringBuilder contents=new StringBuilder();
+            boolean trimmed=false;
             String line;
             while((line=reader.readLine())!=null){
-                if(contents.length()>60000){
-                    contents.append("\n[Trace truncated for sharing.]");
-                    break;
-                }
                 contents.append(line).append('\n');
+                if(contents.length()>shareLimit){
+                    int removeTo=contents.length()-shareLimit;
+                    int nextLine=contents.indexOf("\n",removeTo);
+                    if(nextLine>=0) contents.delete(0,nextLine+1);
+                    else contents.delete(0,removeTo);
+                    trimmed=true;
+                }
             }
+            if(trimmed) contents.insert(0,"[Earlier trace records omitted; showing latest records.]\n");
             android.content.ClipboardManager clipboard=(android.content.ClipboardManager)
                 getSystemService(CLIPBOARD_SERVICE);
             if(clipboard!=null){

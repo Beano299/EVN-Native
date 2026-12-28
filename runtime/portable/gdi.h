@@ -122,6 +122,9 @@ static inline uint32_t gdi_rgb_to_cr(uint32_t rgb) { return ((rgb & 0xFF) << 16)
 GBitmap* gdi_dc_bitmap(GObj* dc);
 int gdi_dc_clip(GObj* dc, GRect* out, int max);
 
+/* Bounded, opt-in geometry trace for GDI menu diagnostics (EVN_TRACE_GDI=1). */
+void gdi_trace_draw(const char* op, GObj* dst, GRect dr, GObj* src, GRect sr, uint32_t rop, uint32_t caller);
+
 /* Text (gdi_text.c). */
 void gdi_text_init(const char* game_dir_guest);
 GFont* gdi_font_create(uint32_t logfont); /* from a LOGFONTA in guest memory */

@@ -16,6 +16,7 @@ on:
       - experimental/fixed-settings-frames-rev-title
       - experimental/pilot-dialog-diagnostics
       - experimental/runtime-log-share
+      - experimental/game-menu-blit-trace
       - experimental/open-pilot-structure-diagnostics
       - experimental/open-pilot-android-picker-implementation
       - experimental/open-pilot-handoff-diagnostics
@@ -47,6 +48,7 @@ on:
       - 'runtime/runtime.c'
       - 'runtime/portable/input.c'
       - 'runtime/portable/music.c'
+      - 'runtime/portable/ddraw.c'
       - 'runtime/portable/quicktime.c'
       - 'runtime/portable/dinput.c'
       - 'runtime/portable/pe.c'

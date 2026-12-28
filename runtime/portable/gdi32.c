@@ -1436,11 +1436,14 @@ static void sh_BitBlt(Guest* g)
     GBitmap* sb = s ? gdi_dc_bitmap(s) : NULL;
     uint32_t caller = rd32(g->esp);
     int percent = pe_dialog_blit_scale_percent(caller);
-    int32_t width = dialog_art_extent((int32_t)ARG(3), percent);
-    int32_t height = dialog_art_extent((int32_t)ARG(4), percent);
+    int32_t original_width = (int32_t)ARG(3), original_height = (int32_t)ARG(4);
+    int32_t width = dialog_art_extent(original_width, percent);
+    int32_t height = dialog_art_extent(original_height, percent);
     int32_t sx = (int32_t)ARG(6) + (s ? s->u.dc.s.vp_x : 0), sy = (int32_t)ARG(7) + (s ? s->u.dc.s.vp_y : 0);
-    GRect dr = { (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y,
-                 (int32_t)ARG(1) + d->u.dc.s.vp_x + width, (int32_t)ARG(2) + d->u.dc.s.vp_y + height };
+    int32_t left = (int32_t)ARG(1) - (width - original_width) / 2;
+    int32_t top = (int32_t)ARG(2) - (height - original_height) / 2;
+    GRect dr = { left + d->u.dc.s.vp_x, top + d->u.dc.s.vp_y,
+                 left + d->u.dc.s.vp_x + width, top + d->u.dc.s.vp_y + height };
     GRect sr = { sx, sy, sx + (int32_t)ARG(3), sy + (int32_t)ARG(4) };
     gdi_trace_draw("BitBlt", d, dr, s, sr, ARG(8), caller);
     blit(d, dr.l, dr.t, width, height, sb, sx, sy,
@@ -1458,11 +1461,14 @@ static void sh_StretchBlt(Guest* g)
     GBitmap* sb = s ? gdi_dc_bitmap(s) : NULL;
     uint32_t caller = rd32(g->esp);
     int percent = pe_dialog_blit_scale_percent(caller);
-    int32_t width = dialog_art_extent((int32_t)ARG(3), percent);
-    int32_t height = dialog_art_extent((int32_t)ARG(4), percent);
+    int32_t original_width = (int32_t)ARG(3), original_height = (int32_t)ARG(4);
+    int32_t width = dialog_art_extent(original_width, percent);
+    int32_t height = dialog_art_extent(original_height, percent);
     int32_t sx = (int32_t)ARG(6) + (s ? s->u.dc.s.vp_x : 0), sy = (int32_t)ARG(7) + (s ? s->u.dc.s.vp_y : 0);
-    GRect dr = { (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y,
-                 (int32_t)ARG(1) + d->u.dc.s.vp_x + width, (int32_t)ARG(2) + d->u.dc.s.vp_y + height };
+    int32_t left = (int32_t)ARG(1) - (width - original_width) / 2;
+    int32_t top = (int32_t)ARG(2) - (height - original_height) / 2;
+    GRect dr = { left + d->u.dc.s.vp_x, top + d->u.dc.s.vp_y,
+                 left + d->u.dc.s.vp_x + width, top + d->u.dc.s.vp_y + height };
     GRect sr = { sx, sy, sx + (int32_t)ARG(8), sy + (int32_t)ARG(9) };
     gdi_trace_draw("StretchBlt", d, dr, s, sr, ARG(10), caller);
     blit(d, dr.l, dr.t, width, height, sb, sx, sy,

@@ -315,8 +315,12 @@ static int is_dialog_text_caller(uint32_t from)
 {
     /* These are the CALL instruction addresses in Nova; the GDI shim sees the
      * return address pushed by CALL (five bytes after each E8 rel32 instruction). */
+    /* The final two addresses are the actual return addresses of the
+     * system-description DrawTextA calls. The old values were five bytes late,
+     * so those text paths silently missed the larger dialog font.
+     */
     return from == 0x004bc948u || from == 0x004bc969u ||
-           from == 0x004bcba0u || from == 0x004bcd0fu;
+           from == 0x004bcb9bu || from == 0x004bcd0au;
 }
 
 static GFont scaled_dialog_font(GFont* base, float scale)
@@ -667,7 +671,16 @@ static void sh_DrawTextW(Guest* g)
     else if (!is_dialog_text_caller(caller) && shell_hud_text_scale(tr.l, tr.r) < 0.999f)
         scaled = scaled_dialog_font(font, 0.88f), font = &scaled;
 #endif
-    uint32_t r = draw_text(d, font, w, n, ARG(3), ARG(4));
+    uint32_t flags = ARG(4);
+    /* Nova's story/mission text is drawn first, then measured in a second call
+     * to grow the dialog. Keep the measurement wrapped like the visible text;
+     * otherwise CALCRECT reports a single line and the panel stays too short.
+     */
+    if (caller == 0x004bc948u && !(flags & DT_SINGLELINE))
+        flags |= DT_WORDBREAK;
+    else if (caller == 0x004bc969u)
+        flags |= DT_WORDBREAK;
+    uint32_t r = draw_text(d, font, w, n, ARG(3), flags);
     free(w);
     RET(r, 5);
 }

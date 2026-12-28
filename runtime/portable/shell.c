@@ -2367,6 +2367,7 @@ static int shell_mouse(int what, int x, int y, int button_no)
  */
 static int map_overlay_key_suppressed;
 static int map_overlay_active;
+static int map_overlay_open_pending;
 
 static int shell_key(int scancode, int mods, int down)
 {
@@ -2381,8 +2382,8 @@ static int shell_key(int scancode, int mods, int down)
     int map_scancode = input_scancode_of_dik(map_dik);
     if (map_scancode && scancode == map_scancode)
     {
-        /* Once we consume the opening press, consume its release too. This also
-         * prevents key-repeat from recursively opening another map.
+        /* Consume both edges and repeats. The modal map loop is started at the
+         * next guest frame boundary, never from inside SDL's event callback.
          */
         if (!down && map_overlay_key_suppressed)
         {
@@ -2392,7 +2393,7 @@ static int shell_key(int scancode, int mods, int down)
         if (down && map_overlay_key_suppressed)
             return 1;
 
-        if (down && sh.screen == SCR_PLAY && !map_overlay_active)
+        if (down && sh.screen == SCR_PLAY && !map_overlay_active && !map_overlay_open_pending)
         {
             uint32_t dialog_count = rd32(0x864F44u);
             uint32_t dialog_top = rd32(0x864F40u);
@@ -2400,10 +2401,7 @@ static int shell_key(int scancode, int mods, int down)
             if (dialog_count && dialog_top && dialog_top != map_dialog)
             {
                 map_overlay_key_suppressed = 1;
-                map_overlay_active = 1;
-                rt_log("[shell] opening galaxy map above active dialog (depth %u)\\n", dialog_count);
-                guest_call(0x004A3AA0u, 0, NULL);
-                map_overlay_active = 0;
+                map_overlay_open_pending = 1;
                 return 1;
             }
         }
@@ -2469,6 +2467,25 @@ void shell_flip(Guest* g)
         sh.hover = sh.press = W_NONE;
     }
     sh.screen = screen;
+
+    /* Enter Nova's modal map loop only after the current SDL event dispatch has
+     * returned to the guest frame loop. Running it from shell_key re-entered the
+     * message pump and could leave the game frozen behind the map.
+     */
+    if (map_overlay_open_pending && !map_overlay_active)
+    {
+        map_overlay_open_pending = 0;
+        uint32_t dialog_count = rd32(0x864F44u);
+        uint32_t dialog_top = rd32(0x864F40u);
+        uint32_t map_dialog = rd32(0x7DCF94u);
+        if (sh.screen == SCR_PLAY && dialog_count && dialog_top && dialog_top != map_dialog)
+        {
+            map_overlay_active = 1;
+            rt_log("[shell] opening galaxy map at guest frame boundary (depth %u)\n", dialog_count);
+            guest_call(0x004A3AA0u, 0, NULL);
+            map_overlay_active = 0;
+        }
+    }
 }
 
 void shell_present(const uint32_t* px, int w, int h)

@@ -295,12 +295,21 @@ int pe_dialog_blit_scale_percent(uint32_t caller)
     if (!count || !top)
         return 100;
 
+    static unsigned art_trace_count;
     for (unsigned i = 0; i < sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]; ++i)
         if (dialog_blit_scales[i].object == top &&
             dialog_has_scaled_art(dialog_blit_scales[i].id) &&
             dialog_blit_scales[i].percent > 100 &&
             dialog_blit_scales[i].percent <= 200)
+        {
+            if (art_trace_count < 8)
+            {
+                rt_log("[dialog-art] DLOG %04x caller %08x scale %u%%\n",
+                       dialog_blit_scales[i].id, caller, dialog_blit_scales[i].percent);
+                ++art_trace_count;
+            }
             return dialog_blit_scales[i].percent;
+        }
 
     return 100;
 }
@@ -329,6 +338,8 @@ static void dialog_created_hook(Guest* g)
     /* Refresh even at 100% so a reused dialog-object address cannot inherit
      * an earlier menu's artwork scale. */
     remember_dialog_blit_scale(object, id, (uint16_t)percent);
+    if (dialog_has_scaled_art(id))
+        rt_log("[dialog-scale] DLOG %04x object %08x menu %d%%\n", id, object, percent);
     if (percent <= 100)
         return;
 

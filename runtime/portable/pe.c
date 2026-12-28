@@ -216,6 +216,95 @@ static int dialog_is_scalable(uint16_t id)
            (id >= 0x0BB8 && id <= 0x0BBD);
 }
 
+/* Bitmap artwork in several original dialog controls is blitted by Nova's
+ * separate image-element renderer, which does not use the scaled DITL rect
+ * for its destination size. Remember the DLOG object/id so the GDI shim can
+ * enlarge only those image blits while that dialog is actually on top.
+ */
+typedef struct DialogBlitScale
+{
+    uint32_t object;
+    uint16_t id;
+    uint16_t percent;
+} DialogBlitScale;
+
+static DialogBlitScale dialog_blit_scales[32];
+static unsigned dialog_blit_scale_next;
+
+static int dialog_has_scaled_art(uint16_t id)
+{
+    switch (id)
+    {
+        case 0x03EA: /* Outfitter */
+        case 0x03EB: /* Outfitter quantity */
+        case 0x03EC: /* Shipyard */
+        case 0x03ED: /* Shipyard information */
+        case 0x03EE: /* Mission selection */
+        case 0x03F4: /* Mission information */
+        case 0x03F8: /* Single mission */
+        case 0x03FB: /* Shipyard information + picture */
+        case 0x03FC: /* Single mission + picture */
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+static void remember_dialog_blit_scale(uint32_t object, uint16_t id, uint16_t percent)
+{
+    if (!object || !dialog_has_scaled_art(id))
+        return;
+
+    for (unsigned i = 0; i < sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]; ++i)
+    {
+        if (dialog_blit_scales[i].object == object)
+        {
+            dialog_blit_scales[i].id = id;
+            dialog_blit_scales[i].percent = percent;
+            return;
+        }
+    }
+
+    dialog_blit_scales[dialog_blit_scale_next] = (DialogBlitScale){ object, id, percent };
+    dialog_blit_scale_next = (dialog_blit_scale_next + 1) %
+        (sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]);
+}
+
+/* The caller values are the return addresses of the original CE r4 BitBlt
+ * and StretchBlt calls inside Nova's shared image-element renderer.
+ */
+int pe_dialog_blit_scale_percent(uint32_t caller)
+{
+    switch (caller)
+    {
+        case 0x00510DB8u:
+        case 0x00510DEBu:
+        case 0x0051121Cu:
+        case 0x0051123Fu:
+        case 0x0051127Bu:
+        case 0x005112A3u:
+        case 0x005112D7u:
+        case 0x00511301u:
+            break;
+        default:
+            return 100;
+    }
+
+    uint32_t count = rd32(0x864F44u);
+    uint32_t top = rd32(0x864F40u);
+    if (!count || !top)
+        return 100;
+
+    for (unsigned i = 0; i < sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]; ++i)
+        if (dialog_blit_scales[i].object == top &&
+            dialog_has_scaled_art(dialog_blit_scales[i].id) &&
+            dialog_blit_scales[i].percent > 100 &&
+            dialog_blit_scales[i].percent <= 200)
+            return dialog_blit_scales[i].percent;
+
+    return 100;
+}
+
 static int scale_dialog_coord(int value, int percent)
 {
     int64_t n = (int64_t)value * percent;
@@ -236,6 +325,8 @@ static void dialog_created_hook(Guest* g)
     int percent = (int)(shell_game_menu_scale() * 100.0f + 0.5f);
     if (percent <= 100 || percent > 200)
         return;
+
+    remember_dialog_blit_scale(object, id, (uint16_t)percent);
 
     uint32_t count = rd32(object + 0x1C);
     uint32_t elements = rd32(object + 0x2C);

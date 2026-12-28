@@ -168,7 +168,9 @@ static unsigned hud_diag_red_candidates, hud_diag_bright_red_preserved, hud_diag
 static int hud_diag_strip_w, hud_diag_strip_h;
 static unsigned hud_diag_frames;
 
-static int R(float v) { return (int)lroundf(v * sh.shell_ui); }
+/* A small independent enlargement for the Android Settings and Controls panels. */
+static float modal_scale = 1.0f;
+static int R(float v) { return (int)lroundf(v * sh.shell_ui * modal_scale); }
 
 static void copy_hud_diagnostic_report(void)
 {
@@ -1112,6 +1114,7 @@ static void modal_panel(void)
         plugins_panel();
         return;
     }
+    modal_scale = 1.08f; /* slightly larger Settings and Controls, independent of game dialogs */
     int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
     int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 6 : 3;
     int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
@@ -1174,6 +1177,7 @@ static void modal_panel(void)
     }
     int bw = R(96), bh = R(26);
     button(W_CLOSE, px + (pw - bw) / 2, py + ph - bh - R(14), bw, bh, "Close", 1);
+    modal_scale = 1.0f;
 }
 
 /* --- editions: each game's own plug-ins and pilots ------------------------------------------------

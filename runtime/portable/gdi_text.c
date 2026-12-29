@@ -680,7 +680,27 @@ static void sh_DrawTextW(Guest* g)
         flags |= DT_WORDBREAK;
     else if (caller == 0x004bc969u)
         flags |= DT_WORDBREAK;
+    int32_t before_l = (int32_t)rd32(ARG(3));
+    int32_t before_t = (int32_t)rd32(ARG(3) + 4);
+    int32_t before_r = (int32_t)rd32(ARG(3) + 8);
+    int32_t before_b = (int32_t)rd32(ARG(3) + 12);
     uint32_t r = draw_text(d, font, w, n, ARG(3), flags);
+#if defined(EV_HOOK_DIALOG_SCALE)
+    if ((caller == 0x004bc948u || caller == 0x004bc969u))
+    {
+        static unsigned mission_text_trace_count;
+        if (mission_text_trace_count < 24)
+        {
+            rt_log("[mission-text] caller=%08x pass=%s chars=%d flags=%08x scale=%.3f font=%dx%d rect=%d,%d,%d,%d -> %d,%d,%d,%d height=%u\\n",
+                   caller, (flags & DT_CALCRECT) ? "measure" : "draw", n, flags,
+                   scale, font->sz->ascent, font->sz->descent,
+                   before_l, before_t, before_r, before_b,
+                   (int32_t)rd32(ARG(3)), (int32_t)rd32(ARG(3) + 4),
+                   (int32_t)rd32(ARG(3) + 8), (int32_t)rd32(ARG(3) + 12), r);
+            ++mission_text_trace_count;
+        }
+    }
+#endif
     free(w);
     RET(r, 5);
 }

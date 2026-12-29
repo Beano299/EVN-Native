@@ -748,7 +748,7 @@ static void find_stretch(void)
 static void load_status_art(const char* game_guest)
 {
     sh.stretch_in = -1; /* (sh starts zeroed: row 0 would be a box) */
-    load_wd_button_art(game_guest);
+    /* EVN Enhanced uses original native button rendering; White Dwarf art is reference-only. */
     each_game_rez(game_guest, pict_from);
     int w = 0, h = 0;
     uint32_t* px = g_pict ? pict_decode(g_pict, g_pict_n, &w, &h) : NULL;
@@ -1067,16 +1067,24 @@ static void button(int id, int x, int y, int w, int h, const char* label, int re
         fill(x - 1, y - 1, w + 2, h + 2, sh.menu1, 42);
     }
     int ix = x + 3, iy = y + 3, iw = w - 6, ih = h - 6;
-    if (g_have_wd_buttons)
-        wd_button(x, y, w, h, down ? 1 : 0);
+    if (sh.presentation_enhanced)
+    {
+        /* Original EVN-Native blue button: metallic frame, deep-blue face,
+         * cyan top edge and distinct hover/pressed fills. No external art. */
+        frame(x, y, w, h, 2);
+        uint32_t base = down ? 0x075078 : hot ? 0x087EAD : 0x063B62;
+        uint32_t glow = down ? 0x0C8CB5 : hot ? 0x16B7E2 : 0x0B6B9A;
+        for (int j = 0; j < ih; ++j)
+        {
+            int pct = 112 - (j * 42 / (ih > 1 ? ih : 1));
+            fill(ix, iy + j, iw, 1, shade(base, pct), 255);
+        }
+        fill(ix + 2, iy, iw - 4, 1, glow, down ? 150 : 210);
+        fill(ix + 2, iy + ih - 1, iw - 4, 1, 0x021C32, 220);
+    }
     else
     {
         frame(x, y, w, h, 2);
-        if (sh.presentation_enhanced)
-        {
-            fill(x + 1, y + 1, w - 2, 1, sh.menu1, 105);
-            fill(x + 1, y + 1, 1, h - 2, sh.menu1, 65);
-        }
         if (red)
             for (int j = 0; j < ih; ++j)
                 fill(ix, iy + j, iw, 1, shade(hot ? sh.menu1 : sh.menu2, (down ? 45 : 85) - 50 * j / (ih > 1 ? ih : 1)), 255);
@@ -1084,8 +1092,8 @@ static void button(int id, int x, int y, int w, int h, const char* label, int re
             fill(ix, iy, iw, ih, sh.list_hi, down ? 255 : 150);
     }
     TFont* f = tfont(sh.btn_font, R((float)sh.btn_font_sz), 0);
-    uint32_t c = g_have_wd_buttons ? (down ? 0xD0D0D0 : 0xFFFFFF)
-        : down ? sh.btn_down : red || hot ? sh.btn_up : sh.presentation_enhanced ? sh.menu1 : sh.dim;
+    uint32_t c = sh.presentation_enhanced ? 0xFFFFFF
+        : down ? sh.btn_down : red || hot ? sh.btn_up : sh.dim;
     text_center(f, ix, iy, iw, ih, label, c);
     wid_add(id, x, y, w, h);
 }

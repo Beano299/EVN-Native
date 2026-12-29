@@ -1071,15 +1071,20 @@ static void button(int id, int x, int y, int w, int h, const char* label, int re
         /* Original EVN-Native blue button: metallic frame, deep-blue face,
          * cyan top edge and distinct hover/pressed fills. No external art. */
         frame(x, y, w, h, 2);
-        uint32_t base = down ? 0x075078 : hot ? 0x087EAD : 0x063B62;
-        uint32_t glow = down ? 0x0C8CB5 : hot ? 0x16B7E2 : 0x0B6B9A;
+        /* A brighter, more fully filled cyan-blue face: the previous navy
+         * gradient looked almost uncoloured on handheld LCDs. Keep a clear
+         * state change for hover/press, with a luminous top edge and deep
+         * lower bevel in the White Dwarf-inspired profile. */
+        uint32_t base = down ? 0x0876A5 : hot ? 0x0B9BCB : 0x0877A9;
+        uint32_t glow = down ? 0x20B9E4 : hot ? 0x62E1FF : 0x35CFF7;
         for (int j = 0; j < ih; ++j)
         {
-            int pct = 112 - (j * 42 / (ih > 1 ? ih : 1));
+            int pct = 112 - (j * 24 / (ih > 1 ? ih : 1));
             fill(ix, iy + j, iw, 1, shade(base, pct), 255);
         }
-        fill(ix + 2, iy, iw - 4, 1, glow, down ? 150 : 210);
-        fill(ix + 2, iy + ih - 1, iw - 4, 1, 0x021C32, 220);
+        fill(ix + 2, iy, iw - 4, 1, glow, down ? 190 : 235);
+        fill(ix + 2, iy + 1, iw - 4, 1, 0x169BC8, hot ? 210 : 175);
+        fill(ix + 2, iy + ih - 1, iw - 4, 1, 0x04334F, 235);
     }
     else
     {

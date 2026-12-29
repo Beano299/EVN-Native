@@ -327,7 +327,20 @@ static int scale_dialog_coord(int value, int percent)
 static void dialog_created_hook(Guest* g)
 {
     uint32_t object = g->ebx;
-    uint16_t id = (uint16_t)rd16(g->esp + 0x10);
+    uint32_t a0 = rd32(g->esp + 0x04);
+    uint32_t a1 = rd32(g->esp + 0x08);
+    uint32_t a2 = rd32(g->esp + 0x0C);
+    uint32_t a3 = rd32(g->esp + 0x10);
+    uint32_t a4 = rd32(g->esp + 0x14);
+    static unsigned create_trace_count;
+    if (create_trace_count < 48)
+    {
+        rt_log("[dialog-create] ebx=%08x esp=%08x args=%08x,%08x,%08x,%08x,%08x menu=%d%%\\n",
+               object, g->esp, a0, a1, a2, a3, a4,
+               (int)(shell_game_menu_scale() * 100.0f + 0.5f));
+        ++create_trace_count;
+    }
+    uint16_t id = (uint16_t)a3;
     if (!object || !dialog_is_scalable(id))
         return;
 

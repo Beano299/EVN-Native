@@ -37,7 +37,8 @@ if [[ "${EVN_SKIP_RECOMPILER_BUILD:-0}" != "1" ]]; then
 fi
 
 if [[ "${EVN_SKIP_GAME_TRANSLATION:-0}" != "1" ]]; then
-    echo "Translating the verified CE r4 executable to C..."
+    # Keep host callback pointers and recompiler hook sites in sync; table.c defines each rt_hook_* symbol.
+    echo "Translating the verified CE r4 executable to C with dialog callback checkpoints..."
     target/release/ev-recomp recomp \
         --meta meta/EV_Nova.ce-r4.meta.json \
         --image generated/images/ce-r4/EV_Nova.exe \

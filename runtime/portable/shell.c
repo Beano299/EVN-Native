@@ -463,7 +463,10 @@ static uint32_t* pict_decode(const unsigned char* d, uint32_t n, int* pw, int* p
             for (unsigned i = 0; i < entries; ++i)
             {
                 const unsigned char* ce = d + p + i * 8;
-                palette[i] = ((uint32_t)(be16(ce + 2) >> 8) << 16)
+                unsigned index = (uint16_t)be16(ce);
+                if (index >= 256)
+                    return NULL;
+                palette[index] = ((uint32_t)(be16(ce + 2) >> 8) << 16)
                     | ((uint32_t)(be16(ce + 4) >> 8) << 8)
                     | (uint32_t)(be16(ce + 6) >> 8);
             }

@@ -359,7 +359,7 @@ static void dialog_created_hook(Guest* g)
      * an earlier menu's artwork scale. */
     remember_dialog_blit_scale(object, id, (uint16_t)art_percent);
     if (dialog_has_scaled_art(id))
-        rt_log("[dialog-scale] DLOG %04x object %08x art %d%% geometry %d%%\\n", id, object, art_percent, percent);
+        rt_log("[dialog-scale] DLOG %04x object %08x art %d%% geometry %d%%\n", id, object, art_percent, percent);
     if (percent == 100)
         return;
 

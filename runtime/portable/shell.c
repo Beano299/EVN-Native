@@ -2731,7 +2731,7 @@ void shell_init(const char* game_guest, int argc, char** argv)
     char* set = read_file(sh.settings, NULL);
     sh.set_side = json_bool(set, "side_panel", 1);
     sh.set_mute = json_bool(set, "mute", 0);
-    float menu_scale = json_num(set, "game_menu_scale", 150.0f);
+    float menu_scale = json_num(set, "game_menu_scale", 120.0f);
     if (menu_scale < 100.0f) menu_scale = 100.0f;
     if (menu_scale > 200.0f) menu_scale = 200.0f;
     sh.game_menu_scale = (int)(menu_scale + 0.5f);

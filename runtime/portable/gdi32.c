@@ -85,7 +85,7 @@ enabled = trace_env_enabled("EVN_TRACE_GDI");
     if (count >= sizeof seen / sizeof seen[0])
         return;
     seen[count++] = item;
-    rt_log("[gdi-geometry] op=%s hwnd=%08x dst=%dx%d rect=%d,%d,%d,%d src=%dx%d rect=%d,%d,%d,%d rop=%08x caller=%08x\n",
+    rt_log("[gdi-geometry] op=%s hwnd=%08x dst=%dx%d rect=%d,%d,%d,%d src=%dx%d rect=%d,%d,%d,%d rop=%08x caller=%08x sample_red=%u/%u sample_dark_red=%u\n",
            item.op, item.hwnd, item.dw, item.dh, item.dl, item.dt, item.dright, item.db,
            item.sw, item.sh, item.sl, item.st, item.sright, item.sb, item.rop, item.caller,
            sample_red, sample_total, sample_dark_red);

@@ -351,7 +351,7 @@ static void dialog_created_hook(Guest* g)
      * an earlier menu's artwork scale. */
     remember_dialog_blit_scale(object, id, (uint16_t)percent);
     if (dialog_has_scaled_art(id))
-        rt_log("[dialog-scale] DLOG %04x object %08x menu %d%%\\n", id, object, percent);
+        rt_log("[dialog-scale] DLOG %04x object %08x menu %d%%\n", id, object, percent);
     if (percent <= 100)
         return;
 
@@ -360,7 +360,7 @@ static void dialog_created_hook(Guest* g)
     if (count > 256 || (count && !elements))
     {
         if (dialog_size_trace_once(id))
-            rt_log("[dialog-size-skip] DLOG %04x invalid DITL count=%u ptr=%08x\\n", id, count, elements);
+            rt_log("[dialog-size-skip] DLOG %04x invalid DITL count=%u ptr=%08x\n", id, count, elements);
         return;
     }
 
@@ -372,7 +372,7 @@ static void dialog_created_hook(Guest* g)
     if (width <= 0 || height <= 0 || width > 8192 || height > 8192)
     {
         if (dialog_size_trace_once(id))
-            rt_log("[dialog-size-skip] DLOG %04x invalid bounds %d,%d,%d,%d items=%u\\n",
+            rt_log("[dialog-size-skip] DLOG %04x invalid bounds %d,%d,%d,%d items=%u\n",
                    id, left, top, right, bottom, count);
         return;
     }
@@ -410,7 +410,7 @@ static void dialog_created_hook(Guest* g)
 
     /* One compact line per dialog ID: report bounds and edge-item coordinates. */
     if (dialog_size_trace_once(id))
-        rt_log("[dialog-size] DLOG %04x %d%% bounds %d,%d,%d,%d -> %d,%d,%d,%d items=%u first=%d,%d,%d,%d->%d,%d,%d,%d last=%d,%d,%d,%d->%d,%d,%d,%d\\n",
+        rt_log("[dialog-size] DLOG %04x %d%% bounds %d,%d,%d,%d -> %d,%d,%d,%d items=%u first=%d,%d,%d,%d->%d,%d,%d,%d last=%d,%d,%d,%d->%d,%d,%d,%d\n",
                id, percent, left, top, right, bottom, new_left, new_top, new_right, new_bottom, count,
                first_before[0], first_before[1], first_before[2], first_before[3],
                first_after[0], first_after[1], first_after[2], first_after[3],

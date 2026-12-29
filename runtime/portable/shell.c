@@ -713,7 +713,9 @@ static uint32_t enhanced_game_hud_pixel(uint32_t p, int y)
     if (r > 28u && r > g + 18u && r > b + 20u)
     {
         unsigned lum = (r * 3u + g * 5u + b * 2u) / 10u;
-        unsigned nr = lum / 9u, ng = lum / 2u, nb = lum < 150u ? lum + 65u : 215u;
+        /* Bright-red target markers use a slightly lighter blue than the panel fill. */
+        unsigned nr = lum / 9u, ng = lum / 2u + 4u, nb = lum < 150u ? lum + 82u : 232u;
+        if (ng > 255u) ng = 255u;
         return (nr << 16) | (ng << 8) | nb;
     }
     return p;

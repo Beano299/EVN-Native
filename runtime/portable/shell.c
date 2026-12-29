@@ -638,6 +638,21 @@ static uint32_t g_pict_n;
 static void pict_from(const char* path)
 {
     uint32_t n;
+    /* Nova Graphics 3 includes PICT 706: the blue/cyan status-bar artwork.
+     * Use it for EVN Enhanced when present; leave the edition's own PICT
+     * untouched as the fallback and as the original profile. */
+    int16_t id = sh.presentation_enhanced ? 706 : sh.status_pict;
+    unsigned char* d = rez_get(path, T_PICT, id, &n);
+    if (d)
+    {
+        free(g_pict);
+        g_pict = d, g_pict_n = n;
+    }
+}
+
+static void pict_original_from(const char* path)
+{
+    uint32_t n;
     unsigned char* d = rez_get(path, T_PICT, sh.status_pict, &n);
     if (d)
     {
@@ -705,9 +720,19 @@ static void find_stretch(void)
 
 static void load_status_art(const char* game_guest)
 {
+    free(sh.strip);
+    sh.strip = NULL;
+    sh.have_strip = 0;
+    sh.strip_h = 0;
     sh.stretch_in = -1; /* (sh starts zeroed: row 0 would be a box) */
-    /* EVN Enhanced uses original native button rendering; White Dwarf art is reference-only. */
+    /* EVN Enhanced uses Nova's existing blue PICT 706 where available.
+     * If an edition has no blue variant, retain its own status-bar artwork. */
+    free(g_pict);
+    g_pict = NULL;
+    g_pict_n = 0;
     each_game_rez(game_guest, pict_from);
+    if (!g_pict && sh.presentation_enhanced)
+        each_game_rez(game_guest, pict_original_from);
     int w = 0, h = 0;
     uint32_t* px = g_pict ? pict_decode(g_pict, g_pict_n, &w, &h) : NULL;
     free(g_pict);
@@ -2380,6 +2405,8 @@ static void activate(int id)
         sh.presentation_enhanced = !sh.presentation_enhanced;
 #if defined(__ANDROID__)
         apply_presentation_palette();
+        if (sh.side)
+            load_status_art(g_files_guest);
 #endif
         json_save_bool_file(sh.presentation, "enhanced_interface", sh.presentation_enhanced);
     }

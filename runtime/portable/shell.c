@@ -2394,7 +2394,7 @@ static void activate(int id)
     {
         sh.game_menu_scale += id == W_OPT_MENU_PLUS ? 10 : -10;
         if (sh.game_menu_scale < 100) sh.game_menu_scale = 100;
-        if (sh.game_menu_scale > 200) sh.game_menu_scale = 200;
+        if (sh.game_menu_scale > 300) sh.game_menu_scale = 300;
         json_save_int_file(sh.settings, "game_menu_scale", sh.game_menu_scale);
     }
     else if (id >= W_SHORT && id < W_SHORT + N_SHORTCUTS)
@@ -2688,7 +2688,7 @@ void shell_init(const char* game_guest, int argc, char** argv)
     sh.set_mute = json_bool(set, "mute", 0);
     float menu_scale = json_num(set, "game_menu_scale", 120.0f);
     if (menu_scale < 100.0f) menu_scale = 100.0f;
-    if (menu_scale > 200.0f) menu_scale = 200.0f;
+    if (menu_scale > 300.0f) menu_scale = 300.0f;
     sh.game_menu_scale = (int)(menu_scale + 0.5f);
     if (ed.on)
     {

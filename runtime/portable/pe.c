@@ -324,6 +324,18 @@ static int scale_dialog_coord(int value, int percent)
 }
 
 /* Called after DITL elements are created, but before Nova builds the dialog's clip region. */
+static int dialog_size_trace_once(uint16_t id)
+{
+    static uint32_t traced_ids[16];
+    static unsigned traced_count;
+    for (unsigned i = 0; i < traced_count; ++i)
+        if (traced_ids[i] == id)
+            return 0;
+    if (traced_count < sizeof traced_ids / sizeof traced_ids[0])
+        traced_ids[traced_count++] = id;
+    return 1;
+}
+
 static void dialog_created_hook(Guest* g)
 {
     uint32_t object = g->ebx;
@@ -339,14 +351,18 @@ static void dialog_created_hook(Guest* g)
      * an earlier menu's artwork scale. */
     remember_dialog_blit_scale(object, id, (uint16_t)percent);
     if (dialog_has_scaled_art(id))
-        rt_log("[dialog-scale] DLOG %04x object %08x menu %d%%\n", id, object, percent);
+        rt_log("[dialog-scale] DLOG %04x object %08x menu %d%%\\n", id, object, percent);
     if (percent <= 100)
         return;
 
     uint32_t count = rd32(object + 0x1C);
     uint32_t elements = rd32(object + 0x2C);
     if (count > 256 || (count && !elements))
+    {
+        if (dialog_size_trace_once(id))
+            rt_log("[dialog-size-skip] DLOG %04x invalid DITL count=%u ptr=%08x\\n", id, count, elements);
         return;
+    }
 
     int left = (int16_t)rd16(object + 0x0C);
     int top = (int16_t)rd16(object + 0x0E);
@@ -354,7 +370,12 @@ static void dialog_created_hook(Guest* g)
     int bottom = (int16_t)rd16(object + 0x12);
     int width = right - left, height = bottom - top;
     if (width <= 0 || height <= 0 || width > 8192 || height > 8192)
+    {
+        if (dialog_size_trace_once(id))
+            rt_log("[dialog-size-skip] DLOG %04x invalid bounds %d,%d,%d,%d items=%u\\n",
+                   id, left, top, right, bottom, count);
         return;
+    }
 
     int new_width = scale_dialog_coord(width, percent);
     int new_height = scale_dialog_coord(height, percent);
@@ -363,35 +384,38 @@ static void dialog_created_hook(Guest* g)
     int new_right = new_left + new_width;
     int new_bottom = new_top + new_height;
 
-    wr16(object + 0x0C, (uint16_t)(int16_t)scale_dialog_coord(new_left, 100));
-    wr16(object + 0x0E, (uint16_t)(int16_t)scale_dialog_coord(new_top, 100));
-    wr16(object + 0x10, (uint16_t)(int16_t)scale_dialog_coord(new_right, 100));
-    wr16(object + 0x12, (uint16_t)(int16_t)scale_dialog_coord(new_bottom, 100));
+    wr16(object + 0x0C, (uint16_t)(int16_t)new_left);
+    wr16(object + 0x0E, (uint16_t)(int16_t)new_top);
+    wr16(object + 0x10, (uint16_t)(int16_t)new_right);
+    wr16(object + 0x12, (uint16_t)(int16_t)new_bottom);
 
+    int first_before[4] = {0, 0, 0, 0}, first_after[4] = {0, 0, 0, 0};
+    int last_before[4] = {0, 0, 0, 0}, last_after[4] = {0, 0, 0, 0};
     for (uint32_t i = 0; i < count; ++i)
     {
         uint32_t element = elements + i * 0x28u;
-        for (uint32_t off = 0x14; off <= 0x1A; off += 2)
+        int before[4], after[4];
+        unsigned k = 0;
+        for (uint32_t off = 0x14; off <= 0x1A; off += 2, ++k)
         {
-            int value = (int16_t)rd16(element + off);
-            wr16(element + off, (uint16_t)(int16_t)scale_dialog_coord(value, percent));
+            before[k] = (int16_t)rd16(element + off);
+            after[k] = scale_dialog_coord(before[k], percent);
+            wr16(element + off, (uint16_t)(int16_t)after[k]);
         }
+        if (i == 0)
+            for (k = 0; k < 4; ++k) first_before[k] = before[k], first_after[k] = after[k];
+        if (i + 1 == count)
+            for (k = 0; k < 4; ++k) last_before[k] = before[k], last_after[k] = after[k];
     }
 
-    /* One compact line per dialog ID: enough to verify the actual bounds update
-     * without flooding Android logs with every text draw and raw stack argument. */
-    static uint32_t traced_ids[16];
-    static unsigned traced_count;
-    int seen = 0;
-    for (unsigned i = 0; i < traced_count; ++i)
-        if (traced_ids[i] == id)
-            seen = 1;
-    if (!seen && traced_count < sizeof traced_ids / sizeof traced_ids[0])
-    {
-        traced_ids[traced_count++] = id;
-        rt_log("[dialog-size] DLOG %04x %d%% bounds %d,%d,%d,%d -> %d,%d,%d,%d items=%u\n",
-               id, percent, left, top, right, bottom, new_left, new_top, new_right, new_bottom, count);
-    }
+    /* One compact line per dialog ID: report bounds and edge-item coordinates. */
+    if (dialog_size_trace_once(id))
+        rt_log("[dialog-size] DLOG %04x %d%% bounds %d,%d,%d,%d -> %d,%d,%d,%d items=%u first=%d,%d,%d,%d->%d,%d,%d,%d last=%d,%d,%d,%d->%d,%d,%d,%d\\n",
+               id, percent, left, top, right, bottom, new_left, new_top, new_right, new_bottom, count,
+               first_before[0], first_before[1], first_before[2], first_before[3],
+               first_after[0], first_after[1], first_after[2], first_after[3],
+               last_before[0], last_before[1], last_before[2], last_before[3],
+               last_after[0], last_after[1], last_after[2], last_after[3]);
 }
 
 static void install_dialog_scale_hook(void)

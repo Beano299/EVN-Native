@@ -2035,6 +2035,38 @@ static uint32_t sys_color(uint32_t i)
     return i < 31 ? c[i] : 0;
 }
 
+/* Opt-in trace of native menu-panel fills after EVN palette mapping. */
+static void trace_evn_panel_fill(GObj* dc, GRect rect, uint32_t brush, uint32_t caller)
+{
+    static int enabled = -1;
+    typedef struct FillTrace
+    {
+        uint32_t caller, brush, color;
+        int left, top, width, height;
+    } FillTrace;
+    static FillTrace seen[96];
+    static unsigned count;
+    if (enabled < 0)
+        enabled = getenv("EVN_TRACE_PANEL") != NULL;
+    if (!enabled || !evn_presentation_theme || !dc)
+        return;
+    int none = 0;
+    uint32_t color = brush_rgb(dc, brush, rect.l, rect.t, &none);
+    if (none)
+        return;
+    FillTrace item = { caller, brush, color, rect.l, rect.t,
+                       rect.r - rect.l, rect.b - rect.t };
+    for (unsigned i = 0; i < count; ++i)
+        if (!memcmp(&seen[i], &item, sizeof item))
+            return;
+    if (count >= sizeof seen / sizeof seen[0])
+        return;
+    seen[count++] = item;
+    rt_log("[evn-panel-fill] caller=%08x brush=%08x rgb=%06x rect=%d,%d %dx%d\n",
+           item.caller, item.brush, item.color, item.left, item.top,
+           item.width, item.height);
+}
+
 /* FillRect(hdc, rect, brush) */
 static void sh_FillRect(Guest* g)
 {
@@ -2059,6 +2091,7 @@ static void sh_FillRect(Guest* g)
         brush = sys_brush[brush];
     }
     gdi_trace_draw("FillRect", d, r, NULL, (GRect){ 0, 0, 0, 0 }, brush, rd32(g->esp));
+    trace_evn_panel_fill(d, r, brush, rd32(g->esp));
     fill_device_rect(d, r, brush, 0xF0);
     RET(1, 3);
 }

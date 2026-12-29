@@ -389,7 +389,7 @@ static void dialog_created_hook(Guest* g)
     if (!seen && traced_count < sizeof traced_ids / sizeof traced_ids[0])
     {
         traced_ids[traced_count++] = id;
-        rt_log("[dialog-size] DLOG %04x %d%% bounds %d,%d,%d,%d -> %d,%d,%d,%d items=%u\\n",
+        rt_log("[dialog-size] DLOG %04x %d%% bounds %d,%d,%d,%d -> %d,%d,%d,%d items=%u\n",
                id, percent, left, top, right, bottom, new_left, new_top, new_right, new_bottom, count);
     }
 }

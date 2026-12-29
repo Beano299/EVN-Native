@@ -504,11 +504,14 @@ static inline uint32_t px_get(const unsigned char* row, int32_t x, int bpp)
  * Counts are aggregate; no pixel data is emitted. A small fixed grid bounds the cost. */
 static void trace_surface_red_sample(const Obj* s)
 {
-    static unsigned samples;
+    static unsigned unlocks, samples;
     static int enabled = -1;
     if (enabled < 0)
         enabled = getenv("EVN_TRACE_GDI") && *getenv("EVN_TRACE_GDI") == '1';
-    if (!enabled || !s || samples >= 12 || s->w <= 0 || s->h <= 0)
+    if (!enabled || !s || s->w <= 0 || s->h <= 0)
+        return;
+    /* Sample periodically rather than only at startup, so later menu/dialog screens are seen. */
+    if (++unlocks % 60u || samples >= 24)
         return;
     ++samples;
     unsigned red = 0, dark_red = 0, total = 0;

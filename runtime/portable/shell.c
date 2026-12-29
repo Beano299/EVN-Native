@@ -1983,7 +1983,7 @@ static void plugins_panel(void)
     int rh = R(24), pw = R(480), body = ed.navail ? rows * rh : R(72);
     int ph = R(76) + body + R(30) + (pages > 1 ? R(24) : 0) + R(48);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
-    frame(px, py, pw, ph, 4);
+    info_panel(px, py, pw, ph, 4);
     wid_add(W_MODAL, px, py, pw, ph);
     TFont* title = tfont(sh.btn_font, R((float)sh.btn_font_sz + 4), 1);
     TFont* f = tfont(sh.intf_font, R((float)sh.intf_font_sz), 0);

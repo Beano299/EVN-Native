@@ -700,6 +700,25 @@ static uint32_t enhanced_strip_pixel(uint32_t p)
     return p;
 }
 
+/* The top radar square contains live ship/contact artwork, so retain its bright
+ * reds. Below it, the right-hand status strip is interface chrome: map the
+ * brighter red panel fills there as well as the darker fills handled above. */
+static uint32_t enhanced_game_hud_pixel(uint32_t p, int y)
+{
+    if (!sh.presentation_enhanced)
+        return p;
+    if (y < R(190))
+        return enhanced_strip_pixel(p);
+    unsigned r = (p >> 16) & 255u, g = (p >> 8) & 255u, b = p & 255u;
+    if (r > 28u && r > g + 18u && r > b + 20u)
+    {
+        unsigned lum = (r * 3u + g * 5u + b * 2u) / 10u;
+        unsigned nr = lum / 9u, ng = lum / 2u, nb = lum < 150u ? lum + 65u : 215u;
+        return (nr << 16) | (ng << 8) | nb;
+    }
+    return p;
+}
+
 /* the art's last box, found down its middle column from the bottom: the edge (lit), then black inside */
 static void find_stretch(void)
 {
@@ -2128,7 +2147,7 @@ static void compose(void)
                     ++red_candidates;
                 else if (r > 176u && r > g + 35u && r > b + 35u)
                     ++bright_red_preserved;
-                uint32_t after = sh.presentation_enhanced ? enhanced_strip_pixel(before) : before;
+                uint32_t after = enhanced_game_hud_pixel(before, y);
                 if (after != before)
                     ++changed;
                 *p = after;

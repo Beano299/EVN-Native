@@ -1484,9 +1484,14 @@ static void sh_TransparentBlt(Guest* g)
     if (!d || !s)
         RET(0, 11);
     GBitmap* sb = gdi_dc_bitmap(s);
+    uint32_t caller = rd32(g->esp);
+    int32_t dx = (int32_t)ARG(1) + d->u.dc.s.vp_x, dy = (int32_t)ARG(2) + d->u.dc.s.vp_y;
+    int32_t sx = (int32_t)ARG(6) + s->u.dc.s.vp_x, sy = (int32_t)ARG(7) + s->u.dc.s.vp_y;
+    gdi_trace_draw("TransparentBlt", d, (GRect){dx, dy, dx + (int32_t)ARG(3), dy + (int32_t)ARG(4)},
+        s, (GRect){sx, sy, sx + (int32_t)ARG(8), sy + (int32_t)ARG(9)}, 0xCC0020u, caller);
     g_blit_key = gdi_cr_to_rgb(ARG(10) & 0xFFFFFFu);
-    blit(d, (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y, (int32_t)ARG(3), (int32_t)ARG(4), sb,
-        (int32_t)ARG(6) + s->u.dc.s.vp_x, (int32_t)ARG(7) + s->u.dc.s.vp_y, (int32_t)ARG(8), (int32_t)ARG(9), 0xCC0020u);
+    blit(d, dx, dy, (int32_t)ARG(3), (int32_t)ARG(4), sb,
+        sx, sy, (int32_t)ARG(8), (int32_t)ARG(9), 0xCC0020u);
     g_blit_key = -1;
     RET(1, 11);
 }
@@ -1503,7 +1508,11 @@ static void sh_StretchDIBits(Guest* g)
     int32_t sy = (int32_t)ARG(6), sh = (int32_t)ARG(8);
     if (src.bottom_up)
         sy = src.h - sy - sh;
-    blit(d, (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y, (int32_t)ARG(3), (int32_t)ARG(4), &src,
+    uint32_t caller = rd32(g->esp);
+    int32_t dx = (int32_t)ARG(1) + d->u.dc.s.vp_x, dy = (int32_t)ARG(2) + d->u.dc.s.vp_y;
+    gdi_trace_draw("StretchDIBits", d, (GRect){dx, dy, dx + (int32_t)ARG(3), dy + (int32_t)ARG(4)},
+        NULL, (GRect){(int32_t)ARG(5), sy, (int32_t)ARG(5) + (int32_t)ARG(7), sy + sh}, ARG(12), caller);
+    blit(d, dx, dy, (int32_t)ARG(3), (int32_t)ARG(4), &src,
         (int32_t)ARG(5), sy, (int32_t)ARG(7), sh, ARG(12));
     RET((uint32_t)sh, 13);
 }
@@ -1526,7 +1535,11 @@ static void sh_SetDIBitsToDevice(Guest* g)
     }
     if (src.bottom_up)
         sy = src.h - sy - h;
-    blit(d, (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y, (int32_t)ARG(3), h, &src, (int32_t)ARG(5), sy,
+    uint32_t caller = rd32(g->esp);
+    int32_t dx = (int32_t)ARG(1) + d->u.dc.s.vp_x, dy = (int32_t)ARG(2) + d->u.dc.s.vp_y;
+    gdi_trace_draw("SetDIBitsToDevice", d, (GRect){dx, dy, dx + (int32_t)ARG(3), dy + h},
+        NULL, (GRect){(int32_t)ARG(5), sy, (int32_t)ARG(5) + (int32_t)ARG(3), sy + h}, 0xCC0020u, caller);
+    blit(d, dx, dy, (int32_t)ARG(3), h, &src, (int32_t)ARG(5), sy,
         (int32_t)ARG(3), h, 0xCC0020u);
     RET(lines, 12);
 }

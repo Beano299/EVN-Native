@@ -208,6 +208,8 @@ static void install_nearest_map_hooks(void)
 
 #if !defined(XI_SPLIT) && defined(EV_HOOK_DIALOG_SCALE)
 extern GuestFn rt_hook_dialog_created;
+extern GuestFn rt_hook_dialog_dispatch_enter;
+extern GuestFn rt_hook_dialog_dispatch_return;
 extern float shell_game_menu_scale(void);
 extern float shell_game_menu_geometry_scale(void);
 
@@ -451,10 +453,55 @@ static void dialog_created_hook(Guest* g)
                last_after[0], last_after[1], last_after[2], last_after[3]);
 }
 
+static uint16_t dialog_trace_id_for_object(uint32_t object)
+{
+    if (!object)
+        return 0xFFFFu;
+    for (unsigned i = 0; i < sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]; ++i)
+        if (dialog_blit_scales[i].object == object)
+            return dialog_blit_scales[i].id;
+    return 0xFFFFu;
+}
+
+/* These checkpoints bracket Nova's indirect dialog callback. Keep the trace
+ * bounded: the dispatcher is shared by every modal dialog and runs often. */
+static void dialog_dispatch_enter_hook(Guest* g)
+{
+    static unsigned traces;
+    if (traces >= 24)
+        return;
+    uint32_t active = rd32(0x864F40u);
+    uint32_t object = g->ebp ? g->ebp : active;
+    uint16_t id = dialog_trace_id_for_object(object);
+    if (id != 0x03EA && id != 0x03F9)
+        return;
+    uint32_t callback = object ? rd32(object + 0x34u) : 0;
+    rt_log("[dialog-dispatch-enter] id=%04x active=%08x frame=%08x callback=%08x esp=%08x\n",
+           id, active, g->ebp, callback, g->esp);
+    ++traces;
+}
+
+static void dialog_dispatch_return_hook(Guest* g)
+{
+    static unsigned traces;
+    if (traces >= 24)
+        return;
+    uint32_t active = rd32(0x864F40u);
+    uint32_t object = g->ebp ? g->ebp : active;
+    uint16_t id = dialog_trace_id_for_object(object);
+    if (id != 0x03EA && id != 0x03F9)
+        return;
+    rt_log("[dialog-dispatch-return] id=%04x active=%08x frame=%08x callback_result=%u eax=%08x\n",
+           id, active, g->ebp, (unsigned)(g->eax & 0xFFu), g->eax);
+    ++traces;
+}
+
 static void install_dialog_scale_hook(void)
 {
     rt_hook_dialog_created = dialog_created_hook;
-    rt_log("[recomp] CE r4 in-game dialog size hook installed\n");
+    rt_hook_dialog_dispatch_enter = dialog_dispatch_enter_hook;
+    rt_hook_dialog_dispatch_return = dialog_dispatch_return_hook;
+    rt_log("[recomp] CE r4 in-game dialog size and dispatch hooks installed\n");
 }
 #endif
 

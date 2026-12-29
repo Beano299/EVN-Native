@@ -2047,7 +2047,7 @@ static void trace_evn_panel_fill(GObj* dc, GRect rect, uint32_t brush, uint32_t 
     static FillTrace seen[96];
     static unsigned count;
     if (enabled < 0)
-        enabled = getenv("EVN_TRACE_PANEL") != NULL;
+        enabled = getenv("EVN_TRACE_PANEL") != NULL || getenv("EVN_TRACE_GDI") != NULL;
     if (!enabled || !evn_presentation_theme || !dc)
         return;
     int none = 0;

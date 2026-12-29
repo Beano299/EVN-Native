@@ -327,20 +327,7 @@ static int scale_dialog_coord(int value, int percent)
 static void dialog_created_hook(Guest* g)
 {
     uint32_t object = g->ebx;
-    uint32_t a0 = rd32(g->esp + 0x04);
-    uint32_t a1 = rd32(g->esp + 0x08);
-    uint32_t a2 = rd32(g->esp + 0x0C);
-    uint32_t a3 = rd32(g->esp + 0x10);
-    uint32_t a4 = rd32(g->esp + 0x14);
-    static unsigned create_trace_count;
-    if (create_trace_count < 48)
-    {
-        rt_log("[dialog-create] ebx=%08x esp=%08x args=%08x,%08x,%08x,%08x,%08x menu=%d%%\n",
-               object, g->esp, a0, a1, a2, a3, a4,
-               (int)(shell_game_menu_scale() * 100.0f + 0.5f));
-        ++create_trace_count;
-    }
-    uint16_t id = (uint16_t)a3;
+    uint16_t id = (uint16_t)rd32(g->esp + 0x10);
     if (!object || !dialog_is_scalable(id))
         return;
 
@@ -389,6 +376,21 @@ static void dialog_created_hook(Guest* g)
             int value = (int16_t)rd16(element + off);
             wr16(element + off, (uint16_t)(int16_t)scale_dialog_coord(value, percent));
         }
+    }
+
+    /* One compact line per dialog ID: enough to verify the actual bounds update
+     * without flooding Android logs with every text draw and raw stack argument. */
+    static uint32_t traced_ids[16];
+    static unsigned traced_count;
+    int seen = 0;
+    for (unsigned i = 0; i < traced_count; ++i)
+        if (traced_ids[i] == id)
+            seen = 1;
+    if (!seen && traced_count < sizeof traced_ids / sizeof traced_ids[0])
+    {
+        traced_ids[traced_count++] = id;
+        rt_log("[dialog-size] DLOG %04x %d%% bounds %d,%d,%d,%d -> %d,%d,%d,%d items=%u\\n",
+               id, percent, left, top, right, bottom, new_left, new_top, new_right, new_bottom, count);
     }
 }
 

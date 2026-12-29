@@ -335,7 +335,7 @@ static void dialog_created_hook(Guest* g)
     static unsigned create_trace_count;
     if (create_trace_count < 48)
     {
-        rt_log("[dialog-create] ebx=%08x esp=%08x args=%08x,%08x,%08x,%08x,%08x menu=%d%%\\n",
+        rt_log("[dialog-create] ebx=%08x esp=%08x args=%08x,%08x,%08x,%08x,%08x menu=%d%%\n",
                object, g->esp, a0, a1, a2, a3, a4,
                (int)(shell_game_menu_scale() * 100.0f + 0.5f));
         ++create_trace_count;

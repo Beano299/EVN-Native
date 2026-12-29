@@ -632,6 +632,7 @@ static void sh_DrawTextA(Guest* g)
     uint32_t caller = rd32(g->esp);
     uint16_t* w = mac_text(caller) ? widen_mac(ARGS(1), n) : widen(ARGS(1), n);
     GFont* font = dc_font(d);
+    uint32_t flags = ARG(4);
 #if defined(EV_HOOK_DIALOG_SCALE)
     GFont scaled;
     float scale = shell_game_menu_geometry_scale();
@@ -640,7 +641,31 @@ static void sh_DrawTextA(Guest* g)
     else if (!is_dialog_text_caller(caller) && shell_hud_text_scale(tr.l, tr.r) < 0.999f)
         scaled = scaled_dialog_font(font, 0.88f), font = &scaled;
 #endif
-    uint32_t r = draw_text(d, font, w, n, ARG(3), ARG(4));
+    /* Nova's mission/story panel draws and measures through DrawTextA on some
+     * editions. Keep the measurement pass wrapped exactly like the draw pass,
+     * so CALCRECT returns the full scaled height for the dialog layout code. */
+    if (caller == 0x004bc948u && !(flags & DT_SINGLELINE))
+        flags |= DT_WORDBREAK;
+    else if (caller == 0x004bc969u)
+        flags |= DT_WORDBREAK;
+    uint32_t r = draw_text(d, font, w, n, ARG(3), flags);
+#if defined(EV_HOOK_DIALOG_SCALE)
+    if (caller == 0x004bc948u || caller == 0x004bc969u)
+    {
+        static unsigned mission_text_a_trace_count;
+        if (mission_text_a_trace_count < 24)
+        {
+            rt_log("[mission-text-a] caller=%08x pass=%s chars=%d flags=%08x scale=%.3f font=%dx%d rect=%d,%d,%d,%d -> %d,%d,%d,%d height=%u\\n",
+                   caller, (flags & DT_CALCRECT) ? "measure" : "draw", n, flags,
+                   scale, font->sz->ascent, font->sz->descent,
+                   (int32_t)rd32(ARG(3)), (int32_t)rd32(ARG(3) + 4),
+                   (int32_t)rd32(ARG(3) + 8), (int32_t)rd32(ARG(3) + 12),
+                   (int32_t)rd32(ARG(3)), (int32_t)rd32(ARG(3) + 4),
+                   (int32_t)rd32(ARG(3) + 8), (int32_t)rd32(ARG(3) + 12), r);
+            ++mission_text_a_trace_count;
+        }
+    }
+#endif
     free(w);
     RET(r, 5);
 }

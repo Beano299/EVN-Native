@@ -500,6 +500,51 @@ static inline uint32_t px_get(const unsigned char* row, int32_t x, int bpp)
     }
 }
 
+/* Diagnostic-only sampling of the visible DirectDraw surface after the guest unlocks it.
+ * Counts are aggregate; no pixel data is emitted. A small fixed grid bounds the cost. */
+static void trace_surface_red_sample(const Obj* s)
+{
+    static unsigned samples;
+    static int enabled = -1;
+    if (enabled < 0)
+        enabled = getenv("EVN_TRACE_GDI") && *getenv("EVN_TRACE_GDI") == '1';
+    if (!enabled || !s || samples >= 12 || s->w <= 0 || s->h <= 0)
+        return;
+    ++samples;
+    unsigned red = 0, dark_red = 0, total = 0;
+    const int nx = 32, ny = 18;
+    GBitmap b;
+    view(s, &b);
+    for (int gy = 0; gy < ny; ++gy)
+    {
+        int y = (int)(((int64_t)(2 * gy + 1) * s->h) / (2 * ny));
+        const unsigned char* row = GUEST_PTR(s->bits + (uint32_t)(y * s->pitch));
+        for (int gx = 0; gx < nx; ++gx)
+        {
+            int x = (int)(((int64_t)(2 * gx + 1) * s->w) / (2 * nx));
+            uint32_t rgb;
+            if (s->bpp == 16)
+                rgb = gdi_rgb16(px_get(row, x, s->bpp), s->masks);
+            else if (s->bpp == 32)
+                rgb = px_get(row, x, s->bpp) & 0xFFFFFFu;
+            else if (s->bpp == 24)
+                rgb = px_get(row, x, s->bpp) & 0xFFFFFFu;
+            else
+                rgb = gdi_get_rgb(&b, x, y);
+            unsigned r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, bl = rgb & 255;
+            if (r >= 72 && r > g * 3 / 2 && r > bl * 3 / 2)
+            {
+                ++red;
+                if (r < 160 && g < 72 && bl < 72)
+                    ++dark_red;
+            }
+            ++total;
+        }
+    }
+    rt_log("[surface-sample] surface=%d size=%dx%d bpp=%d grid=%dx%d red=%u/%u dark_red=%u\n",
+           idx_of(s), s->w, s->h, s->bpp, nx, ny, red, total, dark_red);
+}
+
 static inline void px_put(unsigned char* row, int32_t x, int bpp, uint32_t v)
 {
     switch (bpp)
@@ -870,7 +915,10 @@ static void surf_Unlock(Guest* g)
     o->locks--;
     trace_surface_access(1, o, (GRect){ 0, 0, o->w, o->h });
     if (is_visible(o))
+    {
+        trace_surface_red_sample(o);
         present();
+    }
     RET(DD_OK, 2);
 }
 

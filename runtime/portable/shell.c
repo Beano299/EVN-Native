@@ -700,9 +700,9 @@ static uint32_t enhanced_strip_pixel(uint32_t p)
     return p;
 }
 
-/* The top radar square contains live ship/contact artwork, so retain its bright
- * reds. Below it, the right-hand status strip is interface chrome: map the
- * brighter red panel fills there as well as the darker fills handled above. */
+/* Keep the live radar square's artwork intact. Below it, use the same blue
+ * conversion for every red interface shade: panel fills and target markers
+ * should read as one coherent treatment, not two different blues. */
 static uint32_t enhanced_game_hud_pixel(uint32_t p, int y)
 {
     if (!sh.presentation_enhanced)
@@ -713,9 +713,7 @@ static uint32_t enhanced_game_hud_pixel(uint32_t p, int y)
     if (r > 28u && r > g + 18u && r > b + 20u)
     {
         unsigned lum = (r * 3u + g * 5u + b * 2u) / 10u;
-        /* Bright-red target markers use a slightly lighter blue than the panel fill. */
-        unsigned nr = lum / 9u, ng = lum / 2u + 4u, nb = lum < 150u ? lum + 82u : 232u;
-        if (ng > 255u) ng = 255u;
+        unsigned nr = lum / 9u, ng = lum / 2u, nb = lum < 150u ? lum + 65u : 215u;
         return (nr << 16) | (ng << 8) | nb;
     }
     return p;

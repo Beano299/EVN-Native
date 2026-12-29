@@ -36,7 +36,7 @@ void gdi_trace_draw(const char* op, GObj* dst, GRect dr, GObj* src, GRect sr, ui
     static unsigned count;
     if (enabled < 0)
     {
-enabled = getenv("EVN_TRACE_GDI") != NULL;
+enabled = trace_env_enabled("EVN_TRACE_GDI");
     }
     if (!enabled || !dst)
         return;
@@ -64,6 +64,14 @@ enabled = getenv("EVN_TRACE_GDI") != NULL;
 
 /* Android presentation profile: use EVN colours for standard system accents. */
 static int evn_presentation_theme;
+
+/* Android's SDL manifest supplies diagnostic environment switches. Treat
+ * explicit false values as disabled so normal APKs stay quiet. */
+static int trace_env_enabled(const char* name)
+{
+    const char* value = getenv(name);
+    return value && value[0] && strcmp(value, "0") && strcasecmp(value, "false");
+}
 static uint32_t evn_from[10], evn_to[10];
 static unsigned evn_palette_count;
 
@@ -2047,7 +2055,7 @@ static void trace_evn_panel_fill(GObj* dc, GRect rect, uint32_t brush, uint32_t 
     static FillTrace seen[96];
     static unsigned count;
     if (enabled < 0)
-        enabled = getenv("EVN_TRACE_PANEL") != NULL || getenv("EVN_TRACE_GDI") != NULL;
+        enabled = trace_env_enabled("EVN_TRACE_PANEL") || trace_env_enabled("EVN_TRACE_GDI");
     if (!enabled || !evn_presentation_theme || !dc)
         return;
     int none = 0;

@@ -691,7 +691,7 @@ static void sh_DrawTextW(Guest* g)
         static unsigned mission_text_trace_count;
         if (mission_text_trace_count < 24)
         {
-            rt_log("[mission-text] caller=%08x pass=%s chars=%d flags=%08x scale=%.3f font=%dx%d rect=%d,%d,%d,%d -> %d,%d,%d,%d height=%u\\n",
+            rt_log("[mission-text] caller=%08x pass=%s chars=%d flags=%08x scale=%.3f font=%dx%d rect=%d,%d,%d,%d -> %d,%d,%d,%d height=%u\n",
                    caller, (flags & DT_CALCRECT) ? "measure" : "draw", n, flags,
                    scale, font->sz->ascent, font->sz->descent,
                    before_l, before_t, before_r, before_b,

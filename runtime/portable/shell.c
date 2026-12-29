@@ -382,7 +382,8 @@ static unsigned char* rez_get(const char* path, const unsigned char type[4], int
             if (idx >= n)
                 goto done;
             uint32_t off = le32(ent + idx * 12), sz = le32(ent + idx * 12 + 4);
-            out = sz && sz < (1u << 20) ? (unsigned char*)malloc(sz) : NULL;
+            /* Main-menu and animation PICTs in community editions can exceed 1 MiB. */
+            out = sz && sz < (16u << 20) ? (unsigned char*)malloc(sz) : NULL;
             if (out && (vf_seek(f, off, 0) < 0 || vf_read(f, out, sz) != sz))
                 free(out), out = NULL;
             if (out)

@@ -32,6 +32,7 @@ on:
       - 'android/app/src/main/assets/launcher/**'
       - 'android/app/src/main/java/com/evnova/app/**'
       - 'android/app/src/main/java/org/libsdl/app/**'
+      - 'android/app/src/main/AndroidManifest.xml'
       - 'android/app/jni/**'
       - 'android/app/jni/src/CMakeLists.txt'
       - 'crates/**'
@@ -172,6 +173,7 @@ jobs:
         env:
           EVN_SKIP_RECOMPILER_BUILD: "1"
           EVN_SKIP_GAME_TRANSLATION: "1"
+          EVN_TRACE_GDI: "1"
         shell: bash
         run: |
           set +e

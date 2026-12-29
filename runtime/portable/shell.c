@@ -937,6 +937,36 @@ static void frame(int x, int y, int w, int h, int ring)
     }
 }
 
+/* Resizable EVN-Native information panel. Inspired by the upper/middle/lower
+ * construction seen in classic EV UI themes, but drawn entirely from our own palette.
+ * The border and header/footer caps stay fixed while the central face absorbs height. */
+static void info_panel(int x, int y, int w, int h, int ring)
+{
+    frame(x, y, w, h, ring);
+    if (!sh.presentation_enhanced || w <= R(12) || h <= R(24))
+        return;
+    int inset = ring + 2;
+    int left = x + inset, right = x + w - inset;
+    int top = y + inset, bottom = y + h - inset;
+    int cap = R(30);
+    if (cap > (bottom - top) / 3)
+        cap = (bottom - top) / 3;
+    /* Header cap: brighter at the top, fading into the same navy as the body. */
+    for (int j = 0; j < cap; ++j)
+    {
+        int pct = 30 - j * 18 / (cap > 1 ? cap : 1);
+        fill(left, top + j, right - left, 1, 0x0B5275, pct);
+    }
+    /* A restrained footer cap balances the panel without competing with its text. */
+    for (int j = 0; j < cap / 2; ++j)
+    {
+        int pct = 12 - j * 8 / (cap / 2 > 1 ? cap / 2 : 1);
+        fill(left, bottom - cap / 2 + j, right - left, 1, 0x0B5275, pct);
+    }
+    fill(left + R(5), top + cap, right - left - R(10), 1, 0x16B7E2, 45);
+    fill(left + R(5), bottom - cap / 2 - 1, right - left - R(10), 1, 0x16B7E2, 35);
+}
+
 static void text_at(TFont* t, int x, int y, const char* s, uint32_t c)
 {
     int base = y + t->ascent;
@@ -1180,7 +1210,7 @@ static void modal_panel(void)
     int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
     int ph = R(48) + rows * rh + R(76) + (sh.modal == M_SETTINGS ? R(18) : 0);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
-    frame(px, py, pw, ph, 4);
+    info_panel(px, py, pw, ph, 4);
     wid_add(W_MODAL, px, py, pw, ph);
     TFont* title = tfont(sh.btn_font, R((float)sh.btn_font_sz + 4), 1);
     TFont* f = tfont(sh.intf_font, R((float)sh.intf_font_sz), 0);

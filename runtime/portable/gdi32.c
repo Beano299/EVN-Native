@@ -20,6 +20,8 @@
 
 static GObj* g_objs; /* GDI_MAX of them */
 
+static int trace_env_enabled(const char* name);
+
 /* One-shot, opt-in geometry trace for original menus. The game also draws its HUD
  * through GDI, so record destination bounds, source bitmap size and guest caller;
  * the distinct-entry cap keeps a full test session's log bounded. */

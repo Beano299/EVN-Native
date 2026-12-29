@@ -380,11 +380,11 @@ static void dialog_created_hook(Guest* g)
         int r = (int16_t)rd16(object + 0x10);
         int b = (int16_t)rd16(object + 0x12);
         uint32_t nitems = rd32(object + 0x1C);
-        rt_log("[dialog-scale-state] DLOG %04x target=%d%% geometry=%d%% bounds=%d,%d,%d,%d size=%dx%d items=%u\\n",
+        rt_log("[dialog-scale-state] DLOG %04x target=%d%% geometry=%d%% bounds=%d,%d,%d,%d size=%dx%d items=%u\n",
                id, art_percent, percent, l, t, r, b, r - l, b - t, nitems);
     }
     if (dialog_has_scaled_art(id))
-        rt_log("[dialog-scale] DLOG %04x object %08x art %d%% geometry %d%%\\n", id, object, art_percent, percent);
+        rt_log("[dialog-scale] DLOG %04x object %08x art %d%% geometry %d%%\n", id, object, art_percent, percent);
     if (percent == 100)
         return;
 

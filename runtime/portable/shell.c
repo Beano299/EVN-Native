@@ -1261,7 +1261,7 @@ static void modal_panel(void)
     TFont* f = tfont(sh.intf_font, R((float)sh.intf_font_sz), 0);
     TFont* s = tfont(sh.intf_font, R((float)sh.intf_sub_sz), 0);
     text_center(title, px, py + R(10), pw, R(24), sh.modal == M_CONTROLS ? "CONTROLS" : "SETTINGS", sh.bright);
-    fill(px + R(20), py + R(38), pw - R(40), 1, sh.menu2, 255);
+    fill(px + R(20), py + R(38), pw - R(40), 1, sh.presentation_enhanced ? 0x16B7E2 : sh.menu2, 255);
     int y = py + R(48), ix = px + R(16), iw = pw - R(32);
     if (sh.modal == M_SETTINGS)
     {
@@ -1964,8 +1964,14 @@ static void name_lines(TFont* f, int w, char lines[2][256], int nlines)
 static void button_off(int x, int y, int w, int h, const char* label)
 {
     frame(x, y, w, h, 2);
+    if (sh.presentation_enhanced)
+    {
+        fill(x + 3, y + 3, w - 6, h - 6, 0x101F2B, 255);
+        fill(x + 4, y + 3, w - 8, 1, 0x31566B, 190);
+    }
     TFont* f = tfont(sh.btn_font, R((float)sh.btn_font_sz), 0);
-    text_center(f, x + 3, y + 3, w - 6, h - 6, label, sh.btn_grey);
+    text_center(f, x + 3, y + 3, w - 6, h - 6,
+        label, sh.presentation_enhanced ? 0x7893A3 : sh.btn_grey);
 }
 
 /* the main menu: the plug-ins loaded, as one row under the left of the menu's art, level with
@@ -1981,20 +1987,24 @@ static void plugins_plate(int left, int bottom, int stop)
         w = R(440);
     if (w < R(120))
         return;
-    /* dark red, a little see-through, in a bright red line, the text bright red: the menu's two
-     * colors (cölr 128's, so a plug-in's or a TC's own) */
-    uint32_t dark = (sh.menu2 >> 1) & 0x7F7F7F, line = sh.menu1;
-    fill(x, y, w, bh, dark, 200);
-    fill(x, y, w, 1, line, 230), fill(x, y + bh - 1, w, 1, line, 230);
-    fill(x, y + 1, 1, bh - 2, line, 230), fill(x + w - 1, y + 1, 1, bh - 2, line, 230);
+    /* Enhanced gets an original EVN-Native navy/cyan plate; Original keeps
+     * the selected edition's own palette and appearance. */
+    uint32_t dark = sh.presentation_enhanced ? 0x06243A : (sh.menu2 >> 1) & 0x7F7F7F;
+    uint32_t line = sh.presentation_enhanced ? 0x16B7E2 : sh.menu1;
+    uint32_t ink = sh.presentation_enhanced ? 0xFFFFFF : sh.menu1;
+    fill(x, y, w, bh, dark, 220);
+    fill(x, y, w, 1, line, 240), fill(x, y + bh - 1, w, 1, line, 240);
+    fill(x, y + 1, 1, bh - 2, line, 240), fill(x + w - 1, y + 1, 1, bh - 2, line, 240);
+    if (sh.presentation_enhanced)
+        fill(x + 2, y + 2, w - 4, 1, 0x0B5275, 220);
     TFont* f = tfont(sh.menu_font, sh.menu_font_sz + 1, 0);
     TFont* fb = tfont(sh.menu_font, sh.menu_font_sz + 1, 1);
     int ty = y + (bh - f->ascent - f->descent) / 2, tx = x + R(8);
-    text_at(fb, tx, ty, "Plug-ins:", sh.menu1);
+    text_at(fb, tx, ty, "Plug-ins:", ink);
     tx += text_w(fb, "Plug-ins:") + R(6);
     char lines[2][256];
     name_lines(f, x + w - R(8) - tx, lines, 1);
-    text_at(f, tx, ty, ed_count(ed.chosen) ? lines[0] : "None", sh.menu1);
+    text_at(f, tx, ty, ed_count(ed.chosen) ? lines[0] : "None", ink);
     if (!ed.on)
         return;
     int bx = x + w + m;

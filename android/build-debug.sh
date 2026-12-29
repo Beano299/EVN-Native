@@ -74,6 +74,11 @@ fi
 
 if [[ "${EVN_SKIP_APK_BUILD:-0}" != "1" ]]; then
     echo "Building the Android ARM64 debug APK..."
-    ./android/gradlew -p android :app:assembleDebug
+    GRADLE_ARGS=()
+    if [[ "${EVN_TRACE_GDI:-0}" == "1" ]]; then
+        GRADLE_ARGS+=("-PevnTraceGdi=true")
+        echo "Enabling opt-in GDI and enhanced panel diagnostics..."
+    fi
+    ./android/gradlew -p android :app:assembleDebug "${GRADLE_ARGS[@]}"
     echo "APK: $ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
 fi

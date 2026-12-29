@@ -212,3 +212,5 @@ jobs:
 # Rebuild trigger: include pilot CreateFileA and ReadFile tracing.
 # Rebuild trigger: exact cölr 128 menu palette mapping for Enhanced interface.
 # Rebuild trigger: sample bitmap source colours for EVN menu-panel diagnostics.
+
+# Rebuild trigger: sample unlocked DirectDraw primary surfaces for red menu-panel diagnostics.

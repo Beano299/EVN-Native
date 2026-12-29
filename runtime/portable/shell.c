@@ -635,6 +635,17 @@ static const unsigned char T_PICT[4] = { 'P', 'I', 'C', 'T' };
 static unsigned char* g_pict;
 static uint32_t g_pict_n;
 
+typedef struct UiPict
+{
+    uint32_t* pixels;
+    int w, h;
+} UiPict;
+
+/* White Dwarf's normal, pressed and disabled three-slice button artwork (PICT 7500-7508).
+ * These are loaded from the user's installed .rez files; no White Dwarf art is bundled. */
+static UiPict g_wd_buttons[9];
+static int g_have_wd_buttons;
+
 static void pict_from(const char* path)
 {
     uint32_t n;
@@ -660,6 +671,37 @@ static void each_game_rez(const char* game_guest, void (*fn)(const char* path))
         snprintf(g, sizeof g, "%s\\%s", at[0] ? at : game_guest, FOLDERS[i]);
         each_rez(g, fn, 0);
     }
+}
+
+static void wd_button_pict_from(const char* path)
+{
+    for (int i = 0; i < 9; ++i)
+    {
+        uint32_t n = 0;
+        unsigned char* d = rez_get(path, T_PICT, (int16_t)(7500 + i), &n);
+        if (!d)
+            continue;
+        int w = 0, h = 0;
+        uint32_t* pixels = pict_decode(d, n, &w, &h);
+        free(d);
+        if (pixels && w > 0 && h > 0)
+        {
+            free(g_wd_buttons[i].pixels);
+            g_wd_buttons[i].pixels = pixels;
+            g_wd_buttons[i].w = w;
+            g_wd_buttons[i].h = h;
+        }
+    }
+}
+
+static void load_wd_button_art(const char* game_guest)
+{
+    each_game_rez(game_guest, wd_button_pict_from);
+    g_have_wd_buttons = 1;
+    for (int i = 0; i < 3; ++i)
+        if (!g_wd_buttons[i].pixels)
+            g_have_wd_buttons = 0;
+    rt_log("[shell] White Dwarf button artwork: %s\n", g_have_wd_buttons ? "loaded" : "not found");
 }
 
 static int dark(uint32_t p) { return ((p >> 16) & 255) + ((p >> 8) & 255) + (p & 255) < 60; }
@@ -706,6 +748,7 @@ static void find_stretch(void)
 static void load_status_art(const char* game_guest)
 {
     sh.stretch_in = -1; /* (sh starts zeroed: row 0 would be a box) */
+    load_wd_button_art(game_guest);
     each_game_rez(game_guest, pict_from);
     int w = 0, h = 0;
     uint32_t* px = g_pict ? pict_decode(g_pict, g_pict_n, &w, &h) : NULL;
@@ -982,6 +1025,38 @@ static int wid_at(int x, int y)
 }
 
 /* a button: the status bar's black boxes in the game, the menu's dark reds on the main menu */
+static void pict_blit_scaled(const UiPict* p, int x, int y, int w, int h)
+{
+    if (!p || !p->pixels || p->w <= 0 || p->h <= 0 || w <= 0 || h <= 0)
+        return;
+    int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y;
+    int x1 = x + w > sh.cw ? sh.cw : x + w, y1 = y + h > sh.ch ? sh.ch : y + h;
+    for (int dy = y0; dy < y1; ++dy)
+    {
+        int sy = (dy - y) * p->h / h;
+        for (int dx = x0; dx < x1; ++dx)
+        {
+            int sx = (dx - x) * p->w / w;
+            sh.cv[(size_t)dy * (size_t)sh.cw + (size_t)dx] =
+                p->pixels[(size_t)sy * (size_t)p->w + (size_t)sx] & 0xFFFFFF;
+        }
+    }
+}
+
+static void wd_button(int x, int y, int w, int h, int state)
+{
+    int first = state == 1 ? 3 : state == 2 ? 6 : 0;
+    const UiPict* left = &g_wd_buttons[first];
+    const UiPict* middle = &g_wd_buttons[first + 1];
+    const UiPict* right = &g_wd_buttons[first + 2];
+    int cap = R(13);
+    if (cap < 1) cap = 1;
+    if (cap * 2 > w) cap = w / 2;
+    pict_blit_scaled(left, x, y, cap, h);
+    pict_blit_scaled(middle, x + cap, y, w - cap * 2, h);
+    pict_blit_scaled(right, x + w - cap, y, cap, h);
+}
+
 static void button(int id, int x, int y, int w, int h, const char* label, int red)
 {
     int hot = sh.hover == id, down = hot && sh.press == id;
@@ -991,20 +1066,26 @@ static void button(int id, int x, int y, int w, int h, const char* label, int re
         fill(x - 2, y - 2, w + 4, h + 4, sh.menu1, 28);
         fill(x - 1, y - 1, w + 2, h + 2, sh.menu1, 42);
     }
-    frame(x, y, w, h, 2);
-    if (sh.presentation_enhanced)
-    {
-        fill(x + 1, y + 1, w - 2, 1, sh.menu1, 105);
-        fill(x + 1, y + 1, 1, h - 2, sh.menu1, 65);
-    }
     int ix = x + 3, iy = y + 3, iw = w - 6, ih = h - 6;
-    if (red)
-        for (int j = 0; j < ih; ++j)
-            fill(ix, iy + j, iw, 1, shade(hot ? sh.menu1 : sh.menu2, (down ? 45 : 85) - 50 * j / (ih > 1 ? ih : 1)), 255);
-    else if (hot)
-        fill(ix, iy, iw, ih, sh.list_hi, down ? 255 : 150);
+    if (g_have_wd_buttons)
+        wd_button(x, y, w, h, down ? 1 : 0);
+    else
+    {
+        frame(x, y, w, h, 2);
+        if (sh.presentation_enhanced)
+        {
+            fill(x + 1, y + 1, w - 2, 1, sh.menu1, 105);
+            fill(x + 1, y + 1, 1, h - 2, sh.menu1, 65);
+        }
+        if (red)
+            for (int j = 0; j < ih; ++j)
+                fill(ix, iy + j, iw, 1, shade(hot ? sh.menu1 : sh.menu2, (down ? 45 : 85) - 50 * j / (ih > 1 ? ih : 1)), 255);
+        else if (hot)
+            fill(ix, iy, iw, ih, sh.list_hi, down ? 255 : 150);
+    }
     TFont* f = tfont(sh.btn_font, R((float)sh.btn_font_sz), 0);
-    uint32_t c = down ? sh.btn_down : red || hot ? sh.btn_up : sh.presentation_enhanced ? sh.menu1 : sh.dim;
+    uint32_t c = g_have_wd_buttons ? (down ? 0xD0D0D0 : 0xFFFFFF)
+        : down ? sh.btn_down : red || hot ? sh.btn_up : sh.presentation_enhanced ? sh.menu1 : sh.dim;
     text_center(f, ix, iy, iw, ih, label, c);
     wid_add(id, x, y, w, h);
 }

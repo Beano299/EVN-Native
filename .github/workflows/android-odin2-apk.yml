@@ -214,3 +214,5 @@ jobs:
 # Rebuild trigger: sample bitmap source colours for EVN menu-panel diagnostics.
 
 # Rebuild trigger: sample unlocked DirectDraw primary surfaces for red menu-panel diagnostics.
+
+# Rebuild trigger: periodically sample DirectDraw frames so menu navigation is captured.

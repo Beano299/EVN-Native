@@ -337,6 +337,18 @@ static int dialog_size_trace_once(uint16_t id)
     return 1;
 }
 
+static int dialog_scale_state_trace_once(uint16_t id)
+{
+    static uint16_t traced_ids[16];
+    static unsigned traced_count;
+    for (unsigned i = 0; i < traced_count; ++i)
+        if (traced_ids[i] == id)
+            return 0;
+    if (traced_count < sizeof traced_ids / sizeof traced_ids[0])
+        traced_ids[traced_count++] = id;
+    return 1;
+}
+
 static void dialog_created_hook(Guest* g)
 {
     uint32_t object = g->ebx;
@@ -358,8 +370,21 @@ static void dialog_created_hook(Guest* g)
     /* Refresh even at 100% so a reused dialog-object address cannot inherit
      * an earlier menu's artwork scale. */
     remember_dialog_blit_scale(object, id, (uint16_t)art_percent);
+
+    /* Capture real DLOG dimensions before the optional extra ratio is applied.
+     * This distinguishes an upstream ui_scale effect from a missing hook. */
+    if (dialog_scale_state_trace_once(id))
+    {
+        int l = (int16_t)rd16(object + 0x0C);
+        int t = (int16_t)rd16(object + 0x0E);
+        int r = (int16_t)rd16(object + 0x10);
+        int b = (int16_t)rd16(object + 0x12);
+        uint32_t nitems = rd32(object + 0x1C);
+        rt_log("[dialog-scale-state] DLOG %04x target=%d%% geometry=%d%% bounds=%d,%d,%d,%d size=%dx%d items=%u\\n",
+               id, art_percent, percent, l, t, r, b, r - l, b - t, nitems);
+    }
     if (dialog_has_scaled_art(id))
-        rt_log("[dialog-scale] DLOG %04x object %08x art %d%% geometry %d%%\n", id, object, art_percent, percent);
+        rt_log("[dialog-scale] DLOG %04x object %08x art %d%% geometry %d%%\\n", id, object, art_percent, percent);
     if (percent == 100)
         return;
 

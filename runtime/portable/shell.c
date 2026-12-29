@@ -2541,6 +2541,16 @@ static float read_ui_scale(const char* game_guest)
 
 float shell_game_menu_scale(void) { return sh.on ? (float)sh.game_menu_scale / 100.0f : 1.0f; }
 
+/* The requested menu size is absolute relative to Nova's native UI. The
+ * original dialog geometry has already been multiplied by ui_scale, so the
+ * DLOG/DITL hook applies only the remaining ratio. Bitmap artwork is handled
+ * separately in pe.c and still uses the absolute requested scale. */
+float shell_game_menu_geometry_scale(void)
+{
+    float ui = sh.ui >= 0.5f ? sh.ui : 1.0f;
+    return shell_game_menu_scale() / ui;
+}
+
 void shell_init(const char* game_guest, int argc, char** argv)
 {
     if (rt_image_timestamp != CE_R4)

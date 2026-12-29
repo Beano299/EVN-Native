@@ -17,6 +17,7 @@ on:
       - experimental/pilot-dialog-diagnostics
       - experimental/runtime-log-share
       - experimental/game-menu-blit-trace
+      - experimental/white-dwarf-button-polish
       - experimental/open-pilot-structure-diagnostics
       - experimental/open-pilot-android-picker-implementation
       - experimental/open-pilot-handoff-diagnostics

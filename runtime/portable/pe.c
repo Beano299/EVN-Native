@@ -209,6 +209,7 @@ static void install_nearest_map_hooks(void)
 #if !defined(XI_SPLIT) && defined(EV_HOOK_DIALOG_SCALE)
 extern GuestFn rt_hook_dialog_created;
 extern float shell_game_menu_scale(void);
+extern float shell_game_menu_geometry_scale(void);
 
 static int dialog_is_scalable(uint16_t id)
 {
@@ -343,16 +344,23 @@ static void dialog_created_hook(Guest* g)
     if (!object || !dialog_is_scalable(id))
         return;
 
-    int percent = (int)(shell_game_menu_scale() * 100.0f + 0.5f);
-    if (percent < 100 || percent > 200)
+    int art_percent = (int)(shell_game_menu_scale() * 100.0f + 0.5f);
+    if (art_percent < 100 || art_percent > 200)
+        art_percent = 100;
+
+    /* ui_scale has already enlarged Nova's DLOG/DITL geometry and fonts.
+     * Apply only the remaining ratio to geometry, but scale bitmap artwork
+     * from native size because its renderer does not use ui_scale. */
+    int percent = (int)(shell_game_menu_geometry_scale() * 100.0f + 0.5f);
+    if (percent < 25 || percent > 300)
         percent = 100;
 
     /* Refresh even at 100% so a reused dialog-object address cannot inherit
      * an earlier menu's artwork scale. */
-    remember_dialog_blit_scale(object, id, (uint16_t)percent);
+    remember_dialog_blit_scale(object, id, (uint16_t)art_percent);
     if (dialog_has_scaled_art(id))
-        rt_log("[dialog-scale] DLOG %04x object %08x menu %d%%\n", id, object, percent);
-    if (percent <= 100)
+        rt_log("[dialog-scale] DLOG %04x object %08x art %d%% geometry %d%%\\n", id, object, art_percent, percent);
+    if (percent == 100)
         return;
 
     uint32_t count = rd32(object + 0x1C);

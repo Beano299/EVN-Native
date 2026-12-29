@@ -45,6 +45,31 @@ enabled = trace_env_enabled("EVN_TRACE_GDI");
         return;
     GBitmap* db = gdi_dc_bitmap(dst);
     GBitmap* sb = src ? gdi_dc_bitmap(src) : NULL;
+    /* Coarse source-colour sampling helps distinguish bitmap-backed menu
+     * panels from portraits and ship artwork without logging image data. */
+    unsigned sample_total = 0, sample_red = 0, sample_dark_red = 0;
+    if (sb && sb->w > 0 && sb->h > 0)
+    {
+        int32_t l = sr.l < 0 ? 0 : sr.l, t = sr.t < 0 ? 0 : sr.t;
+        int32_t r = sr.r > sb->w ? sb->w : sr.r, b = sr.b > sb->h ? sb->h : sr.b;
+        if (r > l && b > t)
+        {
+            for (unsigned iy = 0; iy < 12; ++iy)
+                for (unsigned ix = 0; ix < 12; ++ix)
+                {
+                    int32_t px = l + (int32_t)(((uint64_t)(r - l) * (ix * 2 + 1)) / 24);
+                    int32_t py = t + (int32_t)(((uint64_t)(b - t) * (iy * 2 + 1)) / 24);
+                    uint32_t rgb = gdi_get_rgb(sb, px, py);
+                    unsigned red = (rgb >> 16) & 255, green = (rgb >> 8) & 255, blue = rgb & 255;
+                    ++sample_total;
+                    if (red > 35 && red * 100 >= green * 125 && red * 100 >= blue * 125)
+                    {
+                        ++sample_red;
+                        if (red < 115) ++sample_dark_red;
+                    }
+                }
+        }
+    }
     Trace item = { 0 };
     snprintf(item.op, sizeof item.op, "%s", op ? op : "draw");
     item.hwnd = dst->u.dc.hwnd;
@@ -62,7 +87,8 @@ enabled = trace_env_enabled("EVN_TRACE_GDI");
     seen[count++] = item;
     rt_log("[gdi-geometry] op=%s hwnd=%08x dst=%dx%d rect=%d,%d,%d,%d src=%dx%d rect=%d,%d,%d,%d rop=%08x caller=%08x\n",
            item.op, item.hwnd, item.dw, item.dh, item.dl, item.dt, item.dright, item.db,
-           item.sw, item.sh, item.sl, item.st, item.sright, item.sb, item.rop, item.caller);
+           item.sw, item.sh, item.sl, item.st, item.sright, item.sb, item.rop, item.caller,
+           sample_red, sample_total, sample_dark_red);
 }
 
 /* Android presentation profile: use EVN colours for standard system accents. */

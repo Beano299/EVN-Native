@@ -36,11 +36,7 @@ void gdi_trace_draw(const char* op, GObj* dst, GRect dr, GObj* src, GRect sr, ui
     static unsigned count;
     if (enabled < 0)
     {
-#if defined(__ANDROID__)
-        enabled = 1; /* the bounded trace is automatic in the diagnostic Android build */
-#else
-        enabled = getenv("EVN_TRACE_GDI") != NULL;
-#endif
+enabled = getenv("EVN_TRACE_GDI") != NULL;
     }
     if (!enabled || !dst)
         return;

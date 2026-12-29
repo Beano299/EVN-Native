@@ -263,17 +263,17 @@ void rt_fatal(Guest* g, uint32_t addr, const char* what)
     if (addr == 0x004B8659u || addr == 0x004B867Fu)
     {
         uint32_t caller = rd32(g->esp + 0x34);
-        rt_log("[blit-scale-fault] caller=%08x ebx_rect=%08x ecx_rect=%08x args=%08x,%08x,%08x,%08x,%08x\\n",
+        rt_log("[blit-scale-fault] caller=%08x ebx_rect=%08x ecx_rect=%08x args=%08x,%08x,%08x,%08x,%08x\n",
             caller, g->ebx, g->ecx,
             rd32(g->esp + 0x38), rd32(g->esp + 0x3c),
             rd32(g->esp + 0x40), rd32(g->esp + 0x44),
             rd32(g->esp + 0x48));
-        rt_log("[blit-scale-fault] EBX rect LTRB=%d,%d,%d,%d size=%d x %d\\n",
+        rt_log("[blit-scale-fault] EBX rect LTRB=%d,%d,%d,%d size=%d x %d\n",
             (int16_t)rd16(g->ebx), (int16_t)rd16(g->ebx + 2),
             (int16_t)rd16(g->ebx + 4), (int16_t)rd16(g->ebx + 6),
             (int16_t)rd16(g->ebx + 4) - (int16_t)rd16(g->ebx),
             (int16_t)rd16(g->ebx + 6) - (int16_t)rd16(g->ebx + 2));
-        rt_log("[blit-scale-fault] ECX rect LTRB=%d,%d,%d,%d size=%d x %d\\n",
+        rt_log("[blit-scale-fault] ECX rect LTRB=%d,%d,%d,%d size=%d x %d\n",
             (int16_t)rd16(g->ecx), (int16_t)rd16(g->ecx + 2),
             (int16_t)rd16(g->ecx + 4), (int16_t)rd16(g->ecx + 6),
             (int16_t)rd16(g->ecx + 4) - (int16_t)rd16(g->ecx),

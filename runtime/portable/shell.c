@@ -440,38 +440,67 @@ static uint32_t* pict_decode(const unsigned char* d, uint32_t n, int* pw, int* p
             p += 4 + (uint16_t)be16(d + p + 2);
             continue;
         }
-        if (op != 0x009A)
+        if (op != 0x0098 && op != 0x009A)
             return NULL;
-        NEED(4 + 46 + 18);
-        p += 4; /* baseAddr */
+        int direct = op == 0x009A;
+        NEED((direct ? 4 : 0) + 46);
+        if (direct)
+            p += 4; /* DirectBitsRect has a baseAddr before its PixMap. */
         int rb = (uint16_t)be16(d + p) & 0x3FFF;
         int t = be16(d + p + 2), l = be16(d + p + 4), b = be16(d + p + 6), r = be16(d + p + 8);
         int pack = (uint16_t)be16(d + p + 12), bits = (uint16_t)be16(d + p + 28), cmps = (uint16_t)be16(d + p + 30);
-        p += 46 + 18; /* the pixmap, then srcRect, dstRect, mode */
+        p += 46;
+        uint32_t palette[256] = { 0 };
+        if (!direct && bits <= 8)
+        {
+            /* PackBitsRect's indexed PixMap carries a QuickDraw ColorTable. */
+            NEED(8);
+            uint16_t entries = (uint16_t)be16(d + p + 6) + 1;
+            p += 8;
+            if (!entries || entries > 256)
+                return NULL;
+            NEED((uint32_t)entries * 8);
+            for (unsigned i = 0; i < entries; ++i)
+            {
+                const unsigned char* ce = d + p + i * 8;
+                palette[i] = ((uint32_t)(be16(ce + 2) >> 8) << 16)
+                    | ((uint32_t)(be16(ce + 4) >> 8) << 8)
+                    | (uint32_t)(be16(ce + 6) >> 8);
+            }
+            p += (uint32_t)entries * 8;
+        }
+        NEED(18);
+        p += 18; /* source rect, destination rect, transfer mode */
         int w = r - l, h = b - t;
-        if (w <= 0 || h <= 0 || w > 4096 || h > 4096 || (bits != 16 && bits != 32) || rb < w * (bits == 16 ? 2 : cmps))
+        int minrow = bits == 16 ? w * 2 : bits == 32 ? w * cmps : (w * bits + 7) / 8;
+        if (w <= 0 || h <= 0 || w > 4096 || h > 4096 ||
+            (bits != 1 && bits != 2 && bits != 4 && bits != 8 && bits != 16 && bits != 32) ||
+            rb < minrow || (bits == 32 && (cmps != 3 && cmps != 4)))
             return NULL;
         uint32_t* out = (uint32_t*)malloc((size_t)w * (size_t)h * 4);
         unsigned char* row = (unsigned char*)malloc((size_t)rb);
+        if (!out || !row)
+        {
+            free(out);
+            free(row);
+            return NULL;
+        }
         int unit = bits == 16 ? 2 : 1;
         for (int y = 0; y < h; ++y)
         {
             memset(row, 0, (size_t)rb);
             if (rb < 8 || pack == 1)
             {
-                if (p + (uint32_t)rb > n)
-                    goto bad;
+                NEED((uint32_t)rb);
                 memcpy(row, d + p, (size_t)rb);
                 p += (uint32_t)rb;
             }
             else
             {
-                if (p + 2 > n)
-                    goto bad;
+                NEED(1);
                 uint32_t cnt = rb > 250 ? (uint16_t)be16(d + p) : d[p];
                 p += rb > 250 ? 2 : 1;
-                if (p + cnt > n)
-                    goto bad;
+                NEED(cnt);
                 uint32_t q = p, end = p + cnt;
                 int o = 0;
                 while (q < end && o < rb)
@@ -481,30 +510,43 @@ static uint32_t* pict_decode(const unsigned char* d, uint32_t n, int* pw, int* p
                     {
                         int k = (f + 1) * unit;
                         if (q + (uint32_t)k > end || o + k > rb)
-                            break;
+                            goto bad;
                         memcpy(row + o, d + q, (size_t)k);
                         q += (uint32_t)k, o += k;
                     }
                     else if (f > 128)
                     {
                         if (q + (uint32_t)unit > end)
-                            break;
+                            goto bad;
                         for (int k = 0; k < 257 - f && o + unit <= rb; ++k, o += unit)
                             memcpy(row + o, d + q, (size_t)unit);
                         q += (uint32_t)unit;
                     }
                 }
                 p = end;
+                if (o != rb)
+                    goto bad;
             }
             uint32_t* o32 = out + (size_t)y * (size_t)w;
             for (int x = 0; x < w; ++x)
+            {
                 if (bits == 16)
                 {
                     unsigned v = (unsigned)row[2 * x] << 8 | row[2 * x + 1];
                     o32[x] = ((v >> 10 & 31) * 255 / 31) << 16 | ((v >> 5 & 31) * 255 / 31) << 8 | (v & 31) * 255 / 31;
                 }
-                else /* planes: (alpha,) red, green, blue */
+                else if (bits == 32) /* planes: (alpha,) red, green, blue */
                     o32[x] = (uint32_t)row[(cmps - 3) * w + x] << 16 | (uint32_t)row[(cmps - 2) * w + x] << 8 | row[(cmps - 1) * w + x];
+                else
+                {
+                    unsigned bit = (unsigned)x * (unsigned)bits;
+                    unsigned shift = 8u - (unsigned)bits - (bit & 7u);
+                    unsigned index = (row[bit >> 3] >> shift) & ((1u << bits) - 1u);
+                    if (index >= 256)
+                        goto bad;
+                    o32[x] = palette[index];
+                }
+            }
         }
         free(row);
         *pw = w, *ph = h;

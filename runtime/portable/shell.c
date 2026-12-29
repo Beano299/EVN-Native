@@ -2309,9 +2309,14 @@ static void show(void)
                         if (title_button_region &&
                             red > green + 18u && red > blue + 22u && red > 24u)
                         {
-                            unsigned br = red / 6u;
-                            unsigned bg = red * 5u / 4u > 170u ? 170u : red * 5u / 4u;
-                            unsigned bb = red * 2u > 230u ? 230u : red * 2u;
+                            /* Match the cyan-blue EVN panel palette: retain the
+                             * original button shading, but shift every red fill
+                             * into a consistent navy-to-cyan blue range. */
+                            unsigned br = red / 12u;
+                            unsigned bg = red / 2u + 42u;
+                            unsigned bb = red + 55u;
+                            if (bg > 190u) bg = 190u;
+                            if (bb > 245u) bb = 245u;
                             game_pixel = (br << 16) | (bg << 8) | bb;
                             red = br; green = bg; blue = bb;
                         }

@@ -2054,10 +2054,19 @@ static void trace_evn_panel_fill(GObj* dc, GRect rect, uint32_t brush, uint32_t 
     uint32_t color = brush_rgb(dc, brush, rect.l, rect.t, &none);
     if (none)
         return;
-    FillTrace item = { caller, brush, color, rect.l, rect.t,
-                       rect.r - rect.l, rect.b - rect.t };
+    FillTrace item = { 0 };
+    item.caller = caller;
+    item.brush = brush;
+    item.color = color;
+    item.left = rect.l;
+    item.top = rect.t;
+    item.width = rect.r - rect.l;
+    item.height = rect.b - rect.t;
     for (unsigned i = 0; i < count; ++i)
-        if (!memcmp(&seen[i], &item, sizeof item))
+        if (seen[i].caller == item.caller && seen[i].brush == item.brush &&
+            seen[i].color == item.color && seen[i].left == item.left &&
+            seen[i].top == item.top && seen[i].width == item.width &&
+            seen[i].height == item.height)
             return;
     if (count >= sizeof seen / sizeof seen[0])
         return;

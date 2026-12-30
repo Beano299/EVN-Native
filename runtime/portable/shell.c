@@ -1292,7 +1292,7 @@ static void modal_panel(void)
         int gy = y + R(20);
         char menu_size[16];
         snprintf(menu_size, sizeof menu_size, "%d%%", sh.game_menu_scale);
-        text_at(f, ix + R(8), gy + (bh - f->ascent - f->descent) / 2, "Game Menu Size", sh.list_text);
+        text_at(f, ix + R(8), gy + (bh - f->ascent - f->descent) / 2, "Menu Size (restart)", sh.list_text);
         button(W_OPT_MENU_MINUS, gx, gy, bw, bh, "-", 0);
         text_center(f, gx + bw + gap, gy, vw, bh, menu_size, sh.bright);
         button(W_OPT_MENU_PLUS, gx + bw + gap + vw + gap, gy, bw, bh, "+", 0);
@@ -2695,17 +2695,12 @@ static float read_ui_scale(const char* game_guest)
     return ui;
 }
 
-float shell_game_menu_scale(void) { return sh.on ? (float)sh.game_menu_scale / 100.0f : 1.0f; }
+/* The size in use this run: the ui_scale the game started with. Bitmap artwork is scaled
+ * to it in pe.c, as CE's renderer does not apply ui_scale to it. */
+float shell_game_menu_scale(void) { return sh.on && sh.ui >= 0.5f ? sh.ui : 1.0f; }
 
-/* The requested menu size is absolute relative to Nova's native UI. The
- * original dialog geometry has already been multiplied by ui_scale, so the
- * DLOG/DITL hook applies only the remaining ratio. Bitmap artwork is handled
- * separately in pe.c and still uses the absolute requested scale. */
-float shell_game_menu_geometry_scale(void)
-{
-    float ui = sh.ui >= 0.5f ? sh.ui : 1.0f;
-    return shell_game_menu_scale() / ui;
-}
+/* CE has already laid out the DLOG/DITL at ui_scale: nothing left to resize. */
+float shell_game_menu_geometry_scale(void) { return 1.0f; }
 
 void shell_init(const char* game_guest, int argc, char** argv)
 {
@@ -2742,7 +2737,11 @@ void shell_init(const char* game_guest, int argc, char** argv)
     char* set = read_file(sh.settings, NULL);
     sh.set_side = json_bool(set, "side_panel", 1);
     sh.set_mute = json_bool(set, "mute", 0);
+    #if defined(__ANDROID__)
+    float menu_scale = json_num(set, "game_menu_scale", 150.0f);
+#else
     float menu_scale = json_num(set, "game_menu_scale", 120.0f);
+#endif
     if (menu_scale < 100.0f) menu_scale = 100.0f;
     if (menu_scale > 300.0f) menu_scale = 300.0f;
     sh.game_menu_scale = (int)(menu_scale + 0.5f);
@@ -2806,15 +2805,20 @@ void shell_init(const char* game_guest, int argc, char** argv)
 #endif
     if (us && atof(us) >= 0.5)
         sh.ui = (float)atof(us);
+    /* The shell (side panel width, buttons, Settings) keeps the device's scale. */
+    sh.shell_ui = sh.ui;
+#if defined(EV_HOOK_DIALOG_SCALE)
+    /* Game Menu Size is the game's ui_scale, so CE lays out its dialogs, lists, grids and fonts
+     * at one size. Read once, at start. EVN_UI_SCALE still wins, for testing. */
+    if (!us || atof(us) < 0.5)
+        sh.ui = (float)sh.game_menu_scale / 100.0f;
+#endif
     if (sh.ui != ui_file)
     {
         char v[32];
         snprintf(v, sizeof v, "%.2f", (double)sh.ui);
         evn_ini_override("EV Nova", "ui_scale", v);
     }
-    /* Retain the pre-split Android shell dimensions (Settings, Controls, status strip
-     * and action bar) while keeping this scale independent from future game-menu scaling. */
-    sh.shell_ui = sh.ui;
     sh.sb = R(194);
     const char* env = getenv("EVN_SIDE_PANEL");
     int want = env && *env ? *env != '0' : sh.set_side;

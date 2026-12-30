@@ -1509,6 +1509,13 @@ static void sh_BitBlt(Guest* g)
     uint32_t caller = rd32(g->esp);
     int percent = pe_dialog_blit_scale_percent(caller);
     int32_t original_width = (int32_t)ARG(3), original_height = (int32_t)ARG(4);
+    /* Empty or inverted blit rectangles are legal no-op requests in legacy
+     * callers. Never pass a zero-sized source/destination into the scaler:
+     * its ratio arithmetic can divide by zero (notably dialog artwork with
+     * a 41x0 source rectangle). Preserve the Win32 success return semantics. */
+    if (original_width <= 0 || original_height <= 0 ||
+        (int32_t)ARG(1) <= 0 || (int32_t)ARG(2) <= 0)
+        RET(1, 9);
     int32_t width = dialog_art_extent(original_width, percent);
     int32_t height = dialog_art_extent(original_height, percent);
     int32_t sx = (int32_t)ARG(6) + (s ? s->u.dc.s.vp_x : 0), sy = (int32_t)ARG(7) + (s ? s->u.dc.s.vp_y : 0);
@@ -1533,8 +1540,13 @@ static void sh_StretchBlt(Guest* g)
     GBitmap* sb = s ? gdi_dc_bitmap(s) : NULL;
     uint32_t caller = rd32(g->esp);
     int percent = pe_dialog_blit_scale_percent(caller);
-    int32_t original_width = (int32_t)ARG(3), original_height = (int32_t)ARG(4);
-    int32_t width = dialog_art_extent(original_width, percent);
+    int32_t original_width = (int32_t)ARG(8), original_height = (int32_t)ARG(9);
+    /* StretchBlt can be asked to draw a zero-height source strip. Treat it
+     * as a successful no-op before entering the shared scaler/blitter. */
+    if (original_width <= 0 || original_height <= 0 ||
+        (int32_t)ARG(3) <= 0 || (int32_t)ARG(4) <= 0)
+        RET(1, 11);
+    int32_t width = dialog_art_extent((int32_t)ARG(3), percent);
     int32_t height = dialog_art_extent(original_height, percent);
     int32_t sx = (int32_t)ARG(6) + (s ? s->u.dc.s.vp_x : 0), sy = (int32_t)ARG(7) + (s ? s->u.dc.s.vp_y : 0);
     int32_t left = (int32_t)ARG(1) - (width - original_width) / 2;

@@ -27,3 +27,5 @@ int shell_paced(void);
 float shell_hud_text_scale(int left, int right);
 /* A finished frame of the game's (0x00RRGGBB, w x h): the canvas around it, to the window. */
 void shell_present(const uint32_t* px, int w, int h);
+/* Update the shared gameplay-menu size setting from Android controls. */
+void shell_set_game_menu_scale(int value);

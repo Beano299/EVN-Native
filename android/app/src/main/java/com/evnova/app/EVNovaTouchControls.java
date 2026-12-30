@@ -914,53 +914,16 @@ public final class EVNovaTouchControls extends View {
 
     private float mapToolsRight(){return getWidth()-dp(16);}
     private float mapToolsTop(){return dp(58);}
-    /** rEV 1.1 uses the same compact map width but places its zoom controls
-     * along the bottom edge, unlike the original Classic map layout. */
-    private boolean isRevPluginEnabled(){
-        try{
-            java.io.File config=new java.io.File(getContext().getFilesDir(),
-                "evn-user/EV Classic for Nova/edition.json");
-            if(!config.isFile())return false;
-            byte[] bytes=java.nio.file.Files.readAllBytes(config.toPath());
-            org.json.JSONArray plugins=new org.json.JSONObject(
-                new String(bytes,java.nio.charset.StandardCharsets.UTF_8)).optJSONArray("plugins");
-            if(plugins==null)return false;
-            for(int i=0;i<plugins.length();i++)
-                if("rEV 1.1".equals(plugins.optString(i)))return true;
-        }catch(Exception ignored){}
-        return false;
-    }
-    private void drawMapTools(Canvas canvas){
-        if(!mapScreenVisible)return;
-        float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
-        paint.setStyle(Paint.Style.FILL);paint.setColor(0xDD182535);
-        canvas.drawRoundRect(right-button*2-gap,top,right,top+button,dp(10),dp(10),paint);
-        paint.setColor(0xFFEAF2FA);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(dp(28));
-        canvas.drawText("+",right-button*1.5f-gap/2,top+dp(30),paint);
-        canvas.drawText("−",right-button/2,top+dp(29),paint);
-        float rowTop=top+button+dp(8),left=right-dp(168);
-        paint.setColor(0xDD182535);canvas.drawRoundRect(left,rowTop,right,rowTop+dp(42),dp(9),dp(9),paint);
-        paint.setColor(0xFFEAF2FA);paint.setTextAlign(Paint.Align.LEFT);paint.setTextSize(dp(14));
-        canvas.drawText(extendRouteEnabled?"Extend route: ON":"Extend route: OFF",left+dp(12),rowTop+dp(26),paint);
-    }
-    /** Send the same edition-aware zoom click from both the map overlay and cog menu. */
+    /** Send one map zoom step through the game's existing wheel/pinch bridge.
+     * This avoids synthetic screen coordinates, which move when Game Menu Size
+     * changes the original map dialog geometry. One 8% pinch step maps to one
+     * Windows mouse-wheel notch in user32.c and works at every menu percentage.
+     */
     private void triggerMapZoom(boolean zoomIn){
-        boolean classicOrOverride=false,revClassic=false;
-        if(getContext() instanceof EVNovaActivity){
-            String edition=((EVNovaActivity)getContext()).getIntent().getStringExtra("evnova.edition");
-            classicOrOverride="EV Classic for Nova".equals(edition)||"EV Override for Nova".equals(edition);
-            revClassic="EV Classic for Nova".equals(edition)&&isRevPluginEnabled();
-        }
-        float targetX=revClassic
-            ?getWidth()*(zoomIn?0.405f:0.386f)
-            :classicOrOverride
-                ?getWidth()*(zoomIn?0.412f:0.392f)
-                :getWidth()*(zoomIn?0.654f:0.635f);
-        float targetY=getHeight()*(revClassic?0.832f:classicOrOverride?0.885f:0.834f);
-        SDLActivity.onNativeMouse(android.view.MotionEvent.BUTTON_PRIMARY,
-            android.view.MotionEvent.ACTION_DOWN,targetX,targetY,false);
-        SDLActivity.onNativeMouse(0,
-            android.view.MotionEvent.ACTION_UP,targetX,targetY,false);
+        float step=zoomIn?1.08f:(1.0f/1.08f);
+        SDLActivity.onNativePinchStart();
+        SDLActivity.onNativePinchUpdate(step);
+        SDLActivity.onNativePinchEnd();
     }
     /** The map's original Done button closes the guest UI without an Android callback.
      * EV Nova, EV Classic and EV Override share this lower-right Done-button region.

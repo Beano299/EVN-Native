@@ -2112,6 +2112,91 @@ float shell_hud_text_scale(int left, int right)
 static int panel_w(void) { return sh.side ? sh.cw - sh.lw : 0; }
 static int frame_x(void) { return sh.screen == SCR_PLAY && sh.side ? panel_w() : (sh.cw - sh.lw) / 2; }
 
+#if defined(__ANDROID__)
+/* Nova draws dialog buttons directly into the DirectDraw surface, bypassing GDI.
+ * Recolour only button-shaped red dialog items in the composed frame. This is
+ * presentation-only: the game's backing surface and original artwork stay intact. */
+static int enhanced_button_red(uint32_t p)
+{
+    unsigned r = (p >> 16) & 255u, g = (p >> 8) & 255u, b = p & 255u;
+    return r > 28u && r > g + 18u && r > b + 20u;
+}
+
+static void enhanced_dialog_buttons(int fx, int w, int h)
+{
+    static uint32_t last_logged_dialog;
+    static unsigned logged_dialogs;
+    if (!sh.presentation_enhanced || w <= 0 || h <= 0 || fx < 0 ||
+        fx > sh.cw || w > sh.cw - fx)
+        return;
+
+    uint32_t dialog_count = rd32(0x864F44u);
+    uint32_t dialog = rd32(0x864F40u);
+    if (!dialog_count || !dialog || dialog_count > 256u)
+        return;
+
+    /* DLOG bounds are top/left/bottom/right; item rectangles are local to them. */
+    int top = (int16_t)rd32(dialog + 0x0Cu);
+    int left = (int16_t)rd32(dialog + 0x0Eu);
+    int bottom = top + (int16_t)rd32(dialog + 0x10u);
+    int right = left + (int16_t)rd32(dialog + 0x12u);
+    uint32_t item_count = rd32(dialog + 0x1Cu);
+    uint32_t items = rd32(dialog + 0x2Cu);
+    if (!items || item_count > 256u || right <= left || bottom <= top ||
+        left < 0 || top < 0 || right > w || bottom > h)
+        return;
+
+    int log_dialog = dialog != last_logged_dialog && logged_dialogs < 40u;
+    if (log_dialog)
+    {
+        last_logged_dialog = dialog;
+        ++logged_dialogs;
+    }
+
+    for (uint32_t i = 0; i < item_count; ++i)
+    {
+        uint32_t item = items + i * 0x28u;
+        int t = top + (int16_t)rd32(item + 0x14u);
+        int l = left + (int16_t)rd32(item + 0x16u);
+        int b = top + (int16_t)rd32(item + 0x18u);
+        int r = left + (int16_t)rd32(item + 0x1Au);
+        int iw = r - l, ih = b - t;
+        int shaped = ih >= (int)(16.0f * sh.ui) &&
+            ih <= (int)(36.0f * sh.ui) && iw >= ih * 3 / 2 &&
+            l >= left && t >= top && r <= right && b <= bottom &&
+            l >= 0 && t >= 0 && r <= w && b <= h;
+        unsigned red = 0;
+        if (shaped)
+        {
+            for (int y = t; y < b; ++y)
+                for (int x = l; x < r; ++x)
+                    red += (unsigned)enhanced_button_red(
+                        sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)]);
+        }
+        int apply = shaped && red * 4u >= (unsigned)(iw * ih);
+        if (log_dialog)
+            rt_log("[evn-blue] dialog %08x item %u at %d,%d %dx%d red=%u %s\n",
+                dialog, i, l, t, iw, ih, red, apply ? "recoloured" : "left");
+        if (!apply)
+            continue;
+
+        for (int y = t; y < b; ++y)
+            for (int x = l; x < r; ++x)
+            {
+                uint32_t* pixel = &sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)];
+                if (!enhanced_button_red(*pixel))
+                    continue;
+                unsigned r0 = (*pixel >> 16) & 255u;
+                unsigned g0 = (*pixel >> 8) & 255u;
+                unsigned b0 = *pixel & 255u;
+                unsigned lum = (r0 * 3u + g0 * 5u + b0 * 2u) / 10u;
+                unsigned blue = lum < 150u ? lum + 65u : 215u;
+                *pixel = ((lum / 9u) << 16) | ((lum / 2u) << 8) | blue;
+            }
+    }
+}
+#endif
+
 static void compose(void)
 {
     int w = sh.lw, h = sh.lh, cw = w + user32_canvas_extra();
@@ -2164,6 +2249,9 @@ static void compose(void)
         hud_diag_strip_h = h;
         ++hud_diag_frames;
     }
+#if defined(__ANDROID__)
+    enhanced_dialog_buttons(fx, w, h);
+#endif
     int m = R(8), bh = R(24);
     if (sh.screen == SCR_PLAY)
     {

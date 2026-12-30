@@ -962,16 +962,20 @@ public final class EVNovaTouchControls extends View {
         SDLActivity.onNativeMouse(0,
             android.view.MotionEvent.ACTION_UP,targetX,targetY,false);
     }
-    /** The EV Nova map's original Done button closes the guest UI without an Android callback.
-     * Observe only that button's tap while our map overlay is active, then let the same
-     * pointer event continue to SDL so the game's own Done button still receives it.
+    /** The map's original Done button closes the guest UI without an Android callback.
+     * EV Nova, EV Classic and EV Override share this lower-right Done-button region.
+     * Observe the tap while our map overlay is active, close the Android extras, then
+     * return false so the same pointer event still reaches SDL and the game's own button.
      */
-    private boolean isEvNovaMapDoneTap(float x,float y){
+    private boolean isMapDoneTap(float x,float y){
         if(!(getContext() instanceof EVNovaActivity))return false;
         String edition=((EVNovaActivity)getContext()).getIntent().getStringExtra("evnova.edition");
-        if(edition!=null&&!edition.isEmpty()&&!"EV Nova".equals(edition))return false;
+        if(edition!=null&&!edition.isEmpty()
+                &&!"EV Nova".equals(edition)
+                &&!"EV Classic for Nova".equals(edition)
+                &&!"EV Override for Nova".equals(edition))return false;
         float nx=x/Math.max(1,getWidth()),ny=y/Math.max(1,getHeight());
-        // Calibrated from the EV Nova map panel: Done sits at the lower-right edge.
+        // Shared lower-right Done position confirmed across Nova, Classic and Override.
         return nx>=0.69f&&nx<=0.78f&&ny>=0.86f&&ny<=0.94f;
     }
     private boolean handleMapToolTouch(float x,float y){
@@ -1075,7 +1079,7 @@ public final class EVNovaTouchControls extends View {
         if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
             // Clear the Android map extras on the guest map's Done tap. Return false
             // so this touch is still delivered to the underlying SDL game surface.
-            if(action==MotionEvent.ACTION_DOWN&&mapScreenVisible&&isEvNovaMapDoneTap(x,y)){
+            if(action==MotionEvent.ACTION_DOWN&&mapScreenVisible&&isMapDoneTap(x,y)){
                 closeMapScreen();
                 return false;
             }

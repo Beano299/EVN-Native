@@ -95,6 +95,29 @@ jobs:
           mkdir -p "$RUNNER_TEMP/hud-menu-scaling"
           unzip -q "$archive" -d "$RUNNER_TEMP/hud-menu-scaling"
           cp -a "$RUNNER_TEMP/hud-menu-scaling/." .
+          # The uploaded scaling archive may carry an older shell.c. Keep its HUD/menu
+          # changes, but ensure the Android cog-menu JNI setter survives the overlay.
+          if ! grep -q 'void shell_set_game_menu_scale(int value)' runtime/portable/shell.c; then
+            python3 - <<'PY'
+          from pathlib import Path
+          p = Path("runtime/portable/shell.c")
+          s = p.read_text()
+          anchor = "float shell_game_menu_geometry_scale(void) { return 1.0f; }\n"
+          setter = anchor + """\n/* Android cog submenu: update the same live setting used by native Settings. */
+          void shell_set_game_menu_scale(int value)
+          {
+              if (value < 100) value = 100;
+              if (value > 300) value = 300;
+              sh.game_menu_scale = value;
+              if (sh.on && sh.settings[0])
+                  json_save_int_file(sh.settings, \"game_menu_scale\", value);
+          }
+          """
+          if anchor not in s:
+              raise SystemExit("Could not find shell scale insertion point")
+          p.write_text(s.replace(anchor, setter, 1))
+          PY
+          fi
           python3 -m json.tool meta/EV_Nova.ce-r4.android.patches.json >/dev/null
           grep -q -- '--patches meta/EV_Nova.ce-r4.android.patches.json' android/build-debug.sh
           echo "Applied seven uploaded scaling files; Android patch JSON is valid."

@@ -625,19 +625,9 @@ public final class EVNovaTouchControls extends View {
         confirm.show();
     }
 
-    /** Read the same per-edition setting used by the native shell's existing Menu Size control. */
+    /** The native shell and its Settings panel use this shared launcher settings file. */
     private java.io.File gameMenuSettingsFile(){
-        Context context=getContext();
-        String edition="EV Nova";
-        if(context instanceof EVNovaActivity){
-            android.content.Intent intent=((EVNovaActivity)context).getIntent();
-            if(intent!=null){
-                String selected=intent.getStringExtra("evnova.edition");
-                if(selected!=null&&!selected.trim().isEmpty())edition=selected;
-            }
-        }
-        return new java.io.File(new java.io.File(context.getFilesDir(),"evn-user"),
-                edition+java.io.File.separator+"settings.json");
+        return new java.io.File(new java.io.File(getContext().getFilesDir(),"evn-user"),"settings.json");
     }
 
     private int readGameMenuScale(){
@@ -654,23 +644,13 @@ public final class EVNovaTouchControls extends View {
     }
 
     private void writeGameMenuScale(int value){
-        java.io.File file=gameMenuSettingsFile();
-        org.json.JSONObject json=new org.json.JSONObject();
-        try(java.io.FileReader reader=new java.io.FileReader(file)){
-            char[] data=new char[(int)Math.min(file.length()+1,65536)];
-            int count=reader.read(data);
-            if(count>0)json=new org.json.JSONObject(new String(data,0,count));
-        }catch(Exception ignored){}
+        int clamped=Math.max(100,Math.min(300,value));
         try{
-            json.put("game_menu_scale",Math.max(100,Math.min(300,value)));
-            java.io.File parent=file.getParentFile();
-            if(parent!=null&&!parent.exists())parent.mkdirs();
-            try(java.io.FileWriter writer=new java.io.FileWriter(file,false)){
-                writer.write(json.toString(2));
-                writer.flush();
-            }
+            // Updates the live native Settings value and persists through the shell's
+            // own settings writer, so both zoom controls stay in lockstep.
+            EVNovaActivity.nativeSetGameMenuScale(clamped);
         }catch(Exception error){
-            android.util.Log.e("EVNovaTouchControls","Could not save gameplay menu size",error);
+            android.util.Log.e("EVNovaTouchControls","Could not update gameplay menu size",error);
         }
     }
 
@@ -721,7 +701,7 @@ public final class EVNovaTouchControls extends View {
         menuPanel.addView(zoomRow);
 
         TextView instructions=new TextView(getContext());
-        instructions.setText("Use + to increase the percentage and make menus larger. Use − to reduce it. The selected percentage is saved automatically. To apply it, return to the launcher and reopen the game, or restart the game. The new size is loaded when the game starts.");
+        instructions.setText("Use + to increase the percentage and make menus larger. Use − to reduce it. Both this control and the existing Settings zoom use the same saved value. Save and return to the launcher, then reopen the game to apply the new size.");
         instructions.setTextColor(0xFFDCECF7);
         instructions.setTextSize(12);
         instructions.setPadding(dpInt(4),dpInt(6),dpInt(4),dpInt(4));
@@ -741,10 +721,23 @@ public final class EVNovaTouchControls extends View {
             refresh.run();
         });
 
+        Button saveReturnButton=new Button(getContext());
+        saveReturnButton.setText("SAVE & RETURN TO LAUNCHER");
+        saveReturnButton.setAllCaps(false);
+        menuPanel.addView(saveReturnButton,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,dpInt(48)));
+        final AlertDialog[] sizeDialogRef=new AlertDialog[1];
+        saveReturnButton.setOnClickListener(v->{
+            writeGameMenuScale(scale[0]);
+            if(sizeDialogRef[0]!=null)sizeDialogRef[0].dismiss();
+            showLauncherConfirmation();
+        });
+
         AlertDialog dialog=new AlertDialog.Builder(getContext())
             .setView(menuPanel)
             .setNegativeButton("BACK",null)
             .create();
+        sizeDialogRef[0]=dialog;
         styleSettingsDialog(dialog,menuPanel,"GAMEPLAY MENU SIZE");
         dialog.show();
         if(dialog.getWindow()!=null){

@@ -2138,8 +2138,8 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
     /* DLOG bounds are top/left/bottom/right; item rectangles are local to them. */
     int top = (int16_t)rd32(dialog + 0x0Cu);
     int left = (int16_t)rd32(dialog + 0x0Eu);
-    int bottom = top + (int16_t)rd32(dialog + 0x10u);
-    int right = left + (int16_t)rd32(dialog + 0x12u);
+    int bottom = (int16_t)rd32(dialog + 0x10u);
+    int right = (int16_t)rd32(dialog + 0x12u);
     uint32_t item_count = rd32(dialog + 0x1Cu);
     uint32_t items = rd32(dialog + 0x2Cu);
     if (!items || item_count > 256u || right <= left || bottom <= top ||

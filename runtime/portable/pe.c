@@ -228,30 +228,12 @@ typedef struct DialogBlitScale
 {
     uint32_t object;
     uint16_t id;
-    uint16_t percent;
+    uint16_t percent;  /* artwork */
+    uint16_t geometry; /* resize actually applied to the DLOG; 100 if none */
 } DialogBlitScale;
 
 static DialogBlitScale dialog_blit_scales[32];
 static unsigned dialog_blit_scale_next;
-
-static int dialog_has_scaled_art(uint16_t id)
-{
-    switch (id)
-    {
-        case 0x03EA: /* Outfitter */
-        case 0x03EB: /* Outfitter quantity */
-        case 0x03EC: /* Shipyard */
-        case 0x03ED: /* Shipyard information */
-        case 0x03EE: /* Mission selection */
-        case 0x03F4: /* Mission information */
-        case 0x03F8: /* Single mission */
-        case 0x03FB: /* Shipyard information + picture */
-        case 0x03FC: /* Single mission + picture */
-            return 1;
-        default:
-            return 0;
-    }
-}
 
 static void remember_dialog_blit_scale(uint32_t object, uint16_t id, uint16_t percent)
 {
@@ -264,11 +246,12 @@ static void remember_dialog_blit_scale(uint32_t object, uint16_t id, uint16_t pe
         {
             dialog_blit_scales[i].id = id;
             dialog_blit_scales[i].percent = percent;
+            dialog_blit_scales[i].geometry = 100;
             return;
         }
     }
 
-    dialog_blit_scales[dialog_blit_scale_next] = (DialogBlitScale){ object, id, percent };
+    dialog_blit_scales[dialog_blit_scale_next] = (DialogBlitScale){ object, id, percent, 100 };
     dialog_blit_scale_next = (dialog_blit_scale_next + 1) %
         (sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]);
 }
@@ -301,9 +284,8 @@ int pe_dialog_blit_scale_percent(uint32_t caller)
     static unsigned art_trace_count;
     for (unsigned i = 0; i < sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]; ++i)
         if (dialog_blit_scales[i].object == top &&
-            dialog_has_scaled_art(dialog_blit_scales[i].id) &&
             dialog_blit_scales[i].percent > 100 &&
-            dialog_blit_scales[i].percent <= 200)
+            dialog_blit_scales[i].percent <= 300)
         {
             if (art_trace_count < 8)
             {
@@ -315,6 +297,18 @@ int pe_dialog_blit_scale_percent(uint32_t caller)
         }
 
     return 100;
+}
+
+/* Text follows its panel: the resize applied to the topmost dialog, else 1. */
+float pe_dialog_text_scale(void)
+{
+    uint32_t top = rd32(0x864F40u);
+    if (!rd32(0x864F44u) || !top)
+        return 1.0f;
+    for (unsigned i = 0; i < sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]; ++i)
+        if (dialog_blit_scales[i].object == top)
+            return (float)dialog_blit_scales[i].geometry / 100.0f;
+    return 1.0f;
 }
 
 static int scale_dialog_coord(int value, int percent)
@@ -355,11 +349,17 @@ static void dialog_created_hook(Guest* g)
 {
     uint32_t object = g->ebx;
     uint16_t id = (uint16_t)rd32(g->esp + 0x10);
-    if (!object || !dialog_is_scalable(id))
+    if (!object)
         return;
+    if (!dialog_is_scalable(id))
+    {
+        /* a reused object address must not inherit an earlier menu's scale */
+        remember_dialog_blit_scale(object, id, 100);
+        return;
+    }
 
     int art_percent = (int)(shell_game_menu_scale() * 100.0f + 0.5f);
-    if (art_percent < 100 || art_percent > 200)
+    if (art_percent < 100 || art_percent > 300)
         art_percent = 100;
 
     /* ui_scale has already enlarged Nova's DLOG/DITL geometry and fonts.
@@ -385,8 +385,7 @@ static void dialog_created_hook(Guest* g)
         rt_log("[dialog-scale-state] DLOG %04x target=%d%% geometry=%d%% bounds=%d,%d,%d,%d size=%dx%d items=%u\n",
                id, art_percent, percent, l, t, r, b, r - l, b - t, nitems);
     }
-    if (dialog_has_scaled_art(id))
-        rt_log("[dialog-scale] DLOG %04x object %08x art %d%% geometry %d%%\n", id, object, art_percent, percent);
+    rt_log("[dialog-scale] DLOG %04x object %08x art %d%% geometry %d%%\n", id, object, art_percent, percent);
     if (percent == 100)
         return;
 
@@ -423,6 +422,10 @@ static void dialog_created_hook(Guest* g)
     wr16(object + 0x0E, (uint16_t)(int16_t)new_top);
     wr16(object + 0x10, (uint16_t)(int16_t)new_right);
     wr16(object + 0x12, (uint16_t)(int16_t)new_bottom);
+
+    for (unsigned i = 0; i < sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]; ++i)
+        if (dialog_blit_scales[i].object == object)
+            dialog_blit_scales[i].geometry = (uint16_t)percent;
 
     int first_before[4] = {0, 0, 0, 0}, first_after[4] = {0, 0, 0, 0};
     int last_before[4] = {0, 0, 0, 0}, last_after[4] = {0, 0, 0, 0};

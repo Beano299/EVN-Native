@@ -20,6 +20,16 @@ static SDL_Window *evn_pinch_window(void)
     if (!window) {
         window = SDL_GetMouseFocus();
     }
+    /* Android overlay touches can leave SDL without keyboard/mouse focus even
+       though the game window is alive. Fall back to the primary live window so
+       map zoom events still reach the guest window. */
+    if (!window) {
+        int count = 0;
+        SDL_Window **windows = SDL_GetWindows(&count);
+        if (windows && count > 0) {
+            window = windows[0];
+        }
+    }
     return window;
 }
 

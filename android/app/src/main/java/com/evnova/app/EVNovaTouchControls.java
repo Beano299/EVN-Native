@@ -962,6 +962,18 @@ public final class EVNovaTouchControls extends View {
         SDLActivity.onNativeMouse(0,
             android.view.MotionEvent.ACTION_UP,targetX,targetY,false);
     }
+    /** The EV Nova map's original Done button closes the guest UI without an Android callback.
+     * Observe only that button's tap while our map overlay is active, then let the same
+     * pointer event continue to SDL so the game's own Done button still receives it.
+     */
+    private boolean isEvNovaMapDoneTap(float x,float y){
+        if(!(getContext() instanceof EVNovaActivity))return false;
+        String edition=((EVNovaActivity)getContext()).getIntent().getStringExtra("evnova.edition");
+        if(edition!=null&&!edition.isEmpty()&&!"EV Nova".equals(edition))return false;
+        float nx=x/Math.max(1,getWidth()),ny=y/Math.max(1,getHeight());
+        // Calibrated from the EV Nova map panel: Done sits at the lower-right edge.
+        return nx>=0.69f&&nx<=0.78f&&ny>=0.86f&&ny<=0.94f;
+    }
     private boolean handleMapToolTouch(float x,float y){
         if(!mapScreenVisible)return false;
         float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
@@ -1061,6 +1073,12 @@ public final class EVNovaTouchControls extends View {
         boolean toggle=x>=toggleLeft&&x<=toggleLeft+toggleWidth&&y>=top&&y<=bottom;
         boolean settings=x>=cogLeft&&x<=cogLeft+cogWidth&&y>=top&&y<=bottom;
         if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
+            // Clear the Android map extras on the guest map's Done tap. Return false
+            // so this touch is still delivered to the underlying SDL game surface.
+            if(action==MotionEvent.ACTION_DOWN&&mapScreenVisible&&isEvNovaMapDoneTap(x,y)){
+                closeMapScreen();
+                return false;
+            }
             if(handleMapToolTouch(x,y)){mapControlPointer=id;return true;}
             if(toggle){togglePointer=id;if(autoHiddenForGamepad){autoHiddenForGamepad=false;}else{controlsVisible=!controlsVisible;}prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}
             if(settings){settingsPointer=id;showSettings();return true;}

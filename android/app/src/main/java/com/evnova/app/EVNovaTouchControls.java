@@ -792,8 +792,15 @@ public final class EVNovaTouchControls extends View {
     private boolean handleMapToolTouch(float x,float y){
         if(!mapScreenVisible)return false;
         float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
-        if(y>=top&&y<=top+button&&x>=right-button*2-gap&&x<=right){
-            boolean zoomIn=x<right-button-gap/2;
+        // Keep the visible map zoom controls compact, but give each one a
+        // larger invisible touch target for handheld screens and thumbs.
+        float zoomInCenter=right-button*1.5f-gap/2f;
+        float zoomOutCenter=right-button/2f;
+        float hitHalfWidth=dp(24),hitTop=top-dp(7),hitBottom=top+button+dp(7);
+        if(y>=hitTop&&y<=hitBottom
+                &&(Math.abs(x-zoomInCenter)<=hitHalfWidth
+                ||Math.abs(x-zoomOutCenter)<=hitHalfWidth)){
+            boolean zoomIn=Math.abs(x-zoomInCenter)<=hitHalfWidth;
             // Tap the game's own small map zoom buttons using SDL's normal mouse path.
             // Classic and Override use the compact map window shown in the supplied
             // screenshots (minus at ~39.2%, plus at ~41.2%, y at ~88.5%).

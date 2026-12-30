@@ -307,6 +307,34 @@ static GFont* dc_font(GObj* d)
     return o && o->u.font ? o->u.font : &g_default;
 }
 
+#if defined(EV_HOOK_DIALOG_SCALE)
+extern float pe_dialog_text_scale(void);
+extern float shell_hud_text_scale(int left, int right);
+
+static int is_dialog_text_caller(uint32_t from)
+{
+    /* These are the CALL instruction addresses in Nova; the GDI shim sees the
+     * return address pushed by CALL (five bytes after each E8 rel32 instruction). */
+    /* The final two addresses are the actual return addresses of the
+     * system-description DrawTextA calls. The old values were five bytes late,
+     * so those text paths silently missed the larger dialog font.
+     */
+    return from == 0x004bc948u || from == 0x004bc969u ||
+           from == 0x004bcb9bu || from == 0x004bcd0au;
+}
+
+static GFont scaled_dialog_font(GFont* base, float scale)
+{
+    GFont f = *base;
+    int height = base->sz->em ? -base->sz->em : base->sz->cell;
+    int scaled = (int)lroundf((float)height * scale);
+    if (!scaled)
+        scaled = height < 0 ? -1 : 1;
+    f.sz = size_for(base->sz->face, scaled, base->sz->bold, base->sz->aa);
+    return f;
+}
+#endif
+
 /* --- the shims ---------------------------------------------------------------------------------- */
 static uint32_t new_font_obj(GFont* f)
 {
@@ -414,7 +442,20 @@ static void sh_TextOutA(Guest* g)
     int w = gdi_text_width(f, str, n), h = f->sz->ascent + f->sz->descent;
     int32_t left = (align & 6) == 6 ? x - w / 2 : (align & 6) == 2 ? x - w : x;
     int32_t top = (align & 24) == 24 ? y - f->sz->ascent : (align & 24) == 8 ? y - h : y;
+#if defined(EV_HOOK_DIALOG_SCALE)
+    GFont hud_scaled;
+    if (shell_hud_text_scale(left + s->vp_x, left + s->vp_x + w) < 0.999f)
+    {
+        hud_scaled = scaled_dialog_font(f, 0.88f);
+        f = &hud_scaled;
+        w = gdi_text_width(f, str, n), h = f->sz->ascent + f->sz->descent;
+        left = (align & 6) == 6 ? x - w / 2 : (align & 6) == 2 ? x - w : x;
+        top = (align & 24) == 24 ? y - f->sz->ascent : (align & 24) == 8 ? y - h : y;
+    }
+#endif
     left += s->vp_x, top += s->vp_y;
+    gdi_trace_draw("TextOutA", d, (GRect){ left, top, left + w, top + h }, NULL,
+                   (GRect){ 0, 0, 0, 0 }, 0, rd32(g->esp));
     if (s->bk_mode == 2)
         fill(d, (GRect){ left, top, left + w, top + h }, NULL, gdi_cr_to_rgb(gdi_evn_map_background_colorref(s->bk_color)));
     uint16_t* w16 = widen(str, n);
@@ -445,10 +486,9 @@ typedef struct Line
     int start, len, w;
 } Line;
 
-static uint32_t draw_text(GObj* d, const uint16_t* src, int n, uint32_t rect, uint32_t flags)
+static uint32_t draw_text(GObj* d, GFont* f, const uint16_t* src, int n, uint32_t rect, uint32_t flags)
 {
     GDCState* s = &d->u.dc.s;
-    GFont* f = dc_font(d);
     /* the text as drawn: prefixes taken out, tabs expanded */
     uint16_t* t = (uint16_t*)malloc(sizeof *t * ((size_t)n * 8 + 1));
     int m = 0, col = 0;
@@ -586,8 +626,46 @@ static void sh_DrawTextA(Guest* g)
         RET(0, 5);
     int32_t n = text_len(ARG(1), (int32_t)ARG(2), 0);
     trace_a("DrawTextA", g, ARGS(1), n);
-    uint16_t* w = mac_text(rd32(g->esp)) ? widen_mac(ARGS(1), n) : widen(ARGS(1), n);
-    uint32_t r = draw_text(d, w, n, ARG(3), ARG(4));
+    GRect tr = { (int32_t)rd32(ARG(3)) + d->u.dc.s.vp_x, (int32_t)rd32(ARG(3) + 4) + d->u.dc.s.vp_y,
+                 (int32_t)rd32(ARG(3) + 8) + d->u.dc.s.vp_x, (int32_t)rd32(ARG(3) + 12) + d->u.dc.s.vp_y };
+    gdi_trace_draw("DrawTextA", d, tr, NULL, (GRect){ 0, 0, 0, 0 }, ARG(4), rd32(g->esp));
+    uint32_t caller = rd32(g->esp);
+    uint16_t* w = mac_text(caller) ? widen_mac(ARGS(1), n) : widen(ARGS(1), n);
+    GFont* font = dc_font(d);
+    uint32_t flags = ARG(4);
+#if defined(EV_HOOK_DIALOG_SCALE)
+    GFont scaled;
+    float scale = pe_dialog_text_scale();
+    if (is_dialog_text_caller(caller) && (scale < 0.999f || scale > 1.001f))
+        scaled = scaled_dialog_font(font, scale), font = &scaled;
+    else if (!is_dialog_text_caller(caller) && shell_hud_text_scale(tr.l, tr.r) < 0.999f)
+        scaled = scaled_dialog_font(font, 0.88f), font = &scaled;
+#endif
+    /* Nova's mission/story panel draws and measures through DrawTextA on some
+     * editions. Keep the measurement pass wrapped exactly like the draw pass,
+     * so CALCRECT returns the full scaled height for the dialog layout code. */
+    if (caller == 0x004bc948u && !(flags & DT_SINGLELINE))
+        flags |= DT_WORDBREAK;
+    else if (caller == 0x004bc969u)
+        flags |= DT_WORDBREAK;
+    uint32_t r = draw_text(d, font, w, n, ARG(3), flags);
+#if defined(EV_HOOK_DIALOG_SCALE)
+    if (caller == 0x004bc948u || caller == 0x004bc969u)
+    {
+        static unsigned mission_text_a_trace_count;
+        if (mission_text_a_trace_count < 24)
+        {
+            rt_log("[mission-text-a] caller=%08x pass=%s chars=%d flags=%08x scale=%.3f font=%dx%d rect=%d,%d,%d,%d -> %d,%d,%d,%d height=%u\\n",
+                   caller, (flags & DT_CALCRECT) ? "measure" : "draw", n, flags,
+                   scale, font->sz->ascent, font->sz->descent,
+                   (int32_t)rd32(ARG(3)), (int32_t)rd32(ARG(3) + 4),
+                   (int32_t)rd32(ARG(3) + 8), (int32_t)rd32(ARG(3) + 12),
+                   (int32_t)rd32(ARG(3)), (int32_t)rd32(ARG(3) + 4),
+                   (int32_t)rd32(ARG(3) + 8), (int32_t)rd32(ARG(3) + 12), r);
+            ++mission_text_a_trace_count;
+        }
+    }
+#endif
     free(w);
     RET(r, 5);
 }
@@ -605,7 +683,49 @@ static void sh_DrawTextW(Guest* g)
         w[i] = rd16(ARG(1) + 2 * (uint32_t)i), narrow[i] = w[i] < 0x80 ? (char)w[i] : '#';
     trace_a("DrawTextW", g, narrow, n);
     free(narrow);
-    uint32_t r = draw_text(d, w, n, ARG(3), ARG(4));
+    GRect tr = { (int32_t)rd32(ARG(3)) + d->u.dc.s.vp_x, (int32_t)rd32(ARG(3) + 4) + d->u.dc.s.vp_y,
+                 (int32_t)rd32(ARG(3) + 8) + d->u.dc.s.vp_x, (int32_t)rd32(ARG(3) + 12) + d->u.dc.s.vp_y };
+    gdi_trace_draw("DrawTextW", d, tr, NULL, (GRect){ 0, 0, 0, 0 }, ARG(4), rd32(g->esp));
+    uint32_t caller = rd32(g->esp);
+    GFont* font = dc_font(d);
+#if defined(EV_HOOK_DIALOG_SCALE)
+    GFont scaled;
+    float scale = pe_dialog_text_scale();
+    if (is_dialog_text_caller(caller) && (scale < 0.999f || scale > 1.001f))
+        scaled = scaled_dialog_font(font, scale), font = &scaled;
+    else if (!is_dialog_text_caller(caller) && shell_hud_text_scale(tr.l, tr.r) < 0.999f)
+        scaled = scaled_dialog_font(font, 0.88f), font = &scaled;
+#endif
+    uint32_t flags = ARG(4);
+    /* Nova's story/mission text is drawn first, then measured in a second call
+     * to grow the dialog. Keep the measurement wrapped like the visible text;
+     * otherwise CALCRECT reports a single line and the panel stays too short.
+     */
+    if (caller == 0x004bc948u && !(flags & DT_SINGLELINE))
+        flags |= DT_WORDBREAK;
+    else if (caller == 0x004bc969u)
+        flags |= DT_WORDBREAK;
+    int32_t before_l = (int32_t)rd32(ARG(3));
+    int32_t before_t = (int32_t)rd32(ARG(3) + 4);
+    int32_t before_r = (int32_t)rd32(ARG(3) + 8);
+    int32_t before_b = (int32_t)rd32(ARG(3) + 12);
+    uint32_t r = draw_text(d, font, w, n, ARG(3), flags);
+#if defined(EV_HOOK_DIALOG_SCALE)
+    if ((caller == 0x004bc948u || caller == 0x004bc969u))
+    {
+        static unsigned mission_text_trace_count;
+        if (mission_text_trace_count < 24)
+        {
+            rt_log("[mission-text] caller=%08x pass=%s chars=%d flags=%08x scale=%.3f font=%dx%d rect=%d,%d,%d,%d -> %d,%d,%d,%d height=%u\n",
+                   caller, (flags & DT_CALCRECT) ? "measure" : "draw", n, flags,
+                   scale, font->sz->ascent, font->sz->descent,
+                   before_l, before_t, before_r, before_b,
+                   (int32_t)rd32(ARG(3)), (int32_t)rd32(ARG(3) + 4),
+                   (int32_t)rd32(ARG(3) + 8), (int32_t)rd32(ARG(3) + 12), r);
+            ++mission_text_trace_count;
+        }
+    }
+#endif
     free(w);
     RET(r, 5);
 }

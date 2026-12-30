@@ -379,13 +379,14 @@ public final class ImportActivity extends Activity {
                     (hasRev()?(isRevEnabled()?"☑  ":"☐  ")+"Use rEV 1.1"+(isRevEnabled()?"   ON":"   OFF"):"Use rEV 1.1   INSTALL FIRST"),
                     (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
                     (hasRevXL()?"✓  ":"＋  ")+"rEV XL Ships (optional)"+(hasRevXL()?"   INSTALLED":"   IMPORT ZIP"),
-                    "Import Pilots","Export Pilots","Open Android Settings","Back"},
+                    "Import Pilots","Export Pilots","Open Android Settings","Copy Runtime Diagnostics / Menu Trace","Back"},
                 new Runnable[]{
                     ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
                     ()->chooseZip(PICK_REV),()->toggleRevPlugin(),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
                     ()->choosePilotEdition(false),()->choosePilotEdition(true),
                     ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
                         catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
+                    ()->copyRuntimeDiagnostics(),
                     ()->{}});
         });
         addCommand(commandPanel,"🧩   Plug-in Manager",0xFF126A98,()->showPluginHome());
@@ -2652,7 +2653,7 @@ public final class ImportActivity extends Activity {
         File log=new File(userFolder(),"Diagnostics/evnova-runtime.log");
         if(!log.isFile()||log.length()==0){
             new AlertDialog.Builder(this).setTitle("Runtime diagnostics")
-                .setMessage("No runtime log is available yet. Launch a game, try Open Pilot, exit to the launcher, then try again.")
+                .setMessage("No runtime log is available yet. Launch a game, load a pilot, open a gameplay menu, then return to the launcher and try again.")
                 .setPositiveButton("OK",null).show();
             return;
         }

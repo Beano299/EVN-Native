@@ -163,6 +163,58 @@ static Obj* obj_of(uint32_t com, int kind)
 }
 
 static int idx_of(const Obj* o) { return o ? (int)(o - g_obj) : 0; }
+
+/* Android menu investigation: record distinct DirectDraw blit geometries so
+ * original game menus can be separated from the HUD and world before scaling.
+ * The cap keeps the runtime log bounded even when a screen redraws every frame. */
+static void trace_blit_geometry(int op, const Obj* d, GRect dr, const Obj* s, GRect sr, uint32_t flags)
+{
+    typedef struct BlitTrace
+    {
+        int op, dst, dw, dh, dl, dt, dright, db;
+        int src, sw, sh, sl, st, sright, sb;
+        uint32_t flags;
+    } BlitTrace;
+    static BlitTrace seen[256];
+    static unsigned count;
+    BlitTrace item = {
+        op, idx_of(d), d ? d->w : 0, d ? d->h : 0,
+        dr.l, dr.t, dr.r, dr.b,
+        idx_of(s), s ? s->w : 0, s ? s->h : 0,
+        sr.l, sr.t, sr.r, sr.b, flags
+    };
+    for (unsigned i = 0; i < count; ++i)
+        if (!memcmp(&seen[i], &item, sizeof item))
+            return;
+    if (count >= sizeof seen / sizeof seen[0])
+        return;
+    seen[count++] = item;
+    rt_log("[blit-geometry] op=%s dst=%d(%dx%d) rect=%d,%d,%d,%d src=%d(%dx%d) rect=%d,%d,%d,%d flags=%08x\n",
+        op == 1 ? "Blt" : "BltFast", item.dst, item.dw, item.dh,
+        item.dl, item.dt, item.dright, item.db,
+        item.src, item.sw, item.sh, item.sl, item.st, item.sright, item.sb, item.flags);
+}
+/* Record distinct surface access paths as the game may draw directly into locked
+ * surface memory or through a surface DC rather than using DirectDraw blits. */
+static void trace_surface_access(int op, const Obj* s, GRect r)
+{
+    typedef struct SurfaceTrace { int op, surface, w, h, l, t, right, bottom; } SurfaceTrace;
+    static SurfaceTrace seen[256];
+    static unsigned count;
+    SurfaceTrace item = { op, idx_of(s), s ? s->w : 0, s ? s->h : 0,
+                          r.l, r.t, r.r, r.b };
+    for (unsigned i = 0; i < count; ++i)
+        if (!memcmp(&seen[i], &item, sizeof item))
+            return;
+    if (count >= sizeof seen / sizeof seen[0])
+        return;
+    seen[count++] = item;
+    static const char* names[] = { "Lock", "Unlock", "GetDC", "ReleaseDC" };
+    rt_log("[surface-access] op=%s surface=%d(%dx%d) rect=%d,%d,%d,%d\n",
+           names[op], item.surface, item.w, item.h,
+           item.l, item.t, item.right, item.bottom);
+}
+
 static int com_version(uint32_t com) { return (int)rd32(com + 8); }
 
 #define SELF(kind_, nargs_)                         \
@@ -448,6 +500,54 @@ static inline uint32_t px_get(const unsigned char* row, int32_t x, int bpp)
     }
 }
 
+/* Diagnostic-only sampling of the visible DirectDraw surface after the guest unlocks it.
+ * Counts are aggregate; no pixel data is emitted. A small fixed grid bounds the cost. */
+static void trace_surface_red_sample(const Obj* s)
+{
+    static unsigned unlocks, samples;
+    static int enabled = -1;
+    if (enabled < 0)
+        enabled = getenv("EVN_TRACE_GDI") && *getenv("EVN_TRACE_GDI") == '1';
+    if (!enabled || !s || s->w <= 0 || s->h <= 0)
+        return;
+    /* Sample periodically rather than only at startup, so later menu/dialog screens are seen. */
+    if (++unlocks % 60u || samples >= 24)
+        return;
+    ++samples;
+    unsigned red = 0, dark_red = 0, total = 0;
+    const int nx = 32, ny = 18;
+    GBitmap b;
+    view(s, &b);
+    for (int gy = 0; gy < ny; ++gy)
+    {
+        int y = (int)(((int64_t)(2 * gy + 1) * s->h) / (2 * ny));
+        const unsigned char* row = GUEST_PTR(s->bits + (uint32_t)(y * s->pitch));
+        for (int gx = 0; gx < nx; ++gx)
+        {
+            int x = (int)(((int64_t)(2 * gx + 1) * s->w) / (2 * nx));
+            uint32_t rgb;
+            if (s->bpp == 16)
+                rgb = gdi_rgb16(px_get(row, x, s->bpp), s->masks);
+            else if (s->bpp == 32)
+                rgb = px_get(row, x, s->bpp) & 0xFFFFFFu;
+            else if (s->bpp == 24)
+                rgb = px_get(row, x, s->bpp) & 0xFFFFFFu;
+            else
+                rgb = gdi_get_rgb(&b, x, y);
+            unsigned r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, bl = rgb & 255;
+            if (r >= 72 && r > g * 3 / 2 && r > bl * 3 / 2)
+            {
+                ++red;
+                if (r < 160 && g < 72 && bl < 72)
+                    ++dark_red;
+            }
+            ++total;
+        }
+    }
+    rt_log("[surface-sample] surface=%d size=%dx%d bpp=%d grid=%dx%d red=%u/%u dark_red=%u\n",
+           idx_of(s), s->w, s->h, s->bpp, nx, ny, red, total, dark_red);
+}
+
 static inline void px_put(unsigned char* row, int32_t x, int bpp, uint32_t v)
 {
     switch (bpp)
@@ -554,6 +654,8 @@ static void surf_Blt(Guest* g)
     uint32_t flags = ARG(4), fx = ARG(5);
     Obj* s = ARG(2) ? obj_of(ARG(2), K_SURF) : NULL;
     GRect dr = ARG(1) ? rd_rect(ARG(1)) : (GRect){ 0, 0, o->w, o->h };
+    GRect sr_trace = s && ARG(3) ? rd_rect(ARG(3)) : s ? (GRect){ 0, 0, s->w, s->h } : (GRect){ 0, 0, 0, 0 };
+    trace_blit_geometry(1, o, dr, s, sr_trace, flags);
     if (flags & BLT_COLORFILL)
         color_fill(o, dr, fx ? rd32(fx + 80) : 0);
     else if ((flags & BLT_ROP) && fx && rd32(fx + 8) != 0xCC0020u)
@@ -597,6 +699,7 @@ static void surf_BltFast(Guest* g)
     GRect sr = ARG(4) ? rd_rect(ARG(4)) : (GRect){ 0, 0, s->w, s->h };
     int32_t x = (int32_t)ARG(1), y = (int32_t)ARG(2);
     GRect dr = { x, y, x + (sr.r - sr.l), y + (sr.b - sr.t) };
+    trace_blit_geometry(2, o, dr, s, sr, ARG(5));
     uint32_t ks[2] = { s->ck_src_lo, s->ck_src_hi }, kd[2] = { o->ck_dst_lo, o->ck_dst_hi };
     copy_rect(o, dr, s, sr, 0, (ARG(5) & BLTFAST_SRCCOLORKEY) && s->ck_src ? ks : NULL,
         (ARG(5) & BLTFAST_DESTCOLORKEY) && o->ck_dst ? kd : NULL, 0);
@@ -798,11 +901,10 @@ static void surf_Lock(Guest* g)
 {
     SELF(K_SURF, 5);
     uint32_t lp = o->bits;
+    GRect r = ARG(1) ? rd_rect(ARG(1)) : (GRect){ 0, 0, o->w, o->h };
+    trace_surface_access(0, o, r);
     if (ARG(1))
-    {
-        GRect r = rd_rect(ARG(1));
         lp += (uint32_t)(r.t * o->pitch + r.l * ((o->bpp + 7) / 8));
-    }
     fill_desc(o, ARG(2), lp);
     o->locks++;
     RET(DD_OK, 5);
@@ -814,14 +916,19 @@ static void surf_Unlock(Guest* g)
     if (!o->locks)
         RET(DDERR_NOTLOCKED, 2);
     o->locks--;
+    trace_surface_access(1, o, (GRect){ 0, 0, o->w, o->h });
     if (is_visible(o))
+    {
+        trace_surface_red_sample(o);
         present();
+    }
     RET(DD_OK, 2);
 }
 
 static void surf_GetDC(Guest* g)
 {
     SELF(K_SURF, 2);
+    trace_surface_access(2, o, (GRect){ 0, 0, o->w, o->h });
     if (!o->hdc)
     {
         uint32_t pal[256];
@@ -842,6 +949,7 @@ static void surf_GetDC(Guest* g)
 static void surf_ReleaseDC(Guest* g)
 {
     SELF(K_SURF, 2);
+    trace_surface_access(3, o, (GRect){ 0, 0, o->w, o->h });
     if (o->hdc && o->hdc == ARG(1))
     {
         gdi_release_memory_dc(o->hdc);

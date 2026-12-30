@@ -625,8 +625,162 @@ public final class EVNovaTouchControls extends View {
         confirm.show();
     }
 
+    /** The native shell and its Settings panel use this shared launcher settings file. */
+    private java.io.File gameMenuSettingsFile(){
+        return new java.io.File(new java.io.File(getContext().getFilesDir(),"evn-user"),"settings.json");
+    }
+
+    private int readGameMenuScale(){
+        java.io.File file=gameMenuSettingsFile();
+        try(java.io.FileReader reader=new java.io.FileReader(file)){
+            char[] data=new char[(int)Math.min(file.length()+1,65536)];
+            int count=reader.read(data);
+            if(count>0){
+                org.json.JSONObject json=new org.json.JSONObject(new String(data,0,count));
+                return Math.max(100,Math.min(300,json.optInt("game_menu_scale",150)));
+            }
+        }catch(Exception ignored){}
+        return 150;
+    }
+
+    private void writeGameMenuScale(int value){
+        int clamped=Math.max(100,Math.min(300,value));
+        try{
+            // Updates the live native Settings value and persists through the shell's
+            // own settings writer, so both zoom controls stay in lockstep.
+            EVNovaActivity.nativeSetGameMenuScale(clamped);
+        }catch(Exception error){
+            android.util.Log.e("EVNovaTouchControls","Could not update gameplay menu size",error);
+        }
+    }
+
+    /** Separate submenu for the original game-menu scale; changes apply on the next game start. */
+    private void showGameMenuSizeSettings(){
+        LinearLayout menuPanel=new LinearLayout(getContext());
+        menuPanel.setOrientation(LinearLayout.VERTICAL);
+        menuPanel.setPadding(dpInt(18),dpInt(12),dpInt(18),dpInt(12));
+        GradientDrawable menuPanelBg=new GradientDrawable();
+        menuPanelBg.setColor(0xFF071A2D);
+        menuPanelBg.setCornerRadius(dpInt(9));
+        menuPanelBg.setStroke(dpInt(2),0xFF20C9F5);
+        menuPanel.setBackground(menuPanelBg);
+
+        TextView explanation=new TextView(getContext());
+        explanation.setText("Changes the size of the original gameplay menus, dialogs, lists and menu artwork. It does not resize the HUD, minimap or bottom action bar.");
+        explanation.setTextColor(0xFFDCECF7);
+        explanation.setTextSize(13);
+        explanation.setPadding(dpInt(4),dpInt(2),dpInt(4),dpInt(12));
+        menuPanel.addView(explanation);
+
+        TextView percentage=new TextView(getContext());
+        percentage.setTextSize(25);
+        percentage.setTypeface(null,Typeface.BOLD);
+        percentage.setTextColor(0xFF75DDFB);
+        percentage.setGravity(Gravity.CENTER);
+        percentage.setPadding(0,dpInt(4),0,dpInt(10));
+        menuPanel.addView(percentage,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,dpInt(48)));
+
+        LinearLayout zoomRow=new LinearLayout(getContext());
+        zoomRow.setOrientation(LinearLayout.HORIZONTAL);
+        zoomRow.setGravity(Gravity.CENTER);
+        Button minus=new Button(getContext());
+        minus.setText("−  Smaller");
+        minus.setTextSize(14);
+        minus.setAllCaps(false);
+        Button plus=new Button(getContext());
+        plus.setText("+  Larger");
+        plus.setTextSize(14);
+        plus.setAllCaps(false);
+        LinearLayout.LayoutParams scaleButtonParams=new LinearLayout.LayoutParams(0,dpInt(52),1f);
+        scaleButtonParams.setMargins(dpInt(4),0,dpInt(6),dpInt(8));
+        zoomRow.addView(minus,scaleButtonParams);
+        LinearLayout.LayoutParams scalePlusParams=new LinearLayout.LayoutParams(0,dpInt(52),1f);
+        scalePlusParams.setMargins(dpInt(6),0,dpInt(4),dpInt(8));
+        zoomRow.addView(plus,scalePlusParams);
+        menuPanel.addView(zoomRow);
+
+        TextView instructions=new TextView(getContext());
+        instructions.setText("Use + to increase the percentage and make menus larger. Use − to reduce it. Both this control and the existing Settings zoom use the same saved value. Save and return to the launcher, then reopen the game to apply the new size.");
+        instructions.setTextColor(0xFFDCECF7);
+        instructions.setTextSize(12);
+        instructions.setPadding(dpInt(4),dpInt(6),dpInt(4),dpInt(4));
+        menuPanel.addView(instructions);
+
+        final int[] scale={readGameMenuScale()};
+        Runnable refresh=()->percentage.setText(scale[0]+"%");
+        refresh.run();
+        minus.setOnClickListener(v->{
+            scale[0]=Math.max(100,scale[0]-10);
+            writeGameMenuScale(scale[0]);
+            refresh.run();
+        });
+        plus.setOnClickListener(v->{
+            scale[0]=Math.min(300,scale[0]+10);
+            writeGameMenuScale(scale[0]);
+            refresh.run();
+        });
+
+        Button saveReturnButton=new Button(getContext());
+        saveReturnButton.setText("SAVE & RETURN TO LAUNCHER");
+        saveReturnButton.setAllCaps(false);
+        menuPanel.addView(saveReturnButton,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,dpInt(48)));
+        final AlertDialog[] sizeDialogRef=new AlertDialog[1];
+        saveReturnButton.setOnClickListener(v->{
+            writeGameMenuScale(scale[0]);
+            if(sizeDialogRef[0]!=null)sizeDialogRef[0].dismiss();
+            showLauncherConfirmation();
+        });
+
+        AlertDialog dialog=new AlertDialog.Builder(getContext())
+            .setView(menuPanel)
+            .setNegativeButton("BACK",null)
+            .create();
+        sizeDialogRef[0]=dialog;
+        styleSettingsDialog(dialog,menuPanel,"GAMEPLAY MENU SIZE");
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            int width=getResources().getDisplayMetrics().widthPixels;
+            dialog.getWindow().setLayout(Math.min(width-dpInt(32),dpInt(520)),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
     private void showSettings(){
         LinearLayout panel=new LinearLayout(getContext());panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(4));panel.setOrientation(LinearLayout.VERTICAL);
+        // Dedicated blue option card for the original in-game menu scaling.
+        LinearLayout menuSizeCard=new LinearLayout(getContext());
+        menuSizeCard.setOrientation(LinearLayout.VERTICAL);
+        menuSizeCard.setPadding(dpInt(12),dpInt(8),dpInt(12),dpInt(8));
+        GradientDrawable menuSizeBackground=new GradientDrawable();
+        menuSizeBackground.setColor(0xFF08243A);
+        menuSizeBackground.setCornerRadius(dpInt(8));
+        menuSizeBackground.setStroke(dpInt(2),0xFF20C9F5);
+        menuSizeCard.setBackground(menuSizeBackground);
+        Button menuSizeButton=new Button(getContext());
+        menuSizeButton.setText("GAMEPLAY MENU SIZE  ›");
+        menuSizeButton.setTextSize(15);
+        menuSizeButton.setTypeface(null,Typeface.BOLD);
+        menuSizeButton.setTextColor(0xFF75DDFB);
+        menuSizeButton.setAllCaps(false);
+        menuSizeButton.setBackgroundColor(Color.TRANSPARENT);
+        menuSizeButton.setGravity(Gravity.CENTER_VERTICAL);
+        menuSizeCard.addView(menuSizeButton,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,dpInt(42)));
+        TextView menuSizeDescription=new TextView(getContext());
+        menuSizeDescription.setText("Resize the original in-game menus, dialogs and artwork.");
+        menuSizeDescription.setTextSize(12);
+        menuSizeDescription.setTextColor(0xFFDCECF7);
+        menuSizeDescription.setPadding(dpInt(4),0,dpInt(4),dpInt(3));
+        menuSizeCard.addView(menuSizeDescription);
+        panel.addView(menuSizeCard,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams menuSizeCardParams=(LinearLayout.LayoutParams)menuSizeCard.getLayoutParams();
+        menuSizeCardParams.bottomMargin=dpInt(10);
+        menuSizeCard.setLayoutParams(menuSizeCardParams);
+        menuSizeButton.setOnClickListener(v->showGameMenuSizeSettings());
         TextView modeLabel=new TextView(getContext());modeLabel.setText("Movement control");modeLabel.setTextSize(16);panel.addView(modeLabel);
         RadioGroup group=new RadioGroup(getContext());group.setOrientation(RadioGroup.VERTICAL);
         RadioButton dpad=new RadioButton(getContext());dpad.setText("D-pad");dpad.setId(1001);
@@ -789,31 +943,55 @@ public final class EVNovaTouchControls extends View {
         paint.setColor(0xFFEAF2FA);paint.setTextAlign(Paint.Align.LEFT);paint.setTextSize(dp(14));
         canvas.drawText(extendRouteEnabled?"Extend route: ON":"Extend route: OFF",left+dp(12),rowTop+dp(26),paint);
     }
+    /** Send the same edition-aware zoom click from both the map overlay and cog menu. */
+    private void triggerMapZoom(boolean zoomIn){
+        boolean classicOrOverride=false,revClassic=false;
+        if(getContext() instanceof EVNovaActivity){
+            String edition=((EVNovaActivity)getContext()).getIntent().getStringExtra("evnova.edition");
+            classicOrOverride="EV Classic for Nova".equals(edition)||"EV Override for Nova".equals(edition);
+            revClassic="EV Classic for Nova".equals(edition)&&isRevPluginEnabled();
+        }
+        float targetX=revClassic
+            ?getWidth()*(zoomIn?0.405f:0.386f)
+            :classicOrOverride
+                ?getWidth()*(zoomIn?0.412f:0.392f)
+                :getWidth()*(zoomIn?0.654f:0.635f);
+        float targetY=getHeight()*(revClassic?0.832f:classicOrOverride?0.885f:0.834f);
+        SDLActivity.onNativeMouse(android.view.MotionEvent.BUTTON_PRIMARY,
+            android.view.MotionEvent.ACTION_DOWN,targetX,targetY,false);
+        SDLActivity.onNativeMouse(0,
+            android.view.MotionEvent.ACTION_UP,targetX,targetY,false);
+    }
+    /** The map's original Done button closes the guest UI without an Android callback.
+     * EV Nova, EV Classic and EV Override share this lower-right Done-button region.
+     * Observe the tap while our map overlay is active, close the Android extras, then
+     * return false so the same pointer event still reaches SDL and the game's own button.
+     */
+    private boolean isMapDoneTap(float x,float y){
+        if(!(getContext() instanceof EVNovaActivity))return false;
+        String edition=((EVNovaActivity)getContext()).getIntent().getStringExtra("evnova.edition");
+        if(edition!=null&&!edition.isEmpty()
+                &&!"EV Nova".equals(edition)
+                &&!"EV Classic for Nova".equals(edition)
+                &&!"EV Override for Nova".equals(edition))return false;
+        float nx=x/Math.max(1,getWidth()),ny=y/Math.max(1,getHeight());
+        // Shared lower-right Done position confirmed across Nova, Classic and Override.
+        // Allow for the map dialog's scaled layout while keeping the hit target in its lower-right Done area.
+        return nx>=0.64f&&nx<=0.83f&&ny>=0.82f&&ny<=0.97f;
+    }
     private boolean handleMapToolTouch(float x,float y){
         if(!mapScreenVisible)return false;
         float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
-        if(y>=top&&y<=top+button&&x>=right-button*2-gap&&x<=right){
-            boolean zoomIn=x<right-button-gap/2;
-            // Tap the game's own small map zoom buttons using SDL's normal mouse path.
-            // Classic and Override use the compact map window shown in the supplied
-            // screenshots (minus at ~39.2%, plus at ~41.2%, y at ~88.5%).
-            // Keep the verified Nova CE r4 coordinates unchanged.
-            boolean classicOrOverride=false,revClassic=false;
-            if(getContext() instanceof EVNovaActivity){
-                String edition=((EVNovaActivity)getContext()).getIntent().getStringExtra("evnova.edition");
-                classicOrOverride="EV Classic for Nova".equals(edition)||"EV Override for Nova".equals(edition);
-                revClassic="EV Classic for Nova".equals(edition)&&isRevPluginEnabled();
-            }
-            float targetX=revClassic
-                ?getWidth()*(zoomIn?0.405f:0.386f)
-                :classicOrOverride
-                    ?getWidth()*(zoomIn?0.412f:0.392f)
-                    :getWidth()*(zoomIn?0.654f:0.635f);
-            float targetY=getHeight()*(revClassic?0.832f:classicOrOverride?0.885f:0.834f);
-            SDLActivity.onNativeMouse(android.view.MotionEvent.BUTTON_PRIMARY,
-                android.view.MotionEvent.ACTION_DOWN,targetX,targetY,false);
-            SDLActivity.onNativeMouse(0,
-                android.view.MotionEvent.ACTION_UP,targetX,targetY,false);
+        // Keep the visible map zoom controls compact, but give each one a
+        // larger invisible touch target for handheld screens and thumbs.
+        float zoomInCenter=right-button*1.5f-gap/2f;
+        float zoomOutCenter=right-button/2f;
+        float hitHalfWidth=dp(24),hitTop=top-dp(7),hitBottom=top+button+dp(7);
+        if(y>=hitTop&&y<=hitBottom
+                &&(Math.abs(x-zoomInCenter)<=hitHalfWidth
+                ||Math.abs(x-zoomOutCenter)<=hitHalfWidth)){
+            boolean zoomIn=Math.abs(x-zoomInCenter)<=hitHalfWidth;
+            triggerMapZoom(zoomIn);
             return true;
         }
         float rowTop=top+button+dp(8),left=right-dp(168);
@@ -900,6 +1078,12 @@ public final class EVNovaTouchControls extends View {
         boolean toggle=x>=toggleLeft&&x<=toggleLeft+toggleWidth&&y>=top&&y<=bottom;
         boolean settings=x>=cogLeft&&x<=cogLeft+cogWidth&&y>=top&&y<=bottom;
         if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
+            // Clear the Android map extras on the guest map's Done tap. Return false
+            // so this touch is still delivered to the underlying SDL game surface.
+            if(action==MotionEvent.ACTION_DOWN&&mapScreenVisible&&isMapDoneTap(x,y)){
+                closeMapScreen();
+                return false;
+            }
             if(handleMapToolTouch(x,y)){mapControlPointer=id;return true;}
             if(toggle){togglePointer=id;if(autoHiddenForGamepad){autoHiddenForGamepad=false;}else{controlsVisible=!controlsVisible;}prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}
             if(settings){settingsPointer=id;showSettings();return true;}

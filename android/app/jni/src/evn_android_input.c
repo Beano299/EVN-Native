@@ -12,12 +12,23 @@
 #include <SDL3/SDL.h>
 #include "user32.h"
 #include "k32.h"
+#include "shell.h"
 
 static SDL_Window *evn_pinch_window(void)
 {
     SDL_Window *window = SDL_GetKeyboardFocus();
     if (!window) {
         window = SDL_GetMouseFocus();
+    }
+    /* Android overlay touches can leave SDL without keyboard/mouse focus even
+       though the game window is alive. Fall back to the primary live window so
+       map zoom events still reach the guest window. */
+    if (!window) {
+        int count = 0;
+        SDL_Window **windows = SDL_GetWindows(&count);
+        if (windows && count > 0) {
+            window = windows[0];
+        }
     }
     return window;
 }
@@ -118,6 +129,15 @@ Java_org_libsdl_app_SDLActivity_onNativeSetSpeedMode(JNIEnv *env, jclass clazz, 
 /* Keep the native edition manager's storage root aligned with ImportActivity.userFolder().
  * This runs on SDL's startup thread immediately before SDL_main(), so getenv() in shell.c
  * sees the same path into which Android extracted each game's ZIP. */
+
+JNIEXPORT void JNICALL
+Java_com_evnova_app_EVNovaActivity_nativeSetGameMenuScale(JNIEnv *env, jclass clazz, jint value)
+{
+    (void)env;
+    (void)clazz;
+    shell_set_game_menu_scale((int)value);
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_evnova_app_EVNovaActivity_nativeConfigurePaths(JNIEnv *env, jclass clazz,
                                                          jstring user_folder, jstring edition)

@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "gdi.h"
 #include "gthread.h"
@@ -19,8 +20,87 @@
 
 static GObj* g_objs; /* GDI_MAX of them */
 
+static int trace_env_enabled(const char* name);
+
+/* One-shot, opt-in geometry trace for original menus. The game also draws its HUD
+ * through GDI, so record destination bounds, source bitmap size and guest caller;
+ * the distinct-entry cap keeps a full test session's log bounded. */
+void gdi_trace_draw(const char* op, GObj* dst, GRect dr, GObj* src, GRect sr, uint32_t rop, uint32_t caller)
+{
+    static int enabled = -1;
+    typedef struct Trace
+    {
+        char op[16];
+        uint32_t hwnd, rop, caller;
+        int dw, dh, dl, dt, dright, db;
+        int sw, sh, sl, st, sright, sb;
+    } Trace;
+    static Trace seen[768];
+    static unsigned count;
+    if (enabled < 0)
+    {
+enabled = trace_env_enabled("EVN_TRACE_GDI");
+    }
+    if (!enabled || !dst)
+        return;
+    GBitmap* db = gdi_dc_bitmap(dst);
+    GBitmap* sb = src ? gdi_dc_bitmap(src) : NULL;
+    /* Coarse source-colour sampling helps distinguish bitmap-backed menu
+     * panels from portraits and ship artwork without logging image data. */
+    unsigned sample_total = 0, sample_red = 0, sample_dark_red = 0;
+    if (sb && sb->w > 0 && sb->h > 0)
+    {
+        int32_t l = sr.l < 0 ? 0 : sr.l, t = sr.t < 0 ? 0 : sr.t;
+        int32_t r = sr.r > sb->w ? sb->w : sr.r, b = sr.b > sb->h ? sb->h : sr.b;
+        if (r > l && b > t)
+        {
+            for (unsigned iy = 0; iy < 12; ++iy)
+                for (unsigned ix = 0; ix < 12; ++ix)
+                {
+                    int32_t px = l + (int32_t)(((uint64_t)(r - l) * (ix * 2 + 1)) / 24);
+                    int32_t py = t + (int32_t)(((uint64_t)(b - t) * (iy * 2 + 1)) / 24);
+                    uint32_t rgb = gdi_get_rgb(sb, px, py);
+                    unsigned red = (rgb >> 16) & 255, green = (rgb >> 8) & 255, blue = rgb & 255;
+                    ++sample_total;
+                    if (red > 35 && red * 100 >= green * 125 && red * 100 >= blue * 125)
+                    {
+                        ++sample_red;
+                        if (red < 115) ++sample_dark_red;
+                    }
+                }
+        }
+    }
+    Trace item = { 0 };
+    snprintf(item.op, sizeof item.op, "%s", op ? op : "draw");
+    item.hwnd = dst->u.dc.hwnd;
+    item.rop = rop;
+    item.caller = caller;
+    item.dw = db ? db->w : 0, item.dh = db ? db->h : 0;
+    item.dl = dr.l, item.dt = dr.t, item.dright = dr.r, item.db = dr.b;
+    item.sw = sb ? sb->w : 0, item.sh = sb ? sb->h : 0;
+    item.sl = sr.l, item.st = sr.t, item.sright = sr.r, item.sb = sr.b;
+    for (unsigned i = 0; i < count; ++i)
+        if (!memcmp(&seen[i], &item, sizeof item))
+            return;
+    if (count >= sizeof seen / sizeof seen[0])
+        return;
+    seen[count++] = item;
+    rt_log("[gdi-geometry] op=%s hwnd=%08x dst=%dx%d rect=%d,%d,%d,%d src=%dx%d rect=%d,%d,%d,%d rop=%08x caller=%08x sample_red=%u/%u sample_dark_red=%u\n",
+           item.op, item.hwnd, item.dw, item.dh, item.dl, item.dt, item.dright, item.db,
+           item.sw, item.sh, item.sl, item.st, item.sright, item.sb, item.rop, item.caller,
+           sample_red, sample_total, sample_dark_red);
+}
+
 /* Android presentation profile: use EVN colours for standard system accents. */
 static int evn_presentation_theme;
+
+/* Android's SDL manifest supplies diagnostic environment switches. Treat
+ * explicit false values as disabled so normal APKs stay quiet. */
+static int trace_env_enabled(const char* name)
+{
+    const char* value = getenv(name);
+    return value && value[0] && strcmp(value, "0") && strcasecmp(value, "false");
+}
 static uint32_t evn_from[10], evn_to[10];
 static unsigned evn_palette_count;
 
@@ -93,6 +173,79 @@ static uint32_t gdi_evn_map_text_colorref(uint32_t color)
     if (r > 80 && r * 100 >= g * 135 && r * 100 >= b * 135)
         return gdi_rgb_to_cr(0xFFFFFF);
     return color;
+}
+
+/* Bitmap-backed menu fills bypass brush colour conversion. Only treat a source
+ * rectangle as a UI panel when a coarse sample is substantially dark-red;
+ * bright red ship/icon artwork is deliberately left unchanged. */
+static uint32_t gdi_evn_map_bitmap_rgb(uint32_t rgb)
+{
+    unsigned r = (rgb >> 16) & 255u, g = (rgb >> 8) & 255u, b = rgb & 255u;
+    if (r > 28u && r < 176u && r > g + 18u && r > b + 20u)
+    {
+        unsigned lum = (r * 3u + g * 5u + b * 2u) / 10u;
+        unsigned nr = lum / 9u, ng = lum / 2u, nb = lum < 150u ? lum + 65u : 215u;
+        return (nr << 16) | (ng << 8) | nb;
+    }
+    return rgb;
+}
+
+/* Button art: a short strip that is largely red. Its end caps are narrower than a panel and its
+ * highlights brighter, so both the size and the brightness limits of the panel rule miss them.
+ * The 18-32 pixel height is the source art's, before any dialog scaling. */
+static int gdi_evn_button_piece(const GBitmap* src, int32_t sx, int32_t sy, int32_t sw, int32_t sh)
+{
+    if (!evn_presentation_theme || !src || src->bpp < 8 || sw < 4 || sh < 18 || sh > 32)
+        return 0;
+    unsigned red = 0, sampled = 0;
+    for (unsigned iy = 0; iy < 12; ++iy)
+        for (unsigned ix = 0; ix < 12; ++ix)
+        {
+            int32_t x = sx + (int32_t)(((int64_t)sw * (ix * 2 + 1)) / 24);
+            int32_t y = sy + (int32_t)(((int64_t)sh * (iy * 2 + 1)) / 24);
+            if (x < 0 || y < 0 || x >= src->w || y >= src->h)
+                continue;
+            uint32_t rgb = gdi_get_rgb(src, x, y);
+            unsigned r = (rgb >> 16) & 255u, g = (rgb >> 8) & 255u, b = rgb & 255u;
+            if (r > 28u && r > g + 18u && r > b + 20u)
+                ++red;
+            ++sampled;
+        }
+    return sampled >= 24u && red * 100u >= sampled * 35u;
+}
+
+/* The same blue as the panels, with no upper brightness limit. */
+static uint32_t gdi_evn_map_button_rgb(uint32_t rgb)
+{
+    unsigned r = (rgb >> 16) & 255u, g = (rgb >> 8) & 255u, b = rgb & 255u;
+    if (r > 28u && r > g + 18u && r > b + 20u)
+    {
+        unsigned lum = (r * 3u + g * 5u + b * 2u) / 10u;
+        unsigned nr = lum / 9u, ng = lum / 2u, nb = lum < 150u ? lum + 65u : 215u;
+        return (nr << 16) | (ng << 8) | nb;
+    }
+    return rgb;
+}
+
+static int gdi_evn_bitmap_menu_fill(const GBitmap* src, int32_t sx, int32_t sy, int32_t sw, int32_t sh)
+{
+    if (!evn_presentation_theme || !src || src->bpp < 8 || sw < 24 || sh < 12)
+        return 0;
+    unsigned red = 0, sampled = 0;
+    for (unsigned iy = 0; iy < 12; ++iy)
+        for (unsigned ix = 0; ix < 12; ++ix)
+        {
+            int32_t x = sx + (int32_t)(((int64_t)sw * (ix * 2 + 1)) / 24);
+            int32_t y = sy + (int32_t)(((int64_t)sh * (iy * 2 + 1)) / 24);
+            if (x < 0 || y < 0 || x >= src->w || y >= src->h)
+                continue;
+            uint32_t rgb = gdi_get_rgb(src, x, y);
+            unsigned r = (rgb >> 16) & 255u, g = (rgb >> 8) & 255u, b = rgb & 255u;
+            if (r > 28u && r < 176u && r > g + 18u && r > b + 20u)
+                ++red;
+            ++sampled;
+        }
+    return sampled >= 24u && red >= 8u && red * 100u >= sampled * 12u;
 }
 
 GObj* gdi_obj(uint32_t h, GKind kind)
@@ -780,6 +933,8 @@ static void blit(GObj* dc, int32_t dx, int32_t dy, int32_t dw, int32_t dh, const
     int uses_src = ((code >> 2) & 0x33) != (code & 0x33);
     if (uses_src && (!src || !sw || !sh))
         return;
+    int map_red_bitmap = uses_src && gdi_evn_bitmap_menu_fill(src, sx, sy, sw, sh);
+    int map_button = uses_src && gdi_evn_button_piece(src, sx, sy, sw, sh);
     int uses_dst = ((code >> 1) & 0x55) != (code & 0x55);
     int mono_src = src && src->bpp == 1 && !src->dib;
     uint32_t fg = gdi_cr_to_rgb(gdi_evn_map_text_colorref(dc->u.dc.s.text_color)), bg = gdi_cr_to_rgb(gdi_evn_map_background_colorref(dc->u.dc.s.bk_color));
@@ -793,7 +948,7 @@ static void blit(GObj* dc, int32_t dx, int32_t dy, int32_t dw, int32_t dh, const
         if (x.l >= x.r || x.t >= x.b)
             continue;
         /* the common case: a plain copy between bitmaps of one format, row by row */
-        if (code == 0xCC && same_size && g_blit_key < 0 && src && src->bpp == b->bpp && b->bpp >= 8 && !mono_src &&
+        if (code == 0xCC && same_size && g_blit_key < 0 && !map_red_bitmap && !map_button && src && src->bpp == b->bpp && b->bpp >= 8 && !mono_src &&
             (b->bpp > 8 || !memcmp(src->pal, b->pal, sizeof(uint32_t) * (size_t)b->npal)) &&
             (b->bpp == 8 || b->bpp == 24 || !memcmp(src->masks, b->masks, sizeof b->masks)))
         {
@@ -832,6 +987,10 @@ static void blit(GObj* dc, int32_t dx, int32_t dy, int32_t dw, int32_t dh, const
                         s = gdi_get_rgb(src, sxx, syy);
                     if (g_blit_key >= 0 && s == (uint32_t)g_blit_key)
                         continue;
+                    if (map_button)
+                        s = gdi_evn_map_button_rgb(s);
+                    else if (map_red_bitmap)
+                        s = gdi_evn_map_bitmap_rgb(s);
                 }
                 if (code == 0xCC)
                 {
@@ -1364,6 +1523,21 @@ static void set_pixel(Guest* g, int v)
 static void sh_SetPixel(Guest* g) { set_pixel(g, 0); }
 static void sh_SetPixelV(Guest* g) { set_pixel(g, 1); }
 
+/* CE r4 dialog image elements: scale only the bitmap destination extents in
+ * the shared image renderer, and only while a supported dialog is topmost.
+ * Text, the HUD, minimap, and unrelated bitmap drawing keep their own sizes.
+ */
+extern int pe_dialog_blit_scale_percent(uint32_t caller);
+
+static int32_t dialog_art_extent(int32_t value, int percent)
+{
+    if (value <= 0 || value > 8192 || percent <= 100 || percent > 300)
+        return value;
+    int64_t scaled = (int64_t)value * percent;
+    scaled = (scaled + 50) / 100;
+    return scaled > 0x7FFFFFFF ? value : (int32_t)scaled;
+}
+
 /* BitBlt(dst, x, y, w, h, src, sx, sy, rop) */
 static void sh_BitBlt(Guest* g)
 {
@@ -1372,8 +1546,25 @@ static void sh_BitBlt(Guest* g)
     if (!d)
         RET(0, 9);
     GBitmap* sb = s ? gdi_dc_bitmap(s) : NULL;
+    uint32_t caller = rd32(g->esp);
+    int percent = pe_dialog_blit_scale_percent(caller);
+    int32_t original_width = (int32_t)ARG(3), original_height = (int32_t)ARG(4);
+    /* Empty or inverted blit rectangles are legal no-op requests in legacy
+     * callers. Never pass a zero-sized source/destination into the scaler:
+     * its ratio arithmetic can divide by zero (notably dialog artwork with
+     * a 41x0 source rectangle). Preserve the Win32 success return semantics. */
+    if (original_width <= 0 || original_height <= 0)
+        RET(1, 9);
+    int32_t width = dialog_art_extent(original_width, percent);
+    int32_t height = dialog_art_extent(original_height, percent);
     int32_t sx = (int32_t)ARG(6) + (s ? s->u.dc.s.vp_x : 0), sy = (int32_t)ARG(7) + (s ? s->u.dc.s.vp_y : 0);
-    blit(d, (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y, (int32_t)ARG(3), (int32_t)ARG(4), sb, sx, sy,
+    int32_t left = (int32_t)ARG(1) - (width - original_width) / 2;
+    int32_t top = (int32_t)ARG(2) - (height - original_height) / 2;
+    GRect dr = { left + d->u.dc.s.vp_x, top + d->u.dc.s.vp_y,
+                 left + d->u.dc.s.vp_x + width, top + d->u.dc.s.vp_y + height };
+    GRect sr = { sx, sy, sx + (int32_t)ARG(3), sy + (int32_t)ARG(4) };
+    gdi_trace_draw("BitBlt", d, dr, s, sr, ARG(8), caller);
+    blit(d, dr.l, dr.t, width, height, sb, sx, sy,
         (int32_t)ARG(3), (int32_t)ARG(4), ARG(8));
     RET(1, 9);
 }
@@ -1386,8 +1577,26 @@ static void sh_StretchBlt(Guest* g)
     if (!d)
         RET(0, 11);
     GBitmap* sb = s ? gdi_dc_bitmap(s) : NULL;
+    uint32_t caller = rd32(g->esp);
+    int percent = pe_dialog_blit_scale_percent(caller);
+    int32_t original_width = (int32_t)ARG(3), original_height = (int32_t)ARG(4);
+    int32_t source_width = (int32_t)ARG(8), source_height = (int32_t)ARG(9);
+    /* StretchBlt can be asked to draw a zero-height source strip. Treat any
+     * empty source or destination rectangle as a successful no-op before
+     * entering the shared scaler/blitter (which requires nonzero extents). */
+    if (original_width <= 0 || original_height <= 0 ||
+        source_width <= 0 || source_height <= 0)
+        RET(1, 11);
+    int32_t width = dialog_art_extent(original_width, percent);
+    int32_t height = dialog_art_extent(original_height, percent);
     int32_t sx = (int32_t)ARG(6) + (s ? s->u.dc.s.vp_x : 0), sy = (int32_t)ARG(7) + (s ? s->u.dc.s.vp_y : 0);
-    blit(d, (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y, (int32_t)ARG(3), (int32_t)ARG(4), sb, sx, sy,
+    int32_t left = (int32_t)ARG(1) - (width - original_width) / 2;
+    int32_t top = (int32_t)ARG(2) - (height - original_height) / 2;
+    GRect dr = { left + d->u.dc.s.vp_x, top + d->u.dc.s.vp_y,
+                 left + d->u.dc.s.vp_x + width, top + d->u.dc.s.vp_y + height };
+    GRect sr = { sx, sy, sx + (int32_t)ARG(8), sy + (int32_t)ARG(9) };
+    gdi_trace_draw("StretchBlt", d, dr, s, sr, ARG(10), caller);
+    blit(d, dr.l, dr.t, width, height, sb, sx, sy,
         (int32_t)ARG(8), (int32_t)ARG(9), ARG(10));
     RET(1, 11);
 }
@@ -1400,9 +1609,14 @@ static void sh_TransparentBlt(Guest* g)
     if (!d || !s)
         RET(0, 11);
     GBitmap* sb = gdi_dc_bitmap(s);
+    uint32_t caller = rd32(g->esp);
+    int32_t dx = (int32_t)ARG(1) + d->u.dc.s.vp_x, dy = (int32_t)ARG(2) + d->u.dc.s.vp_y;
+    int32_t sx = (int32_t)ARG(6) + s->u.dc.s.vp_x, sy = (int32_t)ARG(7) + s->u.dc.s.vp_y;
+    gdi_trace_draw("TransparentBlt", d, (GRect){dx, dy, dx + (int32_t)ARG(3), dy + (int32_t)ARG(4)},
+        s, (GRect){sx, sy, sx + (int32_t)ARG(8), sy + (int32_t)ARG(9)}, 0xCC0020u, caller);
     g_blit_key = gdi_cr_to_rgb(ARG(10) & 0xFFFFFFu);
-    blit(d, (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y, (int32_t)ARG(3), (int32_t)ARG(4), sb,
-        (int32_t)ARG(6) + s->u.dc.s.vp_x, (int32_t)ARG(7) + s->u.dc.s.vp_y, (int32_t)ARG(8), (int32_t)ARG(9), 0xCC0020u);
+    blit(d, dx, dy, (int32_t)ARG(3), (int32_t)ARG(4), sb,
+        sx, sy, (int32_t)ARG(8), (int32_t)ARG(9), 0xCC0020u);
     g_blit_key = -1;
     RET(1, 11);
 }
@@ -1419,7 +1633,11 @@ static void sh_StretchDIBits(Guest* g)
     int32_t sy = (int32_t)ARG(6), sh = (int32_t)ARG(8);
     if (src.bottom_up)
         sy = src.h - sy - sh;
-    blit(d, (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y, (int32_t)ARG(3), (int32_t)ARG(4), &src,
+    uint32_t caller = rd32(g->esp);
+    int32_t dx = (int32_t)ARG(1) + d->u.dc.s.vp_x, dy = (int32_t)ARG(2) + d->u.dc.s.vp_y;
+    gdi_trace_draw("StretchDIBits", d, (GRect){dx, dy, dx + (int32_t)ARG(3), dy + (int32_t)ARG(4)},
+        NULL, (GRect){(int32_t)ARG(5), sy, (int32_t)ARG(5) + (int32_t)ARG(7), sy + sh}, ARG(12), caller);
+    blit(d, dx, dy, (int32_t)ARG(3), (int32_t)ARG(4), &src,
         (int32_t)ARG(5), sy, (int32_t)ARG(7), sh, ARG(12));
     RET((uint32_t)sh, 13);
 }
@@ -1442,7 +1660,11 @@ static void sh_SetDIBitsToDevice(Guest* g)
     }
     if (src.bottom_up)
         sy = src.h - sy - h;
-    blit(d, (int32_t)ARG(1) + d->u.dc.s.vp_x, (int32_t)ARG(2) + d->u.dc.s.vp_y, (int32_t)ARG(3), h, &src, (int32_t)ARG(5), sy,
+    uint32_t caller = rd32(g->esp);
+    int32_t dx = (int32_t)ARG(1) + d->u.dc.s.vp_x, dy = (int32_t)ARG(2) + d->u.dc.s.vp_y;
+    gdi_trace_draw("SetDIBitsToDevice", d, (GRect){dx, dy, dx + (int32_t)ARG(3), dy + h},
+        NULL, (GRect){(int32_t)ARG(5), sy, (int32_t)ARG(5) + (int32_t)ARG(3), sy + h}, 0xCC0020u, caller);
+    blit(d, dx, dy, (int32_t)ARG(3), h, &src, (int32_t)ARG(5), sy,
         (int32_t)ARG(3), h, 0xCC0020u);
     RET(lines, 12);
 }
@@ -1942,6 +2164,47 @@ static uint32_t sys_color(uint32_t i)
     return i < 31 ? c[i] : 0;
 }
 
+/* Opt-in trace of native menu-panel fills after EVN palette mapping. */
+static void trace_evn_panel_fill(GObj* dc, GRect rect, uint32_t brush, uint32_t caller)
+{
+    static int enabled = -1;
+    typedef struct FillTrace
+    {
+        uint32_t caller, brush, color;
+        int left, top, width, height;
+    } FillTrace;
+    static FillTrace seen[96];
+    static unsigned count;
+    if (enabled < 0)
+        enabled = trace_env_enabled("EVN_TRACE_PANEL") || trace_env_enabled("EVN_TRACE_GDI");
+    if (!enabled || !evn_presentation_theme || !dc)
+        return;
+    int none = 0;
+    uint32_t color = brush_rgb(dc, brush, rect.l, rect.t, &none);
+    if (none)
+        return;
+    FillTrace item = { 0 };
+    item.caller = caller;
+    item.brush = brush;
+    item.color = color;
+    item.left = rect.l;
+    item.top = rect.t;
+    item.width = rect.r - rect.l;
+    item.height = rect.b - rect.t;
+    for (unsigned i = 0; i < count; ++i)
+        if (seen[i].caller == item.caller && seen[i].brush == item.brush &&
+            seen[i].color == item.color && seen[i].left == item.left &&
+            seen[i].top == item.top && seen[i].width == item.width &&
+            seen[i].height == item.height)
+            return;
+    if (count >= sizeof seen / sizeof seen[0])
+        return;
+    seen[count++] = item;
+    rt_log("[evn-panel-fill] caller=%08x brush=%08x rgb=%06x rect=%d,%d %dx%d\n",
+           item.caller, item.brush, item.color, item.left, item.top,
+           item.width, item.height);
+}
+
 /* FillRect(hdc, rect, brush) */
 static void sh_FillRect(Guest* g)
 {
@@ -1965,6 +2228,8 @@ static void sh_FillRect(Guest* g)
             b->u.brush.color = gdi_rgb_to_cr(sys_color(brush - 1));
         brush = sys_brush[brush];
     }
+    gdi_trace_draw("FillRect", d, r, NULL, (GRect){ 0, 0, 0, 0 }, brush, rd32(g->esp));
+    trace_evn_panel_fill(d, r, brush, rd32(g->esp));
     fill_device_rect(d, r, brush, 0xF0);
     RET(1, 3);
 }

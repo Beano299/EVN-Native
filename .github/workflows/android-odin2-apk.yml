@@ -16,6 +16,7 @@ on:
       - experimental/fixed-settings-frames-rev-title
       - experimental/pilot-dialog-diagnostics
       - experimental/runtime-log-share
+      - experimental/game-menu-blit-trace
       - experimental/open-pilot-structure-diagnostics
       - experimental/open-pilot-android-picker-implementation
       - experimental/open-pilot-handoff-diagnostics
@@ -31,12 +32,16 @@ on:
       - 'android/app/src/main/assets/launcher/**'
       - 'android/app/src/main/java/com/evnova/app/**'
       - 'android/app/src/main/java/org/libsdl/app/**'
+      - 'android/app/src/main/AndroidManifest.xml'
       - 'android/app/jni/**'
+      - 'android/app/jni/src/CMakeLists.txt'
       - 'crates/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'android/build-debug.sh'
       - 'meta/EV_Nova.ce-r4.patches.json'
+      - 'meta/EV_Nova.ce-r4.android.patches.json'
+      - 'menu-and-hud-scaling (1).zip'
       - 'runtime/portable/shell.c'
       - 'runtime/portable/gdi32.c'
       - 'runtime/portable/gdi.h'
@@ -47,6 +52,7 @@ on:
       - 'runtime/runtime.c'
       - 'runtime/portable/input.c'
       - 'runtime/portable/music.c'
+      - 'runtime/portable/ddraw.c'
       - 'runtime/portable/quicktime.c'
       - 'runtime/portable/dinput.c'
       - 'runtime/portable/pe.c'
@@ -80,6 +86,41 @@ jobs:
 
       - name: Check out Android port
         uses: actions/checkout@v4
+
+
+      - name: Apply uploaded HUD and game-menu scaling files
+        run: |
+          archive="menu-and-hud-scaling (1).zip"
+          test -f "$archive" || { echo "::error::Scaling source archive is missing."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/hud-menu-scaling"
+          unzip -q "$archive" -d "$RUNNER_TEMP/hud-menu-scaling"
+          cp -a "$RUNNER_TEMP/hud-menu-scaling/." .
+          # The uploaded scaling archive may carry an older shell.c. Keep its HUD/menu
+          # changes, but ensure the Android cog-menu JNI setter survives the overlay.
+          if ! grep -q 'void shell_set_game_menu_scale(int value)' runtime/portable/shell.c; then
+            python3 - <<'PY'
+          from pathlib import Path
+          p = Path("runtime/portable/shell.c")
+          s = p.read_text()
+          anchor = "float shell_game_menu_geometry_scale(void) { return 1.0f; }\n"
+          setter = anchor + """\n/* Android cog submenu: update the same live setting used by native Settings. */
+          void shell_set_game_menu_scale(int value)
+          {
+              if (value < 100) value = 100;
+              if (value > 300) value = 300;
+              sh.game_menu_scale = value;
+              if (sh.on && sh.settings[0])
+                  json_save_int_file(sh.settings, \"game_menu_scale\", value);
+          }
+          """
+          if anchor not in s:
+              raise SystemExit("Could not find shell scale insertion point")
+          p.write_text(s.replace(anchor, setter, 1))
+          PY
+          fi
+          python3 -m json.tool meta/EV_Nova.ce-r4.android.patches.json >/dev/null
+          grep -q -- '--patches meta/EV_Nova.ce-r4.android.patches.json' android/build-debug.sh
+          echo "Applied seven uploaded scaling files; Android patch JSON is valid."
 
       - name: Download private game-files release
         env:
@@ -169,6 +210,7 @@ jobs:
         env:
           EVN_SKIP_RECOMPILER_BUILD: "1"
           EVN_SKIP_GAME_TRANSLATION: "1"
+          EVN_TRACE_GDI: "1"
         shell: bash
         run: |
           set +e
@@ -191,6 +233,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Package complete EVN-Native source tree
+        run: git archive --format=zip --output "$RUNNER_TEMP/evn-native-source.zip" HEAD
+
+      - name: Upload complete EVN-Native source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: evn-native-source
+          path: ${{ runner.temp }}/evn-native-source.zip
+          if-no-files-found: error
+          retention-days: 14
+
 # Launcher theme refresh build trigger
 # Rebuild trigger: cyan neon launcher panel borders and heading/footer rails.
 # Rebuild trigger: installed-state indicators and left panel frame visibility.
@@ -206,3 +259,8 @@ jobs:
 # Rebuild trigger: rerun Open Pilot hand-off diagnostics after cancelled queue attempt.
 # Rebuild trigger: include pilot CreateFileA and ReadFile tracing.
 # Rebuild trigger: exact cölr 128 menu palette mapping for Enhanced interface.
+# Rebuild trigger: sample bitmap source colours for EVN menu-panel diagnostics.
+
+# Rebuild trigger: sample unlocked DirectDraw primary surfaces for red menu-panel diagnostics.
+
+# Rebuild trigger: periodically sample DirectDraw frames so menu navigation is captured.

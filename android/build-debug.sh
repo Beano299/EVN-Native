@@ -37,14 +37,15 @@ if [[ "${EVN_SKIP_RECOMPILER_BUILD:-0}" != "1" ]]; then
 fi
 
 if [[ "${EVN_SKIP_GAME_TRANSLATION:-0}" != "1" ]]; then
-    echo "Translating the verified CE r4 executable to C..."
+    # Keep host callback pointers and recompiler hook sites in sync; table.c defines each rt_hook_* symbol.
+    echo "Translating the verified CE r4 executable to C with dialog callback checkpoints..."
     target/release/ev-recomp recomp \
         --meta meta/EV_Nova.ce-r4.meta.json \
         --image generated/images/ce-r4/EV_Nova.exe \
         --retail generated/images/ce-r4/EV_Nova.exe \
         --out generated/c --all --stats \
         --patches meta/EV_Nova.ce-r4.patches.json \
-        --hooks nearest_begin=0x004A43DE,nearest_hit=0x004A4773,nearest_twin=0x004A4A24,nearest_twin=0x004A4A30,nearest_finish=0x004A4424
+        --hooks nearest_begin=0x004A43DE,nearest_hit=0x004A4773,nearest_twin=0x004A4A24,nearest_twin=0x004A4A30,nearest_finish=0x004A4424,dialog_created=0x004CF7FB,dialog_dispatch_enter=0x004CFEB2,dialog_dispatch_return=0x004CFEB8
 
     echo "Extracting pilot stream callbacks plus title-menu dispatch and screen-loop functions..."
     target/release/ev-recomp recomp \
@@ -74,6 +75,11 @@ fi
 
 if [[ "${EVN_SKIP_APK_BUILD:-0}" != "1" ]]; then
     echo "Building the Android ARM64 debug APK..."
-    ./android/gradlew -p android :app:assembleDebug
+    GRADLE_ARGS=()
+    if [[ "${EVN_TRACE_GDI:-0}" == "1" ]]; then
+        GRADLE_ARGS+=("-PevnTraceGdi=true")
+        echo "Enabling opt-in GDI and enhanced panel diagnostics..."
+    fi
+    ./android/gradlew -p android :app:assembleDebug "${GRADLE_ARGS[@]}"
     echo "APK: $ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
 fi

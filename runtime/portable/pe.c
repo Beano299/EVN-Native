@@ -206,6 +206,308 @@ static void install_nearest_map_hooks(void)
 }
 #endif
 
+#if !defined(XI_SPLIT) && defined(EV_HOOK_DIALOG_SCALE)
+extern GuestFn rt_hook_dialog_created;
+extern GuestFn rt_hook_dialog_dispatch_enter;
+extern GuestFn rt_hook_dialog_dispatch_return;
+extern float shell_game_menu_scale(void);
+extern float shell_game_menu_geometry_scale(void);
+
+static int dialog_is_scalable(uint16_t id)
+{
+    return (id >= 0x03E8 && id <= 0x03FF && id != 0x03F2) ||
+           (id >= 0x0BB8 && id <= 0x0BBD);
+}
+
+/* Bitmap artwork in several original dialog controls is blitted by Nova's
+ * separate image-element renderer, which does not use the scaled DITL rect
+ * for its destination size. Remember the DLOG object/id so the GDI shim can
+ * enlarge only those image blits while that dialog is actually on top.
+ */
+typedef struct DialogBlitScale
+{
+    uint32_t object;
+    uint16_t id;
+    uint16_t percent;  /* artwork */
+    uint16_t geometry; /* resize actually applied to the DLOG; 100 if none */
+} DialogBlitScale;
+
+static DialogBlitScale dialog_blit_scales[32];
+static unsigned dialog_blit_scale_next;
+
+static void remember_dialog_blit_scale(uint32_t object, uint16_t id, uint16_t percent)
+{
+    if (!object)
+        return;
+
+    for (unsigned i = 0; i < sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]; ++i)
+    {
+        if (dialog_blit_scales[i].object == object)
+        {
+            dialog_blit_scales[i].id = id;
+            dialog_blit_scales[i].percent = percent;
+            dialog_blit_scales[i].geometry = 100;
+            return;
+        }
+    }
+
+    dialog_blit_scales[dialog_blit_scale_next] = (DialogBlitScale){ object, id, percent, 100 };
+    dialog_blit_scale_next = (dialog_blit_scale_next + 1) %
+        (sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]);
+}
+
+/* The caller values are the return addresses of the original CE r4 BitBlt
+ * and StretchBlt calls inside Nova's shared image-element renderer.
+ */
+int pe_dialog_blit_scale_percent(uint32_t caller)
+{
+    switch (caller)
+    {
+        case 0x00510DB8u:
+        case 0x00510DEBu:
+        case 0x0051121Cu:
+        case 0x0051123Fu:
+        case 0x0051127Bu:
+        case 0x005112A3u:
+        case 0x005112D7u:
+        case 0x00511301u:
+            break;
+        default:
+            return 100;
+    }
+
+    uint32_t count = rd32(0x864F44u);
+    uint32_t top = rd32(0x864F40u);
+    if (!count || !top)
+        return 100;
+
+    static unsigned art_trace_count;
+    for (unsigned i = 0; i < sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]; ++i)
+        if (dialog_blit_scales[i].object == top &&
+            dialog_blit_scales[i].percent > 100 &&
+            dialog_blit_scales[i].percent <= 300)
+        {
+            if (art_trace_count < 8)
+            {
+                rt_log("[dialog-art] DLOG %04x caller %08x scale %u%%\n",
+                       dialog_blit_scales[i].id, caller, dialog_blit_scales[i].percent);
+                ++art_trace_count;
+            }
+            return dialog_blit_scales[i].percent;
+        }
+
+    return 100;
+}
+
+/* Text follows its panel: the resize applied to the topmost dialog, else 1. */
+float pe_dialog_text_scale(void)
+{
+    uint32_t top = rd32(0x864F40u);
+    if (!rd32(0x864F44u) || !top)
+        return 1.0f;
+    for (unsigned i = 0; i < sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]; ++i)
+        if (dialog_blit_scales[i].object == top)
+            return (float)dialog_blit_scales[i].geometry / 100.0f;
+    return 1.0f;
+}
+
+static int scale_dialog_coord(int value, int percent)
+{
+    int64_t n = (int64_t)value * percent;
+    int v = n >= 0 ? (int)((n + 50) / 100) : (int)((n - 50) / 100);
+    if (v < -32768) v = -32768;
+    if (v > 32767) v = 32767;
+    return v;
+}
+
+/* Called after DITL elements are created, but before Nova builds the dialog's clip region. */
+static int dialog_size_trace_once(uint16_t id)
+{
+    static uint32_t traced_ids[16];
+    static unsigned traced_count;
+    for (unsigned i = 0; i < traced_count; ++i)
+        if (traced_ids[i] == id)
+            return 0;
+    if (traced_count < sizeof traced_ids / sizeof traced_ids[0])
+        traced_ids[traced_count++] = id;
+    return 1;
+}
+
+static int dialog_scale_state_trace_once(uint16_t id)
+{
+    static uint16_t traced_ids[16];
+    static unsigned traced_count;
+    for (unsigned i = 0; i < traced_count; ++i)
+        if (traced_ids[i] == id)
+            return 0;
+    if (traced_count < sizeof traced_ids / sizeof traced_ids[0])
+        traced_ids[traced_count++] = id;
+    return 1;
+}
+
+static void dialog_created_hook(Guest* g)
+{
+    uint32_t object = g->ebx;
+    uint16_t id = (uint16_t)rd32(g->esp + 0x10);
+    if (!object)
+        return;
+    if (!dialog_is_scalable(id))
+    {
+        /* a reused object address must not inherit an earlier menu's scale */
+        remember_dialog_blit_scale(object, id, 100);
+        return;
+    }
+
+    int art_percent = (int)(shell_game_menu_scale() * 100.0f + 0.5f);
+    if (art_percent < 100 || art_percent > 300)
+        art_percent = 100;
+
+    /* ui_scale has already enlarged Nova's DLOG/DITL geometry and fonts.
+     * Apply only the remaining ratio to geometry, but scale bitmap artwork
+     * from native size because its renderer does not use ui_scale. */
+    int percent = (int)(shell_game_menu_geometry_scale() * 100.0f + 0.5f);
+    if (percent < 25 || percent > 300)
+        percent = 100;
+
+    /* Refresh even at 100% so a reused dialog-object address cannot inherit
+     * an earlier menu's artwork scale. */
+    remember_dialog_blit_scale(object, id, (uint16_t)art_percent);
+
+    /* Capture real DLOG dimensions before the optional extra ratio is applied.
+     * This distinguishes an upstream ui_scale effect from a missing hook. */
+    if (dialog_scale_state_trace_once(id))
+    {
+        int l = (int16_t)rd16(object + 0x0C);
+        int t = (int16_t)rd16(object + 0x0E);
+        int r = (int16_t)rd16(object + 0x10);
+        int b = (int16_t)rd16(object + 0x12);
+        uint32_t nitems = rd32(object + 0x1C);
+        rt_log("[dialog-scale-state] DLOG %04x target=%d%% geometry=%d%% bounds=%d,%d,%d,%d size=%dx%d items=%u\n",
+               id, art_percent, percent, l, t, r, b, r - l, b - t, nitems);
+    }
+    rt_log("[dialog-scale] DLOG %04x object %08x art %d%% geometry %d%%\n", id, object, art_percent, percent);
+    if (percent == 100)
+        return;
+
+    uint32_t count = rd32(object + 0x1C);
+    uint32_t elements = rd32(object + 0x2C);
+    if (count > 256 || (count && !elements))
+    {
+        if (dialog_size_trace_once(id))
+            rt_log("[dialog-size-skip] DLOG %04x invalid DITL count=%u ptr=%08x\n", id, count, elements);
+        return;
+    }
+
+    int left = (int16_t)rd16(object + 0x0C);
+    int top = (int16_t)rd16(object + 0x0E);
+    int right = (int16_t)rd16(object + 0x10);
+    int bottom = (int16_t)rd16(object + 0x12);
+    int width = right - left, height = bottom - top;
+    if (width <= 0 || height <= 0 || width > 8192 || height > 8192)
+    {
+        if (dialog_size_trace_once(id))
+            rt_log("[dialog-size-skip] DLOG %04x invalid bounds %d,%d,%d,%d items=%u\n",
+                   id, left, top, right, bottom, count);
+        return;
+    }
+
+    int new_width = scale_dialog_coord(width, percent);
+    int new_height = scale_dialog_coord(height, percent);
+    int new_left = left - (new_width - width) / 2;
+    int new_top = top - (new_height - height) / 2;
+    int new_right = new_left + new_width;
+    int new_bottom = new_top + new_height;
+
+    wr16(object + 0x0C, (uint16_t)(int16_t)new_left);
+    wr16(object + 0x0E, (uint16_t)(int16_t)new_top);
+    wr16(object + 0x10, (uint16_t)(int16_t)new_right);
+    wr16(object + 0x12, (uint16_t)(int16_t)new_bottom);
+
+    for (unsigned i = 0; i < sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]; ++i)
+        if (dialog_blit_scales[i].object == object)
+            dialog_blit_scales[i].geometry = (uint16_t)percent;
+
+    int first_before[4] = {0, 0, 0, 0}, first_after[4] = {0, 0, 0, 0};
+    int last_before[4] = {0, 0, 0, 0}, last_after[4] = {0, 0, 0, 0};
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        uint32_t element = elements + i * 0x28u;
+        int before[4], after[4];
+        unsigned k = 0;
+        for (uint32_t off = 0x14; off <= 0x1A; off += 2, ++k)
+        {
+            before[k] = (int16_t)rd16(element + off);
+            after[k] = scale_dialog_coord(before[k], percent);
+            wr16(element + off, (uint16_t)(int16_t)after[k]);
+        }
+        if (i == 0)
+            for (k = 0; k < 4; ++k) first_before[k] = before[k], first_after[k] = after[k];
+        if (i + 1 == count)
+            for (k = 0; k < 4; ++k) last_before[k] = before[k], last_after[k] = after[k];
+    }
+
+    /* One compact line per dialog ID: report bounds and edge-item coordinates. */
+    if (dialog_size_trace_once(id))
+        rt_log("[dialog-size] DLOG %04x %d%% bounds %d,%d,%d,%d -> %d,%d,%d,%d items=%u first=%d,%d,%d,%d->%d,%d,%d,%d last=%d,%d,%d,%d->%d,%d,%d,%d\n",
+               id, percent, left, top, right, bottom, new_left, new_top, new_right, new_bottom, count,
+               first_before[0], first_before[1], first_before[2], first_before[3],
+               first_after[0], first_after[1], first_after[2], first_after[3],
+               last_before[0], last_before[1], last_before[2], last_before[3],
+               last_after[0], last_after[1], last_after[2], last_after[3]);
+}
+
+static uint16_t dialog_trace_id_for_object(uint32_t object)
+{
+    if (!object)
+        return 0xFFFFu;
+    for (unsigned i = 0; i < sizeof dialog_blit_scales / sizeof dialog_blit_scales[0]; ++i)
+        if (dialog_blit_scales[i].object == object)
+            return dialog_blit_scales[i].id;
+    return 0xFFFFu;
+}
+
+/* These checkpoints bracket Nova's indirect dialog callback. Keep the trace
+ * bounded: the dispatcher is shared by every modal dialog and runs often. */
+static void dialog_dispatch_enter_hook(Guest* g)
+{
+    static unsigned traces;
+    if (traces >= 24)
+        return;
+    uint32_t active = rd32(0x864F40u);
+    uint32_t object = g->ebp ? g->ebp : active;
+    uint16_t id = dialog_trace_id_for_object(object);
+    if (id != 0x03EA && id != 0x03F9)
+        return;
+    uint32_t callback = object ? rd32(object + 0x34u) : 0;
+    rt_log("[dialog-dispatch-enter] id=%04x active=%08x frame=%08x callback=%08x esp=%08x\n",
+           id, active, g->ebp, callback, g->esp);
+    ++traces;
+}
+
+static void dialog_dispatch_return_hook(Guest* g)
+{
+    static unsigned traces;
+    if (traces >= 24)
+        return;
+    uint32_t active = rd32(0x864F40u);
+    uint32_t object = g->ebp ? g->ebp : active;
+    uint16_t id = dialog_trace_id_for_object(object);
+    if (id != 0x03EA && id != 0x03F9)
+        return;
+    rt_log("[dialog-dispatch-return] id=%04x active=%08x frame=%08x callback_result=%u eax=%08x\n",
+           id, active, g->ebp, (unsigned)(g->eax & 0xFFu), g->eax);
+    ++traces;
+}
+
+static void install_dialog_scale_hook(void)
+{
+    rt_hook_dialog_created = dialog_created_hook;
+    rt_hook_dialog_dispatch_enter = dialog_dispatch_enter_hook;
+    rt_hook_dialog_dispatch_return = dialog_dispatch_return_hook;
+    rt_log("[recomp] CE r4 in-game dialog size and dispatch hooks installed\n");
+}
+#endif
+
 /* Maps a pinned build at load_base: sections, POL1 into .text, relocations (when load_base is not
  * the preferred base: the PE directory, which covers .rdata/.data, and the POL1 stub's private
  * .text table at the start of .reloc - unless the directory is that table), imports to thunks. */
@@ -328,6 +630,9 @@ int pe_load(const char* retail_path)
     rt_set_image(rt_image_base); /* at the preferred base: RD = 0 */
 #if !defined(XI_SPLIT) && defined(EV_HOOK_NEAREST_MAP)
     install_nearest_map_hooks();
+#endif
+#if !defined(XI_SPLIT) && defined(EV_HOOK_DIALOG_SCALE)
+    install_dialog_scale_hook();
 #endif
     return 1;
 }

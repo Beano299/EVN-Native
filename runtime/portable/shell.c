@@ -75,6 +75,8 @@ enum
     W_OPT_ENHANCED,
     W_OPT_EFFECTS,
     W_OPT_HUD_REPORT,
+    W_OPT_MENU_MINUS,
+    W_OPT_MENU_PLUS,
     W_MODAL, /* the panel itself: takes the clicks between its widgets */
     W_PLUG_LOAD,
     W_PLUG_UNLOAD,
@@ -119,13 +121,15 @@ typedef struct Wid
 static struct
 {
     int on;      /* CE r4: the shell is up */
-    float ui;    /* ddraw.ini's ui_scale */
+    float ui;    /* the game's ddraw.ini ui_scale: dialogs and game fonts */
+    float shell_ui; /* Android shell/HUD scale, kept independent of the game's dialogs */
     int sb;      /* the status bar's width: round(194 * ui) */
     int side;    /* the side panel's width (reserved off the game's screen), 0: none */
     int screen;
     char settings[1024];
     char presentation[1024];
     int set_side, set_mute; /* the player's settings */
+    int game_menu_scale; /* original in-game dialogs, percent */
     int presentation_enhanced, presentation_effects;
     int side_at_start;
     float zoom;      /* the screen's pixels to one of the game's (user32_set_zoom) */
@@ -164,7 +168,9 @@ static unsigned hud_diag_red_candidates, hud_diag_bright_red_preserved, hud_diag
 static int hud_diag_strip_w, hud_diag_strip_h;
 static unsigned hud_diag_frames;
 
-static int R(float v) { return (int)lroundf(v * sh.ui); }
+/* A small independent enlargement for the Android Settings and Controls panels. */
+static float modal_scale = 1.0f;
+static int R(float v) { return (int)lroundf(v * sh.shell_ui * modal_scale); }
 
 static void copy_hud_diagnostic_report(void)
 {
@@ -285,6 +291,49 @@ static void json_save_bool_file(const char* path, const char* key, int v)
 }
 
 
+/* Save an integer setting without disturbing the launcher's other JSON values. */
+static void json_save_int_file(const char* path, const char* key, int v)
+{
+    char* old = read_file(path, NULL);
+    const char* text = old && strchr(old, '{') ? old : "{\n}\n";
+    char q[80];
+    snprintf(q, sizeof q, "\"%s\"", key);
+    size_t n = strlen(text) + 128;
+    char* out = (char*)malloc(n);
+    const char* p = strstr(text, q);
+    if (p)
+    {
+        const char* v0 = p + strlen(q);
+        while (*v0 == ' ' || *v0 == '\t' || *v0 == ':')
+            ++v0;
+        const char* v1 = v0;
+        if (*v1 == '-' || *v1 == '+')
+            ++v1;
+        while (isdigit((unsigned char)*v1))
+            ++v1;
+        snprintf(out, n, "%.*s%d%s", (int)(v0 - text), text, v, v1);
+    }
+    else
+    {
+        const char* end = strrchr(text, '}');
+        const char* last = end;
+        while (last > text && (last[-1] == ' ' || last[-1] == '\n' || last[-1] == '\r' || last[-1] == '\t'))
+            --last;
+        int comma = last > text && last[-1] != '{';
+        snprintf(out, n, "%.*s%s\n  %s: %d\n%s", (int)(last - text), text, comma ? "," : "", q, v, end);
+    }
+    FILE* f = fopen(path, "wb");
+    if (f)
+    {
+        fputs(out, f);
+        fclose(f);
+    }
+    else
+        rt_log("[shell] cannot write %s\n", path);
+    free(out);
+    free(old);
+}
+
 static void json_save_bool(const char* key, int v)
 {
     json_save_bool_file(sh.settings, key, v);
@@ -333,7 +382,8 @@ static unsigned char* rez_get(const char* path, const unsigned char type[4], int
             if (idx >= n)
                 goto done;
             uint32_t off = le32(ent + idx * 12), sz = le32(ent + idx * 12 + 4);
-            out = sz && sz < (1u << 20) ? (unsigned char*)malloc(sz) : NULL;
+            /* Main-menu and animation PICTs in community editions can exceed 1 MiB. */
+            out = sz && sz < (16u << 20) ? (unsigned char*)malloc(sz) : NULL;
             if (out && (vf_seek(f, off, 0) < 0 || vf_read(f, out, sz) != sz))
                 free(out), out = NULL;
             if (out)
@@ -390,38 +440,70 @@ static uint32_t* pict_decode(const unsigned char* d, uint32_t n, int* pw, int* p
             p += 4 + (uint16_t)be16(d + p + 2);
             continue;
         }
-        if (op != 0x009A)
+        if (op != 0x0098 && op != 0x009A)
             return NULL;
-        NEED(4 + 46 + 18);
-        p += 4; /* baseAddr */
+        int direct = op == 0x009A;
+        NEED((direct ? 4 : 0) + 46);
+        if (direct)
+            p += 4; /* DirectBitsRect has a baseAddr before its PixMap. */
         int rb = (uint16_t)be16(d + p) & 0x3FFF;
         int t = be16(d + p + 2), l = be16(d + p + 4), b = be16(d + p + 6), r = be16(d + p + 8);
         int pack = (uint16_t)be16(d + p + 12), bits = (uint16_t)be16(d + p + 28), cmps = (uint16_t)be16(d + p + 30);
-        p += 46 + 18; /* the pixmap, then srcRect, dstRect, mode */
+        p += 46;
+        uint32_t palette[256] = { 0 };
+        if (!direct && bits <= 8)
+        {
+            /* PackBitsRect's indexed PixMap carries a QuickDraw ColorTable. */
+            NEED(8);
+            uint16_t entries = (uint16_t)be16(d + p + 6) + 1;
+            p += 8;
+            if (!entries || entries > 256)
+                return NULL;
+            NEED((uint32_t)entries * 8);
+            for (unsigned i = 0; i < entries; ++i)
+            {
+                const unsigned char* ce = d + p + i * 8;
+                unsigned index = (uint16_t)be16(ce);
+                if (index >= 256)
+                    return NULL;
+                palette[index] = ((uint32_t)(be16(ce + 2) >> 8) << 16)
+                    | ((uint32_t)(be16(ce + 4) >> 8) << 8)
+                    | (uint32_t)(be16(ce + 6) >> 8);
+            }
+            p += (uint32_t)entries * 8;
+        }
+        NEED(18);
+        p += 18; /* source rect, destination rect, transfer mode */
         int w = r - l, h = b - t;
-        if (w <= 0 || h <= 0 || w > 4096 || h > 4096 || (bits != 16 && bits != 32) || rb < w * (bits == 16 ? 2 : cmps))
+        int minrow = bits == 16 ? w * 2 : bits == 32 ? w * cmps : (w * bits + 7) / 8;
+        if (w <= 0 || h <= 0 || w > 4096 || h > 4096 ||
+            (bits != 1 && bits != 2 && bits != 4 && bits != 8 && bits != 16 && bits != 32) ||
+            rb < minrow || (bits == 32 && (cmps != 3 && cmps != 4)))
             return NULL;
         uint32_t* out = (uint32_t*)malloc((size_t)w * (size_t)h * 4);
         unsigned char* row = (unsigned char*)malloc((size_t)rb);
+        if (!out || !row)
+        {
+            free(out);
+            free(row);
+            return NULL;
+        }
         int unit = bits == 16 ? 2 : 1;
         for (int y = 0; y < h; ++y)
         {
             memset(row, 0, (size_t)rb);
             if (rb < 8 || pack == 1)
             {
-                if (p + (uint32_t)rb > n)
-                    goto bad;
+                NEED((uint32_t)rb);
                 memcpy(row, d + p, (size_t)rb);
                 p += (uint32_t)rb;
             }
             else
             {
-                if (p + 2 > n)
-                    goto bad;
+                NEED(1);
                 uint32_t cnt = rb > 250 ? (uint16_t)be16(d + p) : d[p];
                 p += rb > 250 ? 2 : 1;
-                if (p + cnt > n)
-                    goto bad;
+                NEED(cnt);
                 uint32_t q = p, end = p + cnt;
                 int o = 0;
                 while (q < end && o < rb)
@@ -431,30 +513,43 @@ static uint32_t* pict_decode(const unsigned char* d, uint32_t n, int* pw, int* p
                     {
                         int k = (f + 1) * unit;
                         if (q + (uint32_t)k > end || o + k > rb)
-                            break;
+                            goto bad;
                         memcpy(row + o, d + q, (size_t)k);
                         q += (uint32_t)k, o += k;
                     }
                     else if (f > 128)
                     {
                         if (q + (uint32_t)unit > end)
-                            break;
+                            goto bad;
                         for (int k = 0; k < 257 - f && o + unit <= rb; ++k, o += unit)
                             memcpy(row + o, d + q, (size_t)unit);
                         q += (uint32_t)unit;
                     }
                 }
                 p = end;
+                if (o != rb)
+                    goto bad;
             }
             uint32_t* o32 = out + (size_t)y * (size_t)w;
             for (int x = 0; x < w; ++x)
+            {
                 if (bits == 16)
                 {
                     unsigned v = (unsigned)row[2 * x] << 8 | row[2 * x + 1];
                     o32[x] = ((v >> 10 & 31) * 255 / 31) << 16 | ((v >> 5 & 31) * 255 / 31) << 8 | (v & 31) * 255 / 31;
                 }
-                else /* planes: (alpha,) red, green, blue */
+                else if (bits == 32) /* planes: (alpha,) red, green, blue */
                     o32[x] = (uint32_t)row[(cmps - 3) * w + x] << 16 | (uint32_t)row[(cmps - 2) * w + x] << 8 | row[(cmps - 1) * w + x];
+                else
+                {
+                    unsigned bit = (unsigned)x * (unsigned)bits;
+                    unsigned shift = 8u - (unsigned)bits - (bit & 7u);
+                    unsigned index = (row[bit >> 3] >> shift) & ((1u << bits) - 1u);
+                    if (index >= 256)
+                        goto bad;
+                    o32[x] = palette[index];
+                }
+            }
         }
         free(row);
         *pw = w, *ph = h;
@@ -543,6 +638,21 @@ static uint32_t g_pict_n;
 static void pict_from(const char* path)
 {
     uint32_t n;
+    /* Nova Graphics 3 includes PICT 706: the blue/cyan status-bar artwork.
+     * Use it for EVN Enhanced when present; leave the edition's own PICT
+     * untouched as the fallback and as the original profile. */
+    int16_t id = sh.presentation_enhanced ? 706 : sh.status_pict;
+    unsigned char* d = rez_get(path, T_PICT, id, &n);
+    if (d)
+    {
+        free(g_pict);
+        g_pict = d, g_pict_n = n;
+    }
+}
+
+static void pict_original_from(const char* path)
+{
+    uint32_t n;
     unsigned char* d = rez_get(path, T_PICT, sh.status_pict, &n);
     if (d)
     {
@@ -590,6 +700,25 @@ static uint32_t enhanced_strip_pixel(uint32_t p)
     return p;
 }
 
+/* Keep the live radar square's artwork intact. Below it, use the same blue
+ * conversion for every red interface shade: panel fills and target markers
+ * should read as one coherent treatment, not two different blues. */
+static uint32_t enhanced_game_hud_pixel(uint32_t p, int y)
+{
+    if (!sh.presentation_enhanced)
+        return p;
+    if (y < R(190))
+        return enhanced_strip_pixel(p);
+    unsigned r = (p >> 16) & 255u, g = (p >> 8) & 255u, b = p & 255u;
+    if (r > 28u && r > g + 18u && r > b + 20u)
+    {
+        unsigned lum = (r * 3u + g * 5u + b * 2u) / 10u;
+        unsigned nr = lum / 9u, ng = lum / 2u, nb = lum < 150u ? lum + 65u : 215u;
+        return (nr << 16) | (ng << 8) | nb;
+    }
+    return p;
+}
+
 /* the art's last box, found down its middle column from the bottom: the edge (lit), then black inside */
 static void find_stretch(void)
 {
@@ -610,8 +739,19 @@ static void find_stretch(void)
 
 static void load_status_art(const char* game_guest)
 {
+    free(sh.strip);
+    sh.strip = NULL;
+    sh.have_strip = 0;
+    sh.strip_h = 0;
     sh.stretch_in = -1; /* (sh starts zeroed: row 0 would be a box) */
+    /* EVN Enhanced uses Nova's existing blue PICT 706 where available.
+     * If an edition has no blue variant, retain its own status-bar artwork. */
+    free(g_pict);
+    g_pict = NULL;
+    g_pict_n = 0;
     each_game_rez(game_guest, pict_from);
+    if (!g_pict && sh.presentation_enhanced)
+        each_game_rez(game_guest, pict_original_from);
     int w = 0, h = 0;
     uint32_t* px = g_pict ? pict_decode(g_pict, g_pict_n, &w, &h) : NULL;
     free(g_pict);
@@ -626,7 +766,7 @@ static void load_status_art(const char* game_guest)
     for (int y = 0; y < shh; ++y)
         for (int x = 0; x < sw; ++x)
         {
-            int sx = (int)((float)x * (float)w / (float)sw), sy = (int)((float)y / sh.ui);
+            int sx = (int)((float)x * (float)w / (float)sw), sy = (int)((float)y / sh.shell_ui);
             sh.strip[(size_t)y * (size_t)sw + (size_t)x] = px[(size_t)(sy < h ? sy : h - 1) * (size_t)w + (size_t)(sx < w ? sx : w - 1)];
         }
     free(px);
@@ -841,6 +981,36 @@ static void frame(int x, int y, int w, int h, int ring)
     }
 }
 
+/* Resizable EVN-Native information panel. Inspired by the upper/middle/lower
+ * construction seen in classic EV UI themes, but drawn entirely from our own palette.
+ * The border and header/footer caps stay fixed while the central face absorbs height. */
+static void info_panel(int x, int y, int w, int h, int ring)
+{
+    frame(x, y, w, h, ring);
+    if (!sh.presentation_enhanced || w <= R(12) || h <= R(24))
+        return;
+    int inset = ring + 2;
+    int left = x + inset, right = x + w - inset;
+    int top = y + inset, bottom = y + h - inset;
+    int cap = R(30);
+    if (cap > (bottom - top) / 3)
+        cap = (bottom - top) / 3;
+    /* Header cap: brighter at the top, fading into the same navy as the body. */
+    for (int j = 0; j < cap; ++j)
+    {
+        int pct = 30 - j * 18 / (cap > 1 ? cap : 1);
+        fill(left, top + j, right - left, 1, 0x0B5275, pct);
+    }
+    /* A restrained footer cap balances the panel without competing with its text. */
+    for (int j = 0; j < cap / 2; ++j)
+    {
+        int pct = 12 - j * 8 / (cap / 2 > 1 ? cap / 2 : 1);
+        fill(left, bottom - cap / 2 + j, right - left, 1, 0x0B5275, pct);
+    }
+    fill(left + R(5), top + cap, right - left - R(10), 1, 0x16B7E2, 45);
+    fill(left + R(5), bottom - cap / 2 - 1, right - left - R(10), 1, 0x16B7E2, 35);
+}
+
 static void text_at(TFont* t, int x, int y, const char* s, uint32_t c)
 {
     int base = y + t->ascent;
@@ -886,7 +1056,6 @@ static int wid_at(int x, int y)
     return W_NONE;
 }
 
-/* a button: the status bar's black boxes in the game, the menu's dark reds on the main menu */
 static void button(int id, int x, int y, int w, int h, const char* label, int red)
 {
     int hot = sh.hover == id, down = hot && sh.press == id;
@@ -896,20 +1065,39 @@ static void button(int id, int x, int y, int w, int h, const char* label, int re
         fill(x - 2, y - 2, w + 4, h + 4, sh.menu1, 28);
         fill(x - 1, y - 1, w + 2, h + 2, sh.menu1, 42);
     }
-    frame(x, y, w, h, 2);
+    int ix = x + 3, iy = y + 3, iw = w - 6, ih = h - 6;
     if (sh.presentation_enhanced)
     {
-        fill(x + 1, y + 1, w - 2, 1, sh.menu1, 105);
-        fill(x + 1, y + 1, 1, h - 2, sh.menu1, 65);
-    }
-    int ix = x + 3, iy = y + 3, iw = w - 6, ih = h - 6;
-    if (red)
+        /* Original EVN-Native blue button: metallic frame, deep-blue face,
+         * cyan top edge and distinct hover/pressed fills. No external art. */
+        frame(x, y, w, h, 2);
+        /* A brighter, more fully filled cyan-blue face: the previous navy
+         * gradient looked almost uncoloured on handheld LCDs. Keep a clear
+         * state change for hover/press, with a luminous top edge and deep
+         * lower bevel in the White Dwarf-inspired profile. */
+        uint32_t base = down ? 0x0876A5 : hot ? 0x0B9BCB : 0x0877A9;
+        uint32_t glow = down ? 0x20B9E4 : hot ? 0x62E1FF : 0x35CFF7;
         for (int j = 0; j < ih; ++j)
-            fill(ix, iy + j, iw, 1, shade(hot ? sh.menu1 : sh.menu2, (down ? 45 : 85) - 50 * j / (ih > 1 ? ih : 1)), 255);
-    else if (hot)
-        fill(ix, iy, iw, ih, sh.list_hi, down ? 255 : 150);
+        {
+            int pct = 112 - (j * 24 / (ih > 1 ? ih : 1));
+            fill(ix, iy + j, iw, 1, shade(base, pct), 255);
+        }
+        fill(ix + 2, iy, iw - 4, 1, glow, down ? 190 : 235);
+        fill(ix + 2, iy + 1, iw - 4, 1, 0x169BC8, hot ? 210 : 175);
+        fill(ix + 2, iy + ih - 1, iw - 4, 1, 0x04334F, 235);
+    }
+    else
+    {
+        frame(x, y, w, h, 2);
+        if (red)
+            for (int j = 0; j < ih; ++j)
+                fill(ix, iy + j, iw, 1, shade(hot ? sh.menu1 : sh.menu2, (down ? 45 : 85) - 50 * j / (ih > 1 ? ih : 1)), 255);
+        else if (hot)
+            fill(ix, iy, iw, ih, sh.list_hi, down ? 255 : 150);
+    }
     TFont* f = tfont(sh.btn_font, R((float)sh.btn_font_sz), 0);
-    uint32_t c = down ? sh.btn_down : red || hot ? sh.btn_up : sh.presentation_enhanced ? sh.menu1 : sh.dim;
+    uint32_t c = sh.presentation_enhanced ? 0xFFFFFF
+        : down ? sh.btn_down : red || hot ? sh.btn_up : sh.dim;
     text_center(f, ix, iy, iw, ih, label, c);
     wid_add(id, x, y, w, h);
 }
@@ -1065,18 +1253,19 @@ static void modal_panel(void)
         plugins_panel();
         return;
     }
+    modal_scale = 1.08f; /* slightly larger Settings and Controls, independent of game dialogs */
     int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
     int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 6 : 3;
     int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
     int ph = R(48) + rows * rh + R(76) + (sh.modal == M_SETTINGS ? R(18) : 0);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
-    frame(px, py, pw, ph, 4);
+    info_panel(px, py, pw, ph, 4);
     wid_add(W_MODAL, px, py, pw, ph);
     TFont* title = tfont(sh.btn_font, R((float)sh.btn_font_sz + 4), 1);
     TFont* f = tfont(sh.intf_font, R((float)sh.intf_font_sz), 0);
     TFont* s = tfont(sh.intf_font, R((float)sh.intf_sub_sz), 0);
     text_center(title, px, py + R(10), pw, R(24), sh.modal == M_CONTROLS ? "CONTROLS" : "SETTINGS", sh.bright);
-    fill(px + R(20), py + R(38), pw - R(40), 1, sh.menu2, 255);
+    fill(px + R(20), py + R(38), pw - R(40), 1, sh.presentation_enhanced ? 0x16B7E2 : sh.menu2, 255);
     int y = py + R(48), ix = px + R(16), iw = pw - R(32);
     if (sh.modal == M_SETTINGS)
     {
@@ -1098,8 +1287,16 @@ static void modal_panel(void)
         const char* profile = sh.presentation_enhanced ? "Profile: EVN-NATIVE"
             : sh.presentation_effects ? "Profile: CUSTOM" : "Profile: ORIGINAL";
         text_center(s, px, y + R(2), pw, R(16), profile, sh.bright);
-        text_center(s, px, y + R(20), pw, R(16), "Nova's own preferences: Set Prefs, on the main menu.", sh.dim);
-        text_center(s, px, y + R(38), pw, R(16), "Zoom: in the launcher, before you play.", sh.dim);
+        int bw = R(24), bh = R(20), gap = R(4), vw = R(48);
+        int gx = ix + iw - R(8) - (bw * 2 + vw + gap * 2);
+        int gy = y + R(20);
+        char menu_size[16];
+        snprintf(menu_size, sizeof menu_size, "%d%%", sh.game_menu_scale);
+        text_at(f, ix + R(8), gy + (bh - f->ascent - f->descent) / 2, "Menu Size (restart)", sh.list_text);
+        button(W_OPT_MENU_MINUS, gx, gy, bw, bh, "-", 0);
+        text_center(f, gx + bw + gap, gy, vw, bh, menu_size, sh.bright);
+        button(W_OPT_MENU_PLUS, gx + bw + gap + vw + gap, gy, bw, bh, "+", 0);
+        text_center(s, px, y + R(44), pw, R(16), "Zoom: in the launcher, before you play.", sh.dim);
     }
     else
     {
@@ -1119,6 +1316,7 @@ static void modal_panel(void)
     }
     int bw = R(96), bh = R(26);
     button(W_CLOSE, px + (pw - bw) / 2, py + ph - bh - R(14), bw, bh, "Close", 1);
+    modal_scale = 1.0f;
 }
 
 /* --- editions: each game's own plug-ins and pilots ------------------------------------------------
@@ -1770,8 +1968,14 @@ static void name_lines(TFont* f, int w, char lines[2][256], int nlines)
 static void button_off(int x, int y, int w, int h, const char* label)
 {
     frame(x, y, w, h, 2);
+    if (sh.presentation_enhanced)
+    {
+        fill(x + 3, y + 3, w - 6, h - 6, 0x101F2B, 255);
+        fill(x + 4, y + 3, w - 8, 1, 0x31566B, 190);
+    }
     TFont* f = tfont(sh.btn_font, R((float)sh.btn_font_sz), 0);
-    text_center(f, x + 3, y + 3, w - 6, h - 6, label, sh.btn_grey);
+    text_center(f, x + 3, y + 3, w - 6, h - 6,
+        label, sh.presentation_enhanced ? 0x7893A3 : sh.btn_grey);
 }
 
 /* the main menu: the plug-ins loaded, as one row under the left of the menu's art, level with
@@ -1787,20 +1991,24 @@ static void plugins_plate(int left, int bottom, int stop)
         w = R(440);
     if (w < R(120))
         return;
-    /* dark red, a little see-through, in a bright red line, the text bright red: the menu's two
-     * colors (cölr 128's, so a plug-in's or a TC's own) */
-    uint32_t dark = (sh.menu2 >> 1) & 0x7F7F7F, line = sh.menu1;
-    fill(x, y, w, bh, dark, 200);
-    fill(x, y, w, 1, line, 230), fill(x, y + bh - 1, w, 1, line, 230);
-    fill(x, y + 1, 1, bh - 2, line, 230), fill(x + w - 1, y + 1, 1, bh - 2, line, 230);
+    /* Enhanced gets an original EVN-Native navy/cyan plate; Original keeps
+     * the selected edition's own palette and appearance. */
+    uint32_t dark = sh.presentation_enhanced ? 0x06243A : (sh.menu2 >> 1) & 0x7F7F7F;
+    uint32_t line = sh.presentation_enhanced ? 0x16B7E2 : sh.menu1;
+    uint32_t ink = sh.presentation_enhanced ? 0xFFFFFF : sh.menu1;
+    fill(x, y, w, bh, dark, 220);
+    fill(x, y, w, 1, line, 240), fill(x, y + bh - 1, w, 1, line, 240);
+    fill(x, y + 1, 1, bh - 2, line, 240), fill(x + w - 1, y + 1, 1, bh - 2, line, 240);
+    if (sh.presentation_enhanced)
+        fill(x + 2, y + 2, w - 4, 1, 0x0B5275, 220);
     TFont* f = tfont(sh.menu_font, sh.menu_font_sz + 1, 0);
     TFont* fb = tfont(sh.menu_font, sh.menu_font_sz + 1, 1);
     int ty = y + (bh - f->ascent - f->descent) / 2, tx = x + R(8);
-    text_at(fb, tx, ty, "Plug-ins:", sh.menu1);
+    text_at(fb, tx, ty, "Plug-ins:", ink);
     tx += text_w(fb, "Plug-ins:") + R(6);
     char lines[2][256];
     name_lines(f, x + w - R(8) - tx, lines, 1);
-    text_at(f, tx, ty, ed_count(ed.chosen) ? lines[0] : "None", sh.menu1);
+    text_at(f, tx, ty, ed_count(ed.chosen) ? lines[0] : "None", ink);
     if (!ed.on)
         return;
     int bx = x + w + m;
@@ -1824,7 +2032,7 @@ static void plugins_panel(void)
     int rh = R(24), pw = R(480), body = ed.navail ? rows * rh : R(72);
     int ph = R(76) + body + R(30) + (pages > 1 ? R(24) : 0) + R(48);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
-    frame(px, py, pw, ph, 4);
+    info_panel(px, py, pw, ph, 4);
     wid_add(W_MODAL, px, py, pw, ph);
     TFont* title = tfont(sh.btn_font, R((float)sh.btn_font_sz + 4), 1);
     TFont* f = tfont(sh.intf_font, R((float)sh.intf_font_sz), 0);
@@ -1892,8 +2100,102 @@ static void plugins_panel(void)
 /* The canvas: the game's frame and user32_canvas_extra (the side panel's width, and the columns cut
  * off the game's to make it a multiple of 4). In space, the panel takes all of that; else the frame
  * is centered. */
+/* Slightly reduce only game-rendered text whose bounds sit wholly inside Nova's right status strip. */
+float shell_hud_text_scale(int left, int right)
+{
+    if (sh.screen != SCR_PLAY || sh.lw <= 0 || sh.sb <= 0 || right <= left)
+        return 1.0f;
+    int hud_left = sh.lw - sh.sb;
+    return left < sh.lw && right > hud_left ? 0.88f : 1.0f;
+}
+
 static int panel_w(void) { return sh.side ? sh.cw - sh.lw : 0; }
 static int frame_x(void) { return sh.screen == SCR_PLAY && sh.side ? panel_w() : (sh.cw - sh.lw) / 2; }
+
+#if defined(__ANDROID__)
+/* Nova draws dialog buttons directly into the DirectDraw surface, bypassing GDI.
+ * Recolour only button-shaped red dialog items in the composed frame. This is
+ * presentation-only: the game's backing surface and original artwork stay intact. */
+static int enhanced_button_red(uint32_t p)
+{
+    unsigned r = (p >> 16) & 255u, g = (p >> 8) & 255u, b = p & 255u;
+    return r > 28u && r > g + 18u && r > b + 20u;
+}
+
+static void enhanced_dialog_buttons(int fx, int w, int h)
+{
+    static uint32_t last_logged_dialog;
+    static unsigned logged_dialogs;
+    if (!sh.presentation_enhanced || w <= 0 || h <= 0 || fx < 0 ||
+        fx > sh.cw || w > sh.cw - fx)
+        return;
+
+    uint32_t dialog_count = rd32(0x864F44u);
+    uint32_t dialog = rd32(0x864F40u);
+    if (!dialog_count || !dialog || dialog_count > 256u)
+        return;
+
+    /* DLOG bounds are top/left/bottom/right; item rectangles are local to them. */
+    int top = (int16_t)rd32(dialog + 0x0Cu);
+    int left = (int16_t)rd32(dialog + 0x0Eu);
+    int bottom = (int16_t)rd32(dialog + 0x10u);
+    int right = (int16_t)rd32(dialog + 0x12u);
+    uint32_t item_count = rd32(dialog + 0x1Cu);
+    uint32_t items = rd32(dialog + 0x2Cu);
+    if (!items || item_count > 256u || right <= left || bottom <= top ||
+        left < 0 || top < 0 || right > w || bottom > h)
+        return;
+
+    int log_dialog = dialog != last_logged_dialog && logged_dialogs < 40u;
+    if (log_dialog)
+    {
+        last_logged_dialog = dialog;
+        ++logged_dialogs;
+    }
+
+    for (uint32_t i = 0; i < item_count; ++i)
+    {
+        uint32_t item = items + i * 0x28u;
+        int t = top + (int16_t)rd32(item + 0x14u);
+        int l = left + (int16_t)rd32(item + 0x16u);
+        int b = top + (int16_t)rd32(item + 0x18u);
+        int r = left + (int16_t)rd32(item + 0x1Au);
+        int iw = r - l, ih = b - t;
+        int shaped = ih >= (int)(16.0f * sh.ui) &&
+            ih <= (int)(36.0f * sh.ui) && iw >= ih * 3 / 2 &&
+            l >= left && t >= top && r <= right && b <= bottom &&
+            l >= 0 && t >= 0 && r <= w && b <= h;
+        unsigned red = 0;
+        if (shaped)
+        {
+            for (int y = t; y < b; ++y)
+                for (int x = l; x < r; ++x)
+                    red += (unsigned)enhanced_button_red(
+                        sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)]);
+        }
+        int apply = shaped && red * 4u >= (unsigned)(iw * ih);
+        if (log_dialog)
+            rt_log("[evn-blue] dialog %08x item %u at %d,%d %dx%d red=%u %s\n",
+                dialog, i, l, t, iw, ih, red, apply ? "recoloured" : "left");
+        if (!apply)
+            continue;
+
+        for (int y = t; y < b; ++y)
+            for (int x = l; x < r; ++x)
+            {
+                uint32_t* pixel = &sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)];
+                if (!enhanced_button_red(*pixel))
+                    continue;
+                unsigned r0 = (*pixel >> 16) & 255u;
+                unsigned g0 = (*pixel >> 8) & 255u;
+                unsigned b0 = *pixel & 255u;
+                unsigned lum = (r0 * 3u + g0 * 5u + b0 * 2u) / 10u;
+                unsigned blue = lum < 150u ? lum + 65u : 215u;
+                *pixel = ((lum / 9u) << 16) | ((lum / 2u) << 8) | blue;
+            }
+    }
+}
+#endif
 
 static void compose(void)
 {
@@ -1935,7 +2237,7 @@ static void compose(void)
                     ++red_candidates;
                 else if (r > 176u && r > g + 35u && r > b + 35u)
                     ++bright_red_preserved;
-                uint32_t after = sh.presentation_enhanced ? enhanced_strip_pixel(before) : before;
+                uint32_t after = enhanced_game_hud_pixel(before, y);
                 if (after != before)
                     ++changed;
                 *p = after;
@@ -1947,6 +2249,9 @@ static void compose(void)
         hud_diag_strip_h = h;
         ++hud_diag_frames;
     }
+#if defined(__ANDROID__)
+    enhanced_dialog_buttons(fx, w, h);
+#endif
     int m = R(8), bh = R(24);
     if (sh.screen == SCR_PLAY)
     {
@@ -2085,10 +2390,23 @@ static void show(void)
                          * to canvas coordinates before testing pixels. */
                         int title_art_x = (sh.cw - 1024) / 2;
                         int title_art_y = (sh.ch - 768) / 2;
+                        /* Follow the six button anchors from the edition's cölr 128 data,
+                         * rather than fixed title-art coordinates, so alternate layouts remain aligned. */
+                        int btn_l = sh.menu_btn[0], btn_r = sh.menu_btn[0];
+                        int btn_t = sh.menu_btn[1], btn_b = sh.menu_btn[1];
+                        for (int i = 2; i < 12; i += 2)
+                        {
+                            int bx = sh.menu_btn[i], by = sh.menu_btn[i + 1];
+                            if (bx < btn_l) btn_l = bx;
+                            if (bx > btn_r) btn_r = bx;
+                            if (by < btn_t) btn_t = by;
+                            if (by > btn_b) btn_b = by;
+                        }
+                        btn_l -= 16, btn_r += 160, btn_t -= 6, btn_b += 68;
+                        int local_x = (int)sx - title_art_x, local_y = (int)sy - title_art_y;
                         int title_button_region = title_menu_active &&
-                            (((sx >= (uint32_t)(title_art_x + 330) && sx <= (uint32_t)(title_art_x + 500)) ||
-                              (sx >= (uint32_t)(title_art_x + 510) && sx <= (uint32_t)(title_art_x + 690))) &&
-                             sy >= (uint32_t)(title_art_y + 408) && sy <= (uint32_t)(title_art_y + 590));
+                            local_x >= btn_l && local_x <= btn_r &&
+                            local_y >= btn_t && local_y <= btn_b;
                         /* Leave the central emblem (circle) in its original colours. */
                         int emblem_x = (int)sx - (title_art_x + 512);
                         int emblem_y = (int)sy - (title_art_y + 512);
@@ -2097,9 +2415,14 @@ static void show(void)
                         if (title_button_region &&
                             red > green + 18u && red > blue + 22u && red > 24u)
                         {
-                            unsigned br = red / 6u;
-                            unsigned bg = red * 5u / 4u > 170u ? 170u : red * 5u / 4u;
-                            unsigned bb = red * 2u > 230u ? 230u : red * 2u;
+                            /* Match the cyan-blue EVN panel palette: retain the
+                             * original button shading, but shift every red fill
+                             * into a consistent navy-to-cyan blue range. */
+                            unsigned br = red / 12u;
+                            unsigned bg = red / 2u + 42u;
+                            unsigned bb = red + 55u;
+                            if (bg > 190u) bg = 190u;
+                            if (bb > 245u) bb = 245u;
                             game_pixel = (br << 16) | (bg << 8) | bb;
                             red = br; green = bg; blue = bb;
                         }
@@ -2212,6 +2535,8 @@ static void activate(int id)
         sh.presentation_enhanced = !sh.presentation_enhanced;
 #if defined(__ANDROID__)
         apply_presentation_palette();
+        if (sh.side)
+            load_status_art(g_files_guest);
 #endif
         json_save_bool_file(sh.presentation, "enhanced_interface", sh.presentation_enhanced);
     }
@@ -2222,6 +2547,13 @@ static void activate(int id)
     }
     else if (id == W_OPT_HUD_REPORT)
         copy_hud_diagnostic_report();
+    else if (id == W_OPT_MENU_MINUS || id == W_OPT_MENU_PLUS)
+    {
+        sh.game_menu_scale += id == W_OPT_MENU_PLUS ? 10 : -10;
+        if (sh.game_menu_scale < 100) sh.game_menu_scale = 100;
+        if (sh.game_menu_scale > 300) sh.game_menu_scale = 300;
+        json_save_int_file(sh.settings, "game_menu_scale", sh.game_menu_scale);
+    }
     else if (id >= W_SHORT && id < W_SHORT + N_SHORTCUTS)
     {
         int dik = (int)(int16_t)rd16(SHORTCUTS[id - W_SHORT].at), sc = input_scancode_of_dik(dik);
@@ -2282,6 +2614,18 @@ static int shell_mouse(int what, int x, int y, int button_no)
     return 1;
 }
 
+/* Only intercept the configured Map key while another gameplay dialog is on top;
+ * ordinary map opening/closing in space continues through Nova's original input path.
+ */
+/* Nova's CE r4 dialog manager keeps a real stack at 0x864f40/0x864f44.
+ * The map loop at 0x4A3AA0 creates DLOG 0x07D0 and pushes it onto that stack.
+ * Calling it from the game's message pump nests the map over the current dialog;
+ * its normal close path pops the map and restores the dialog underneath.
+ */
+static int map_overlay_key_suppressed;
+static int map_overlay_active;
+static int map_overlay_open_pending;
+
 static int shell_key(int scancode, int mods, int down)
 {
     if (sh.modal)
@@ -2289,6 +2633,35 @@ static int shell_key(int scancode, int mods, int down)
         if (down && (scancode == SDL_SCANCODE_ESCAPE || scancode == SDL_SCANCODE_RETURN))
             sh.modal = M_NONE;
         return down; /* a key let go is the game's: it may have had it down */
+    }
+
+    int map_dik = (int)(int16_t)rd16(SHORTCUTS[0].at);
+    int map_scancode = input_scancode_of_dik(map_dik);
+    if (map_scancode && scancode == map_scancode)
+    {
+        /* Consume both edges and repeats. The modal map loop is started at the
+         * next guest frame boundary, never from inside SDL's event callback.
+         */
+        if (!down && map_overlay_key_suppressed)
+        {
+            map_overlay_key_suppressed = 0;
+            return 1;
+        }
+        if (down && map_overlay_key_suppressed)
+            return 1;
+
+        if (down && sh.screen == SCR_PLAY && !map_overlay_active && !map_overlay_open_pending)
+        {
+            uint32_t dialog_count = rd32(0x864F44u);
+            uint32_t dialog_top = rd32(0x864F40u);
+            uint32_t map_dialog = rd32(0x7DCF94u);
+            if (dialog_count && dialog_top && dialog_top != map_dialog)
+            {
+                map_overlay_key_suppressed = 1;
+                map_overlay_open_pending = 1;
+                return 1;
+            }
+        }
     }
     return sh.prev_key ? sh.prev_key(scancode, mods, down) : 0;
 }
@@ -2351,6 +2724,25 @@ void shell_flip(Guest* g)
         sh.hover = sh.press = W_NONE;
     }
     sh.screen = screen;
+
+    /* Enter Nova's modal map loop only after the current SDL event dispatch has
+     * returned to the guest frame loop. Running it from shell_key re-entered the
+     * message pump and could leave the game frozen behind the map.
+     */
+    if (map_overlay_open_pending && !map_overlay_active)
+    {
+        map_overlay_open_pending = 0;
+        uint32_t dialog_count = rd32(0x864F44u);
+        uint32_t dialog_top = rd32(0x864F40u);
+        uint32_t map_dialog = rd32(0x7DCF94u);
+        if (sh.screen == SCR_PLAY && dialog_count && dialog_top && dialog_top != map_dialog)
+        {
+            map_overlay_active = 1;
+            rt_log("[shell] opening galaxy map at guest frame boundary (depth %u)\n", dialog_count);
+            guest_call(0x004A3AA0u, 0, NULL);
+            map_overlay_active = 0;
+        }
+    }
 }
 
 void shell_present(const uint32_t* px, int w, int h)
@@ -2404,6 +2796,23 @@ static float read_ui_scale(const char* game_guest)
     return ui;
 }
 
+/* The size in use this run: the ui_scale the game started with. Bitmap artwork is scaled
+ * to it in pe.c, as CE's renderer does not apply ui_scale to it. */
+float shell_game_menu_scale(void) { return sh.on && sh.ui >= 0.5f ? sh.ui : 1.0f; }
+
+/* CE has already laid out the DLOG/DITL at ui_scale: nothing left to resize. */
+float shell_game_menu_geometry_scale(void) { return 1.0f; }
+
+/* The Android cog submenu calls this same live setting used by native Settings. */
+void shell_set_game_menu_scale(int value)
+{
+    if (value < 100) value = 100;
+    if (value > 300) value = 300;
+    sh.game_menu_scale = value;
+    if (sh.on && sh.settings[0])
+        json_save_int_file(sh.settings, "game_menu_scale", value);
+}
+
 void shell_init(const char* game_guest, int argc, char** argv)
 {
     if (rt_image_timestamp != CE_R4)
@@ -2414,6 +2823,8 @@ void shell_init(const char* game_guest, int argc, char** argv)
     sh.on = 1;
     ed.argc = argc, ed.argv = argv;
     ed_setup(game_guest);
+    /* The game can enlarge its original dialogs independently. Keep the Android shell's
+     * status strip, action bar and Settings/Controls at their original geometry. */
     sh.ui = read_ui_scale(game_guest);
     game_guest = g_files_guest; /* the game's data: a TC's own */
     /* settings.json: in the player's folder, else beside the game's (EVN_SETTINGS: another file) */
@@ -2437,6 +2848,14 @@ void shell_init(const char* game_guest, int argc, char** argv)
     char* set = read_file(sh.settings, NULL);
     sh.set_side = json_bool(set, "side_panel", 1);
     sh.set_mute = json_bool(set, "mute", 0);
+    #if defined(__ANDROID__)
+    float menu_scale = json_num(set, "game_menu_scale", 150.0f);
+#else
+    float menu_scale = json_num(set, "game_menu_scale", 120.0f);
+#endif
+    if (menu_scale < 100.0f) menu_scale = 100.0f;
+    if (menu_scale > 300.0f) menu_scale = 300.0f;
+    sh.game_menu_scale = (int)(menu_scale + 0.5f);
     if (ed.on)
     {
         snprintf(sh.presentation, sizeof sh.presentation, "%s/presentation.json", ed.dir);
@@ -2497,6 +2916,14 @@ void shell_init(const char* game_guest, int argc, char** argv)
 #endif
     if (us && atof(us) >= 0.5)
         sh.ui = (float)atof(us);
+    /* The shell (side panel width, buttons, Settings) keeps the device's scale. */
+    sh.shell_ui = sh.ui;
+#if defined(EV_HOOK_DIALOG_SCALE)
+    /* Game Menu Size is the game's ui_scale, so CE lays out its dialogs, lists, grids and fonts
+     * at one size. Read once, at start. EVN_UI_SCALE still wins, for testing. */
+    if (!us || atof(us) < 0.5)
+        sh.ui = (float)sh.game_menu_scale / 100.0f;
+#endif
     if (sh.ui != ui_file)
     {
         char v[32];

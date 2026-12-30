@@ -32,7 +32,6 @@ set(EVN_RUNTIME_SOURCES
     "${EVN_ROOT}/runtime/portable/wave.c"
     "${EVN_ROOT}/runtime/portable/dsound.c"
     "${EVN_ROOT}/runtime/portable/gdiplus.c"
-    "${EVN_ROOT}/runtime/portable/shell.c"
     "${EVN_ROOT}/runtime/portable/music.c"
     "${EVN_ROOT}/runtime/portable/movie_none.c"
 )
@@ -60,7 +59,7 @@ if(EVN_BUILD_GAME)
             "Game-derived C is intentionally not stored in Git.")
     endif()
 
-    add_library(main SHARED "${EVN_ROOT}/tests/boot.c" "${CMAKE_CURRENT_LIST_DIR}/evn_android_input.c" ${EVN_GAME_SOURCES})
+    add_library(main SHARED "${EVN_ROOT}/tests/boot.c" "${EVN_ROOT}/runtime/portable/shell.c" "${CMAKE_CURRENT_LIST_DIR}/evn_android_input.c" ${EVN_GAME_SOURCES})
     # Each translated C file is large (the biggest needs roughly 1.6 GB to compile).
     # Limit Ninja's parallel compile fan-out to reduce out-of-memory failures.
     set_property(GLOBAL APPEND PROPERTY JOB_POOLS evn_game_compile=2)

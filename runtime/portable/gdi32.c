@@ -1491,7 +1491,7 @@ extern int pe_dialog_blit_scale_percent(uint32_t caller);
 
 static int32_t dialog_art_extent(int32_t value, int percent)
 {
-    if (value <= 0 || value > 8192 || percent <= 100 || percent > 200)
+    if (value <= 0 || value > 8192 || percent <= 100 || percent > 300)
         return value;
     int64_t scaled = (int64_t)value * percent;
     scaled = (scaled + 50) / 100;

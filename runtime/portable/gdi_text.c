@@ -308,7 +308,7 @@ static GFont* dc_font(GObj* d)
 }
 
 #if defined(EV_HOOK_DIALOG_SCALE)
-extern float shell_game_menu_geometry_scale(void);
+extern float pe_dialog_text_scale(void);
 extern float shell_hud_text_scale(int left, int right);
 
 static int is_dialog_text_caller(uint32_t from)
@@ -635,7 +635,7 @@ static void sh_DrawTextA(Guest* g)
     uint32_t flags = ARG(4);
 #if defined(EV_HOOK_DIALOG_SCALE)
     GFont scaled;
-    float scale = shell_game_menu_geometry_scale();
+    float scale = pe_dialog_text_scale();
     if (is_dialog_text_caller(caller) && (scale < 0.999f || scale > 1.001f))
         scaled = scaled_dialog_font(font, scale), font = &scaled;
     else if (!is_dialog_text_caller(caller) && shell_hud_text_scale(tr.l, tr.r) < 0.999f)
@@ -690,7 +690,7 @@ static void sh_DrawTextW(Guest* g)
     GFont* font = dc_font(d);
 #if defined(EV_HOOK_DIALOG_SCALE)
     GFont scaled;
-    float scale = shell_game_menu_geometry_scale();
+    float scale = pe_dialog_text_scale();
     if (is_dialog_text_caller(caller) && (scale < 0.999f || scale > 1.001f))
         scaled = scaled_dialog_font(font, scale), font = &scaled;
     else if (!is_dialog_text_caller(caller) && shell_hud_text_scale(tr.l, tr.r) < 0.999f)

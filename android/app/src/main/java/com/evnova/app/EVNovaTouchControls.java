@@ -625,39 +625,169 @@ public final class EVNovaTouchControls extends View {
         confirm.show();
     }
 
+    /** Read the same per-edition setting used by the native shell's existing Menu Size control. */
+    private java.io.File gameMenuSettingsFile(){
+        Context context=getContext();
+        String edition="EV Nova";
+        if(context instanceof EVNovaActivity){
+            android.content.Intent intent=((EVNovaActivity)context).getIntent();
+            if(intent!=null){
+                String selected=intent.getStringExtra("evnova.edition");
+                if(selected!=null&&!selected.trim().isEmpty())edition=selected;
+            }
+        }
+        return new java.io.File(new java.io.File(context.getFilesDir(),"evn-user"),
+                edition+java.io.File.separator+"settings.json");
+    }
+
+    private int readGameMenuScale(){
+        java.io.File file=gameMenuSettingsFile();
+        try(java.io.FileReader reader=new java.io.FileReader(file)){
+            char[] data=new char[(int)Math.min(file.length()+1,65536)];
+            int count=reader.read(data);
+            if(count>0){
+                org.json.JSONObject json=new org.json.JSONObject(new String(data,0,count));
+                return Math.max(100,Math.min(300,json.optInt("game_menu_scale",150)));
+            }
+        }catch(Exception ignored){}
+        return 150;
+    }
+
+    private void writeGameMenuScale(int value){
+        java.io.File file=gameMenuSettingsFile();
+        org.json.JSONObject json=new org.json.JSONObject();
+        try(java.io.FileReader reader=new java.io.FileReader(file)){
+            char[] data=new char[(int)Math.min(file.length()+1,65536)];
+            int count=reader.read(data);
+            if(count>0)json=new org.json.JSONObject(new String(data,0,count));
+        }catch(Exception ignored){}
+        try{
+            json.put("game_menu_scale",Math.max(100,Math.min(300,value)));
+            java.io.File parent=file.getParentFile();
+            if(parent!=null&&!parent.exists())parent.mkdirs();
+            try(java.io.FileWriter writer=new java.io.FileWriter(file,false)){
+                writer.write(json.toString(2));
+                writer.flush();
+            }
+        }catch(Exception error){
+            android.util.Log.e("EVNovaTouchControls","Could not save gameplay menu size",error);
+        }
+    }
+
+    /** Separate submenu for the original game-menu scale; changes apply on the next game start. */
+    private void showGameMenuSizeSettings(){
+        LinearLayout menuPanel=new LinearLayout(getContext());
+        menuPanel.setOrientation(LinearLayout.VERTICAL);
+        menuPanel.setPadding(dpInt(18),dpInt(12),dpInt(18),dpInt(12));
+        GradientDrawable menuPanelBg=new GradientDrawable();
+        menuPanelBg.setColor(0xFF071A2D);
+        menuPanelBg.setCornerRadius(dpInt(9));
+        menuPanelBg.setStroke(dpInt(2),0xFF20C9F5);
+        menuPanel.setBackground(menuPanelBg);
+
+        TextView explanation=new TextView(getContext());
+        explanation.setText("Changes the size of the original gameplay menus, dialogs, lists and menu artwork. It does not resize the HUD, minimap or bottom action bar.");
+        explanation.setTextColor(0xFFDCECF7);
+        explanation.setTextSize(13);
+        explanation.setPadding(dpInt(4),dpInt(2),dpInt(4),dpInt(12));
+        menuPanel.addView(explanation);
+
+        TextView percentage=new TextView(getContext());
+        percentage.setTextSize(25);
+        percentage.setTypeface(null,Typeface.BOLD);
+        percentage.setTextColor(0xFF75DDFB);
+        percentage.setGravity(Gravity.CENTER);
+        percentage.setPadding(0,dpInt(4),0,dpInt(10));
+        menuPanel.addView(percentage,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,dpInt(48)));
+
+        LinearLayout zoomRow=new LinearLayout(getContext());
+        zoomRow.setOrientation(LinearLayout.HORIZONTAL);
+        zoomRow.setGravity(Gravity.CENTER);
+        Button minus=new Button(getContext());
+        minus.setText("−  Smaller");
+        minus.setTextSize(14);
+        minus.setAllCaps(false);
+        Button plus=new Button(getContext());
+        plus.setText("+  Larger");
+        plus.setTextSize(14);
+        plus.setAllCaps(false);
+        LinearLayout.LayoutParams scaleButtonParams=new LinearLayout.LayoutParams(0,dpInt(52),1f);
+        scaleButtonParams.setMargins(dpInt(4),0,dpInt(6),dpInt(8));
+        zoomRow.addView(minus,scaleButtonParams);
+        LinearLayout.LayoutParams scalePlusParams=new LinearLayout.LayoutParams(0,dpInt(52),1f);
+        scalePlusParams.setMargins(dpInt(6),0,dpInt(4),dpInt(8));
+        zoomRow.addView(plus,scalePlusParams);
+        menuPanel.addView(zoomRow);
+
+        TextView instructions=new TextView(getContext());
+        instructions.setText("Use + to increase the percentage and make menus larger. Use − to reduce it. The selected percentage is saved automatically. To apply it, return to the launcher and reopen the game, or restart the game. The new size is loaded when the game starts.");
+        instructions.setTextColor(0xFFDCECF7);
+        instructions.setTextSize(12);
+        instructions.setPadding(dpInt(4),dpInt(6),dpInt(4),dpInt(4));
+        menuPanel.addView(instructions);
+
+        final int[] scale={readGameMenuScale()};
+        Runnable refresh=()->percentage.setText(scale[0]+"%");
+        refresh.run();
+        minus.setOnClickListener(v->{
+            scale[0]=Math.max(100,scale[0]-10);
+            writeGameMenuScale(scale[0]);
+            refresh.run();
+        });
+        plus.setOnClickListener(v->{
+            scale[0]=Math.min(300,scale[0]+10);
+            writeGameMenuScale(scale[0]);
+            refresh.run();
+        });
+
+        AlertDialog dialog=new AlertDialog.Builder(getContext())
+            .setView(menuPanel)
+            .setNegativeButton("BACK",null)
+            .create();
+        styleSettingsDialog(dialog,menuPanel,"GAMEPLAY MENU SIZE");
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            int width=getResources().getDisplayMetrics().widthPixels;
+            dialog.getWindow().setLayout(Math.min(width-dpInt(32),dpInt(520)),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
     private void showSettings(){
         LinearLayout panel=new LinearLayout(getContext());panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(4));panel.setOrientation(LinearLayout.VERTICAL);
-        TextView mapHeading=new TextView(getContext());
-        mapHeading.setText("MAP SETTINGS");
-        mapHeading.setTextSize(16);
-        mapHeading.setTypeface(null,Typeface.BOLD);
-        mapHeading.setPadding(0,dpInt(4),0,dpInt(3));
-        panel.addView(mapHeading);
-        TextView mapHelp=new TextView(getContext());
-        mapHelp.setText("Adjust the map magnification while the map is open. Use + to zoom in for a closer view, or - to zoom out to see more of the map. These do the same as the + / - controls shown on the map.");
-        mapHelp.setTextSize(13);
-        mapHelp.setTextColor(0xFFDCECF7);
-        mapHelp.setPadding(0,0,0,dpInt(6));
-        panel.addView(mapHelp);
-        LinearLayout mapZoomRow=new LinearLayout(getContext());
-        mapZoomRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button zoomInButton=new Button(getContext());
-        zoomInButton.setText("+  Zoom in");
-        zoomInButton.setTextSize(14);
-        zoomInButton.setAllCaps(false);
-        Button zoomOutButton=new Button(getContext());
-        zoomOutButton.setText("-  Zoom out");
-        zoomOutButton.setTextSize(14);
-        zoomOutButton.setAllCaps(false);
-        LinearLayout.LayoutParams zoomButtonParams=new LinearLayout.LayoutParams(0,dpInt(52),1f);
-        zoomButtonParams.setMargins(0,0,dpInt(6),dpInt(8));
-        mapZoomRow.addView(zoomInButton,zoomButtonParams);
-        LinearLayout.LayoutParams zoomOutParams=new LinearLayout.LayoutParams(0,dpInt(52),1f);
-        zoomOutParams.setMargins(dpInt(6),0,0,dpInt(8));
-        mapZoomRow.addView(zoomOutButton,zoomOutParams);
-        zoomInButton.setOnClickListener(v->triggerMapZoom(true));
-        zoomOutButton.setOnClickListener(v->triggerMapZoom(false));
-        panel.addView(mapZoomRow);
+        // Dedicated blue option card for the original in-game menu scaling.
+        LinearLayout menuSizeCard=new LinearLayout(getContext());
+        menuSizeCard.setOrientation(LinearLayout.VERTICAL);
+        menuSizeCard.setPadding(dpInt(12),dpInt(8),dpInt(12),dpInt(8));
+        GradientDrawable menuSizeBackground=new GradientDrawable();
+        menuSizeBackground.setColor(0xFF08243A);
+        menuSizeBackground.setCornerRadius(dpInt(8));
+        menuSizeBackground.setStroke(dpInt(2),0xFF20C9F5);
+        menuSizeCard.setBackground(menuSizeBackground);
+        Button menuSizeButton=new Button(getContext());
+        menuSizeButton.setText("GAMEPLAY MENU SIZE  ›");
+        menuSizeButton.setTextSize(15);
+        menuSizeButton.setTypeface(null,Typeface.BOLD);
+        menuSizeButton.setTextColor(0xFF75DDFB);
+        menuSizeButton.setAllCaps(false);
+        menuSizeButton.setBackgroundColor(Color.TRANSPARENT);
+        menuSizeButton.setGravity(Gravity.CENTER_VERTICAL);
+        menuSizeCard.addView(menuSizeButton,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,dpInt(42)));
+        TextView menuSizeDescription=new TextView(getContext());
+        menuSizeDescription.setText("Resize the original in-game menus, dialogs and artwork.");
+        menuSizeDescription.setTextSize(12);
+        menuSizeDescription.setTextColor(0xFFDCECF7);
+        menuSizeDescription.setPadding(dpInt(4),0,dpInt(4),dpInt(3));
+        menuSizeCard.addView(menuSizeDescription);
+        panel.addView(menuSizeCard,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams menuSizeCardParams=(LinearLayout.LayoutParams)menuSizeCard.getLayoutParams();
+        menuSizeCardParams.bottomMargin=dpInt(10);
+        menuSizeCard.setLayoutParams(menuSizeCardParams);
+        menuSizeButton.setOnClickListener(v->showGameMenuSizeSettings());
         TextView modeLabel=new TextView(getContext());modeLabel.setText("Movement control");modeLabel.setTextSize(16);panel.addView(modeLabel);
         RadioGroup group=new RadioGroup(getContext());group.setOrientation(RadioGroup.VERTICAL);
         RadioButton dpad=new RadioButton(getContext());dpad.setText("D-pad");dpad.setId(1001);

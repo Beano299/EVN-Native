@@ -952,7 +952,8 @@ public final class EVNovaTouchControls extends View {
                 &&!"EV Override for Nova".equals(edition))return false;
         float nx=x/Math.max(1,getWidth()),ny=y/Math.max(1,getHeight());
         // Shared lower-right Done position confirmed across Nova, Classic and Override.
-        return nx>=0.69f&&nx<=0.78f&&ny>=0.86f&&ny<=0.94f;
+        // Allow for the map dialog's scaled layout while keeping the hit target in its lower-right Done area.
+        return nx>=0.64f&&nx<=0.83f&&ny>=0.82f&&ny<=0.97f;
     }
     private boolean handleMapToolTouch(float x,float y){
         if(!mapScreenVisible)return false;

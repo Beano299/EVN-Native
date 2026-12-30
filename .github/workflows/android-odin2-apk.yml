@@ -196,6 +196,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Package complete EVN-Native source tree
+        run: git archive --format=zip --output "$RUNNER_TEMP/evn-native-source.zip" HEAD
+
+      - name: Upload complete EVN-Native source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: evn-native-source
+          path: ${{ runner.temp }}/evn-native-source.zip
+          if-no-files-found: error
+          retention-days: 14
+
 # Launcher theme refresh build trigger
 # Rebuild trigger: cyan neon launcher panel borders and heading/footer rails.
 # Rebuild trigger: installed-state indicators and left panel frame visibility.

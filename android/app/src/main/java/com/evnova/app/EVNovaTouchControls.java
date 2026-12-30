@@ -627,6 +627,37 @@ public final class EVNovaTouchControls extends View {
 
     private void showSettings(){
         LinearLayout panel=new LinearLayout(getContext());panel.setPadding(dpInt(20),dpInt(8),dpInt(20),dpInt(4));panel.setOrientation(LinearLayout.VERTICAL);
+        TextView mapHeading=new TextView(getContext());
+        mapHeading.setText("MAP SETTINGS");
+        mapHeading.setTextSize(16);
+        mapHeading.setTypeface(null,Typeface.BOLD);
+        mapHeading.setPadding(0,dpInt(4),0,dpInt(3));
+        panel.addView(mapHeading);
+        TextView mapHelp=new TextView(getContext());
+        mapHelp.setText("Adjust the map magnification while the map is open. Use + to zoom in for a closer view, or - to zoom out to see more of the map. These do the same as the + / - controls shown on the map.");
+        mapHelp.setTextSize(13);
+        mapHelp.setTextColor(0xFFDCECF7);
+        mapHelp.setPadding(0,0,0,dpInt(6));
+        panel.addView(mapHelp);
+        LinearLayout mapZoomRow=new LinearLayout(getContext());
+        mapZoomRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button zoomInButton=new Button(getContext());
+        zoomInButton.setText("+  Zoom in");
+        zoomInButton.setTextSize(14);
+        zoomInButton.setAllCaps(false);
+        Button zoomOutButton=new Button(getContext());
+        zoomOutButton.setText("-  Zoom out");
+        zoomOutButton.setTextSize(14);
+        zoomOutButton.setAllCaps(false);
+        LinearLayout.LayoutParams zoomButtonParams=new LinearLayout.LayoutParams(0,dpInt(52),1f);
+        zoomButtonParams.setMargins(0,0,dpInt(6),dpInt(8));
+        mapZoomRow.addView(zoomInButton,zoomButtonParams);
+        LinearLayout.LayoutParams zoomOutParams=new LinearLayout.LayoutParams(0,dpInt(52),1f);
+        zoomOutParams.setMargins(dpInt(6),0,0,dpInt(8));
+        mapZoomRow.addView(zoomOutButton,zoomOutParams);
+        zoomInButton.setOnClickListener(v->triggerMapZoom(true));
+        zoomOutButton.setOnClickListener(v->triggerMapZoom(false));
+        panel.addView(mapZoomRow);
         TextView modeLabel=new TextView(getContext());modeLabel.setText("Movement control");modeLabel.setTextSize(16);panel.addView(modeLabel);
         RadioGroup group=new RadioGroup(getContext());group.setOrientation(RadioGroup.VERTICAL);
         RadioButton dpad=new RadioButton(getContext());dpad.setText("D-pad");dpad.setId(1001);
@@ -789,6 +820,25 @@ public final class EVNovaTouchControls extends View {
         paint.setColor(0xFFEAF2FA);paint.setTextAlign(Paint.Align.LEFT);paint.setTextSize(dp(14));
         canvas.drawText(extendRouteEnabled?"Extend route: ON":"Extend route: OFF",left+dp(12),rowTop+dp(26),paint);
     }
+    /** Send the same edition-aware zoom click from both the map overlay and cog menu. */
+    private void triggerMapZoom(boolean zoomIn){
+        boolean classicOrOverride=false,revClassic=false;
+        if(getContext() instanceof EVNovaActivity){
+            String edition=((EVNovaActivity)getContext()).getIntent().getStringExtra("evnova.edition");
+            classicOrOverride="EV Classic for Nova".equals(edition)||"EV Override for Nova".equals(edition);
+            revClassic="EV Classic for Nova".equals(edition)&&isRevPluginEnabled();
+        }
+        float targetX=revClassic
+            ?getWidth()*(zoomIn?0.405f:0.386f)
+            :classicOrOverride
+                ?getWidth()*(zoomIn?0.412f:0.392f)
+                :getWidth()*(zoomIn?0.654f:0.635f);
+        float targetY=getHeight()*(revClassic?0.832f:classicOrOverride?0.885f:0.834f);
+        SDLActivity.onNativeMouse(android.view.MotionEvent.BUTTON_PRIMARY,
+            android.view.MotionEvent.ACTION_DOWN,targetX,targetY,false);
+        SDLActivity.onNativeMouse(0,
+            android.view.MotionEvent.ACTION_UP,targetX,targetY,false);
+    }
     private boolean handleMapToolTouch(float x,float y){
         if(!mapScreenVisible)return false;
         float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
@@ -801,26 +851,7 @@ public final class EVNovaTouchControls extends View {
                 &&(Math.abs(x-zoomInCenter)<=hitHalfWidth
                 ||Math.abs(x-zoomOutCenter)<=hitHalfWidth)){
             boolean zoomIn=Math.abs(x-zoomInCenter)<=hitHalfWidth;
-            // Tap the game's own small map zoom buttons using SDL's normal mouse path.
-            // Classic and Override use the compact map window shown in the supplied
-            // screenshots (minus at ~39.2%, plus at ~41.2%, y at ~88.5%).
-            // Keep the verified Nova CE r4 coordinates unchanged.
-            boolean classicOrOverride=false,revClassic=false;
-            if(getContext() instanceof EVNovaActivity){
-                String edition=((EVNovaActivity)getContext()).getIntent().getStringExtra("evnova.edition");
-                classicOrOverride="EV Classic for Nova".equals(edition)||"EV Override for Nova".equals(edition);
-                revClassic="EV Classic for Nova".equals(edition)&&isRevPluginEnabled();
-            }
-            float targetX=revClassic
-                ?getWidth()*(zoomIn?0.405f:0.386f)
-                :classicOrOverride
-                    ?getWidth()*(zoomIn?0.412f:0.392f)
-                    :getWidth()*(zoomIn?0.654f:0.635f);
-            float targetY=getHeight()*(revClassic?0.832f:classicOrOverride?0.885f:0.834f);
-            SDLActivity.onNativeMouse(android.view.MotionEvent.BUTTON_PRIMARY,
-                android.view.MotionEvent.ACTION_DOWN,targetX,targetY,false);
-            SDLActivity.onNativeMouse(0,
-                android.view.MotionEvent.ACTION_UP,targetX,targetY,false);
+            triggerMapZoom(zoomIn);
             return true;
         }
         float rowTop=top+button+dp(8),left=right-dp(168);

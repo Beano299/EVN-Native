@@ -914,6 +914,19 @@ public final class EVNovaTouchControls extends View {
 
     private float mapToolsRight(){return getWidth()-dp(16);}
     private float mapToolsTop(){return dp(58);}
+    private void drawMapTools(Canvas canvas){
+        if(!mapScreenVisible)return;
+        float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
+        paint.setStyle(Paint.Style.FILL);paint.setColor(0xDD182535);
+        canvas.drawRoundRect(right-button*2-gap,top,right,top+button,dp(10),dp(10),paint);
+        paint.setColor(0xFFEAF2FA);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(dp(28));
+        canvas.drawText("+",right-button*1.5f-gap/2,top+dp(30),paint);
+        canvas.drawText("−",right-button/2,top+dp(29),paint);
+        float rowTop=top+button+dp(8),left=right-dp(168);
+        paint.setColor(0xDD182535);canvas.drawRoundRect(left,rowTop,right,rowTop+dp(42),dp(9),dp(9),paint);
+        paint.setColor(0xFFEAF2FA);paint.setTextAlign(Paint.Align.LEFT);paint.setTextSize(dp(14));
+        canvas.drawText(extendRouteEnabled?"Extend route: ON":"Extend route: OFF",left+dp(12),rowTop+dp(26),paint);
+    }
     /** Send one map zoom step through the game's existing wheel/pinch bridge.
      * This avoids synthetic screen coordinates, which move when Game Menu Size
      * changes the original map dialog geometry. One 8% pinch step maps to one

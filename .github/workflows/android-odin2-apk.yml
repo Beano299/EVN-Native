@@ -40,6 +40,8 @@ on:
       - 'Cargo.lock'
       - 'android/build-debug.sh'
       - 'meta/EV_Nova.ce-r4.patches.json'
+      - 'meta/EV_Nova.ce-r4.android.patches.json'
+      - 'menu-and-hud-scaling (1).zip'
       - 'runtime/portable/shell.c'
       - 'runtime/portable/gdi32.c'
       - 'runtime/portable/gdi.h'
@@ -84,6 +86,18 @@ jobs:
 
       - name: Check out Android port
         uses: actions/checkout@v4
+
+
+      - name: Apply uploaded HUD and game-menu scaling files
+        run: |
+          archive="menu-and-hud-scaling (1).zip"
+          test -f "$archive" || { echo "::error::Scaling source archive is missing."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/hud-menu-scaling"
+          unzip -q "$archive" -d "$RUNNER_TEMP/hud-menu-scaling"
+          cp -a "$RUNNER_TEMP/hud-menu-scaling/." .
+          python3 -m json.tool meta/EV_Nova.ce-r4.android.patches.json >/dev/null
+          grep -q -- '--patches meta/EV_Nova.ce-r4.android.patches.json' android/build-debug.sh
+          echo "Applied seven uploaded scaling files; Android patch JSON is valid."
 
       - name: Download private game-files release
         env:

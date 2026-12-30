@@ -190,6 +190,43 @@ static uint32_t gdi_evn_map_bitmap_rgb(uint32_t rgb)
     return rgb;
 }
 
+/* Button art: a short strip that is largely red. Its end caps are narrower than a panel and its
+ * highlights brighter, so both the size and the brightness limits of the panel rule miss them.
+ * The 18-32 pixel height is the source art's, before any dialog scaling. */
+static int gdi_evn_button_piece(const GBitmap* src, int32_t sx, int32_t sy, int32_t sw, int32_t sh)
+{
+    if (!evn_presentation_theme || !src || src->bpp < 8 || sw < 4 || sh < 18 || sh > 32)
+        return 0;
+    unsigned red = 0, sampled = 0;
+    for (unsigned iy = 0; iy < 12; ++iy)
+        for (unsigned ix = 0; ix < 12; ++ix)
+        {
+            int32_t x = sx + (int32_t)(((int64_t)sw * (ix * 2 + 1)) / 24);
+            int32_t y = sy + (int32_t)(((int64_t)sh * (iy * 2 + 1)) / 24);
+            if (x < 0 || y < 0 || x >= src->w || y >= src->h)
+                continue;
+            uint32_t rgb = gdi_get_rgb(src, x, y);
+            unsigned r = (rgb >> 16) & 255u, g = (rgb >> 8) & 255u, b = rgb & 255u;
+            if (r > 28u && r > g + 18u && r > b + 20u)
+                ++red;
+            ++sampled;
+        }
+    return sampled >= 24u && red * 100u >= sampled * 35u;
+}
+
+/* The same blue as the panels, with no upper brightness limit. */
+static uint32_t gdi_evn_map_button_rgb(uint32_t rgb)
+{
+    unsigned r = (rgb >> 16) & 255u, g = (rgb >> 8) & 255u, b = rgb & 255u;
+    if (r > 28u && r > g + 18u && r > b + 20u)
+    {
+        unsigned lum = (r * 3u + g * 5u + b * 2u) / 10u;
+        unsigned nr = lum / 9u, ng = lum / 2u, nb = lum < 150u ? lum + 65u : 215u;
+        return (nr << 16) | (ng << 8) | nb;
+    }
+    return rgb;
+}
+
 static int gdi_evn_bitmap_menu_fill(const GBitmap* src, int32_t sx, int32_t sy, int32_t sw, int32_t sh)
 {
     if (!evn_presentation_theme || !src || src->bpp < 8 || sw < 24 || sh < 12)
@@ -897,6 +934,7 @@ static void blit(GObj* dc, int32_t dx, int32_t dy, int32_t dw, int32_t dh, const
     if (uses_src && (!src || !sw || !sh))
         return;
     int map_red_bitmap = uses_src && gdi_evn_bitmap_menu_fill(src, sx, sy, sw, sh);
+    int map_button = uses_src && gdi_evn_button_piece(src, sx, sy, sw, sh);
     int uses_dst = ((code >> 1) & 0x55) != (code & 0x55);
     int mono_src = src && src->bpp == 1 && !src->dib;
     uint32_t fg = gdi_cr_to_rgb(gdi_evn_map_text_colorref(dc->u.dc.s.text_color)), bg = gdi_cr_to_rgb(gdi_evn_map_background_colorref(dc->u.dc.s.bk_color));
@@ -910,7 +948,7 @@ static void blit(GObj* dc, int32_t dx, int32_t dy, int32_t dw, int32_t dh, const
         if (x.l >= x.r || x.t >= x.b)
             continue;
         /* the common case: a plain copy between bitmaps of one format, row by row */
-        if (code == 0xCC && same_size && g_blit_key < 0 && !map_red_bitmap && src && src->bpp == b->bpp && b->bpp >= 8 && !mono_src &&
+        if (code == 0xCC && same_size && g_blit_key < 0 && !map_red_bitmap && !map_button && src && src->bpp == b->bpp && b->bpp >= 8 && !mono_src &&
             (b->bpp > 8 || !memcmp(src->pal, b->pal, sizeof(uint32_t) * (size_t)b->npal)) &&
             (b->bpp == 8 || b->bpp == 24 || !memcmp(src->masks, b->masks, sizeof b->masks)))
         {
@@ -949,7 +987,9 @@ static void blit(GObj* dc, int32_t dx, int32_t dy, int32_t dw, int32_t dh, const
                         s = gdi_get_rgb(src, sxx, syy);
                     if (g_blit_key >= 0 && s == (uint32_t)g_blit_key)
                         continue;
-                    if (map_red_bitmap)
+                    if (map_button)
+                        s = gdi_evn_map_button_rgb(s);
+                    else if (map_red_bitmap)
                         s = gdi_evn_map_bitmap_rgb(s);
                 }
                 if (code == 0xCC)

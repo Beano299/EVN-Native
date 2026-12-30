@@ -55,6 +55,8 @@ public final class EVNovaActivity extends SDLActivity {
 
     /** Configure the native edition manager to use the same private folder as the ZIP importer. */
     private static native boolean nativeConfigurePaths(String userFolder, String edition);
+    /** Keep the cog submenu and native Settings panel on the same live menu-size value. */
+    static native void nativeSetGameMenuScale(int value);
 
     private AlertDialog pilotDialog;
 

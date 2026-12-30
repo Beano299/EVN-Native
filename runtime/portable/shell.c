@@ -2302,10 +2302,23 @@ static void show(void)
                          * to canvas coordinates before testing pixels. */
                         int title_art_x = (sh.cw - 1024) / 2;
                         int title_art_y = (sh.ch - 768) / 2;
+                        /* Follow the six button anchors from the edition's cölr 128 data,
+                         * rather than fixed title-art coordinates, so alternate layouts remain aligned. */
+                        int btn_l = sh.menu_btn[0], btn_r = sh.menu_btn[0];
+                        int btn_t = sh.menu_btn[1], btn_b = sh.menu_btn[1];
+                        for (int i = 2; i < 12; i += 2)
+                        {
+                            int bx = sh.menu_btn[i], by = sh.menu_btn[i + 1];
+                            if (bx < btn_l) btn_l = bx;
+                            if (bx > btn_r) btn_r = bx;
+                            if (by < btn_t) btn_t = by;
+                            if (by > btn_b) btn_b = by;
+                        }
+                        btn_l -= 16, btn_r += 160, btn_t -= 6, btn_b += 68;
+                        int local_x = (int)sx - title_art_x, local_y = (int)sy - title_art_y;
                         int title_button_region = title_menu_active &&
-                            (((sx >= (uint32_t)(title_art_x + 330) && sx <= (uint32_t)(title_art_x + 500)) ||
-                              (sx >= (uint32_t)(title_art_x + 510) && sx <= (uint32_t)(title_art_x + 690))) &&
-                             sy >= (uint32_t)(title_art_y + 408) && sy <= (uint32_t)(title_art_y + 590));
+                            local_x >= btn_l && local_x <= btn_r &&
+                            local_y >= btn_t && local_y <= btn_b;
                         /* Leave the central emblem (circle) in its original colours. */
                         int emblem_x = (int)sx - (title_art_x + 512);
                         int emblem_y = (int)sy - (title_art_y + 512);

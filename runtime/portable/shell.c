@@ -2702,6 +2702,16 @@ float shell_game_menu_scale(void) { return sh.on && sh.ui >= 0.5f ? sh.ui : 1.0f
 /* CE has already laid out the DLOG/DITL at ui_scale: nothing left to resize. */
 float shell_game_menu_geometry_scale(void) { return 1.0f; }
 
+/* The Android cog submenu calls this same live setting used by native Settings. */
+void shell_set_game_menu_scale(int value)
+{
+    if (value < 100) value = 100;
+    if (value > 300) value = 300;
+    sh.game_menu_scale = value;
+    if (sh.on && sh.settings[0])
+        json_save_int_file(sh.settings, "game_menu_scale", value);
+}
+
 void shell_init(const char* game_guest, int argc, char** argv)
 {
     if (rt_image_timestamp != CE_R4)

@@ -2324,7 +2324,7 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
         if (!resource_id && unmatched_dialog_logs < 24u)
         {
             ++unmatched_dialog_logs;
-            rt_log("[evn-blue] unmatched live DLOG bounds %dx%d items=%u origin=%d,%d\\n",
+            rt_log("[evn-blue] unmatched live DLOG bounds %dx%d items=%u origin=%d,%d\n",
                 right - left, bottom - top_y, item_count, left, top_y);
         }
         /* Process the known Nova screens; allow the wider scale tolerance above. */
@@ -2379,7 +2379,7 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             int apply = (shaped || selector) && colour_count >= 3u &&
                 colour_count * 1000u >= (unsigned)(iw * ih) * 5u;
             if (log_dialog)
-                rt_log("[evn-blue] DLOG %d item %u at %d,%d %dx%d red=%u cyan=%u %s\\n",
+                rt_log("[evn-blue] DLOG %d item %u at %d,%d %dx%d red=%u cyan=%u %s\n",
                     resource_id, i, l, t, iw, ih, red, cyan,
                     apply ? (sh.presentation_enhanced ? "enhanced" : "restored") : "left");
             if (!apply)

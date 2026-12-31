@@ -2930,5 +2930,89 @@ public final class ImportActivity extends Activity {
         startActivity(intent);
         // Keep this launcher underneath the game so Return to Launcher can come back here.
     }
+
+    /** Short branded opening shown before the existing universe launcher. */
+    private final class IntroSplashView extends View {
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final long started=System.currentTimeMillis();
+        private final Random stars=new Random(299);
+        private final float[] starX=new float[150], starY=new float[150], starR=new float[150];
+
+        IntroSplashView(android.content.Context context){
+            super(context);
+            setLayerType(View.LAYER_TYPE_SOFTWARE,null);
+            for(int i=0;i<starX.length;i++){
+                starX[i]=stars.nextFloat()*1600f;
+                starY[i]=stars.nextFloat()*900f;
+                starR[i]=0.6f+stars.nextFloat()*1.8f;
+            }
+            setOnTouchListener((v,event)->{
+                if(event.getAction()==MotionEvent.ACTION_DOWN){finishIntroScreen();return true;}
+                return true;
+            });
+        }
+
+        private void drawText(Canvas c,String value,float x,float y,float size,int color,boolean bold,boolean italic){
+            p.setColor(color);p.setTextSize(size);
+            p.setTypeface(Typeface.create("sans-serif",(bold?Typeface.BOLD:Typeface.NORMAL)|(italic?Typeface.ITALIC:0)));
+            p.setTextAlign(Paint.Align.CENTER);p.setStyle(Paint.Style.FILL);p.clearShadowLayer();
+            c.drawText(value,x,y,p);
+        }
+
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            float scale=Math.max(getWidth()/1600f,getHeight()/900f);
+            canvas.save();
+            canvas.scale(scale,scale);
+            canvas.translate((getWidth()/scale-1600f)/2f,(getHeight()/scale-900f)/2f);
+            canvas.drawColor(Color.rgb(2,8,22));
+
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFF071D43);canvas.drawCircle(1260,420,510,p);
+            p.setColor(0xFF0A2348);canvas.drawCircle(1450,650,330,p);
+            p.setColor(0xFF102B50);canvas.drawCircle(360,770,430,p);
+            long now=System.currentTimeMillis();
+            for(int i=0;i<starX.length;i++){
+                int alpha=100+(int)(90*(0.5+0.5*Math.sin((now-started)/500.0+i)));
+                p.setColor((alpha<<24)|0x00C9EFFF);canvas.drawCircle(starX[i],starY[i],starR[i],p);
+            }
+
+            // Blue planet and a small spacecraft silhouette on the left.
+            p.setColor(0xFF102C55);canvas.drawCircle(-85,585,545,p);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(13);p.setColor(0xFF258DDF);
+            canvas.drawCircle(-85,585,545,p);
+            p.setStrokeWidth(3);p.setColor(0xFF79D8FF);canvas.drawArc(-630,40,460,1130,275,105,false,p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0x6630CFFF);p.setStrokeWidth(15);canvas.drawLine(35,560,285,560,p);
+            p.setColor(0xAA25CFFF);p.setStrokeWidth(7);canvas.drawLine(65,592,285,570,p);
+            Path ship=new Path();ship.moveTo(285,535);ship.lineTo(390,555);ship.lineTo(500,585);
+            ship.lineTo(385,594);ship.lineTo(285,575);ship.lineTo(250,555);ship.close();
+            p.setColor(0xFFE2F0F8);canvas.drawPath(ship,p);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0xFF56CFF5);canvas.drawPath(ship,p);
+            p.setStyle(Paint.Style.FILL);p.setColor(0xFF174D72);canvas.drawCircle(365,565,12,p);
+
+            float pulse=0.72f+0.28f*(float)Math.sin((now-started)/420.0);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(5);p.setColor(0xFF19CFF4);
+            p.setShadowLayer(18,0,0,0xFF16CFFF);canvas.drawOval(430,165,1190,425,p);p.clearShadowLayer();
+            p.setStyle(Paint.Style.FILL);p.setColor(0xFF36E4FF);
+            canvas.drawCircle(1120,165,12*pulse,p);
+            p.setColor(0xAA8BEFFF);canvas.drawCircle(1120,165,27*pulse,p);
+            drawText(canvas,"EVN NATIVE",810,315,112,0xFF27D8F5,true,true);
+            drawText(canvas,"PROJECT",810,405,82,0xFFEAF4FF,true,true);
+            drawText(canvas,"ESCAPE VELOCITY NOVA  ·  ANDROID",810,485,34,0xFF32DDF4,true,false);
+
+            drawText(canvas,"INITIALISING SYSTEMS...",810,635,31,Color.WHITE,true,false);
+            float progress=Math.min(1f,(now-started)/2800f);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(7);p.setColor(0xFF20BFEA);
+            canvas.drawRoundRect(455,670,1165,715,22,22,p);
+            p.setStyle(Paint.Style.FILL);p.setColor(0xFF13CFEF);
+            canvas.drawRoundRect(462,677,462+696*progress,708,15,15,p);
+            drawText(canvas,"TAP TO SKIP",810,820,30,0xFF35DDF5,true,false);
+            canvas.restore();
+            if(!introFinished)postInvalidateDelayed(45);
+        }
+    }
+
+
 }
 

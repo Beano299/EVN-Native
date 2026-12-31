@@ -2423,9 +2423,49 @@ static void compose(void)
     user32_set_frame_rect(fx, 0, w, h);
 }
 
+#if defined(__ANDROID__)
+/* The enhancement-only subtitle sits beneath the NOVA wordmark on the title
+ * artwork. Draw it into the composed canvas so it scales with the title art
+ * on every Android display; compose() rebuilds the canvas each frame, so the
+ * text never accumulates and disappears immediately when enhancement is off. */
+static void enhanced_title_subtitle(void)
+{
+    if (!sh.presentation_enhanced || !title_menu_active || sh.cw < 1024 || sh.ch < 768)
+        return;
+
+    static const char label[] = "EVN NATIVE EDITION";
+    TFont* font = tfont("DejaVu Sans", 14, 0);
+    const int spacing = 4;
+    int width = 0;
+    for (const char* p = label; *p; ++p)
+        width += tglyph(font, (unsigned char)*p)->adv;
+    width += (int)(sizeof label - 2) * spacing;
+
+    int art_x = (sh.cw - 1024) / 2;
+    int art_y = (sh.ch - 768) / 2;
+    int x = art_x + (1024 - width) / 2;
+    int y = art_y + 426;
+
+    for (const char* p = label; *p; ++p)
+    {
+        char glyph[2] = { *p, 0 };
+        /* A restrained teal halo, then a crisp pale-cyan face. */
+        text_at(font, x - 1, y, glyph, 0x087FA5);
+        text_at(font, x + 1, y, glyph, 0x087FA5);
+        text_at(font, x, y - 1, glyph, 0x087FA5);
+        text_at(font, x, y + 1, glyph, 0x087FA5);
+        text_at(font, x, y, glyph, 0x72E8FF);
+        x += tglyph(font, (unsigned char)*p)->adv + spacing;
+    }
+}
+#endif
+
 static void show(void)
 {
     compose();
+#if defined(__ANDROID__)
+    enhanced_title_subtitle();
+#endif
 #if defined(__ANDROID__)
     /* Keep the original 4:3 title screen intact, but replace the empty
      * landscape letterbox area with a subtle procedural starfield. The

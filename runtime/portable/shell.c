@@ -2602,7 +2602,7 @@ static void show(void)
                             title_button_region = 0;
                         int title_pilot_text_region = title_menu_active &&
                             sy >= (uint32_t)(title_art_y + 605) && sy <= (uint32_t)(title_art_y + 750) &&
-                            (((sx >= (uint32_t)(title_art_x + 300) && sx <= (uint32_t)(title_art_x + 440)) ||
+                            ((sx >= (uint32_t)(title_art_x + 300) && sx <= (uint32_t)(title_art_x + 440)) ||
                              (sx >= (uint32_t)(title_art_x + 625) && sx <= (uint32_t)(title_art_x + 815)) ||
                              /* the small ship picture between the two text columns */
                              (sx >= (uint32_t)(title_art_x + 455) && sx <= (uint32_t)(title_art_x + 570) &&

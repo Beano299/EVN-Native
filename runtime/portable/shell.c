@@ -2550,11 +2550,8 @@ static void enhanced_title_subtitle(void)
     for (const char* p = label; *p; ++p)
     {
         char glyph[2] = { *p, 0 };
-        /* Pulse the teal halo and pale-cyan face together. */
-        text_at(font, x - 1, y, glyph, halo_colour);
-        text_at(font, x + 1, y, glyph, halo_colour);
-        text_at(font, x, y - 1, glyph, halo_colour);
-        text_at(font, x, y + 1, glyph, halo_colour);
+        /* Keep the subtitle crisp: no offset halo pixels that can tint
+         * the surrounding title artwork or background. */
         text_at(font, x, y, glyph, face_colour);
         x += tglyph(font, (unsigned char)*p)->adv + spacing;
     }
@@ -2690,9 +2687,9 @@ static void show(void)
                         int title_pilot_text_region =
                             local_y >= 610 && local_y <= 745 &&
                             ((local_x >= 295 && local_x <= 435) ||
-                             (local_x >= 610 && local_x <= 755));
+                             (local_x >= 610 && local_x <= 800));
                         if (title_pilot_text_region &&
-                            red > 20u && red > green + 7u && red > blue + 7u)
+                            red > 10u && red > green + 2u && red > blue + 2u)
                         {
                             game_pixel = 0x00FFFFFFu;
                             red = green = blue = 255u;

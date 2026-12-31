@@ -298,7 +298,6 @@ public final class ImportActivity extends Activity {
         subtitleRow.addView(subtitleRightRule,subtitleRightParams);
         titleBlock.addView(subtitleRow);
         root.addView(titleBlock,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(82)));
-
         LinearLayout content=new LinearLayout(this);
         content.setOrientation(LinearLayout.HORIZONTAL);
         content.setGravity(Gravity.CENTER);
@@ -597,8 +596,7 @@ public final class ImportActivity extends Activity {
             .setPositiveButton("OK",(d,w)->showPluginResources()).show();}
     }
 
-    private java.util.ArrayList<String> readPluginOrder(String edition){
-        java.util.ArrayList<String> order=new java.util.ArrayList<>();
+    private java.util.ArrayList<String> readPluginOrder(String edition){        java.util.ArrayList<String> order=new java.util.ArrayList<>();
         File config=new File(editionFolder(edition),"edition.json");
         if(config.isFile())try(InputStream in=new FileInputStream(config);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
             byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)bytes.write(b,0,n);
@@ -897,8 +895,7 @@ public final class ImportActivity extends Activity {
                             if(names.length()>0)names.append(" and ");
                             names.append(name);
                         }
-                        message="A resource overlap was detected: "+names+" share one or more resource type/ID pairs. This may affect compatibility, but a runtime failure is not confirmed.\n\nKeep this plug-in disabled, or enable it anyway?";
-                    }else{
+                        message="A resource overlap was detected: "+names+" share one or more resource type/ID pairs. This may affect compatibility, but a runtime failure is not confirmed.\n\nKeep this plug-in disabled, or enable it anyway?";                    }else{
                         warningTitle="RESOURCE SCAN INCOMPLETE";
                         message="The resource scan was incomplete, so a possible overlap cannot be ruled out.\n\nKeep this plug-in disabled, or enable it anyway?";
                     }
@@ -1198,7 +1195,6 @@ public final class ImportActivity extends Activity {
             dialog.getWindow().setLayout(maxWidth,maxHeight);
         }
     }
-
     /**
      * Artwork fallback order: dedicated cover/key art, plug-in promotional art,
      * named in-game screenshots, then other substantial plug-in artwork.
@@ -1497,8 +1493,7 @@ public final class ImportActivity extends Activity {
             .replaceAll("(?m)^\\s*>\\s?","")
             .replaceAll("(?m)^\\s*[-*_]{3,}\\s*$"," ")
             .replaceAll("(?<!\\\\)[*_]{1,3}([^*_]+)(?<!\\\\)[*_]{1,3}","$1")
-            .replaceAll("`([^`]+)`","$1")
-            .replaceAll("(?m)^\\s*[-+*]\\s+","")
+            .replaceAll("`([^`]+)`","$1")            .replaceAll("(?m)^\\s*[-+*]\\s+","")
             .replaceAll("(?m)^\\s*\\d+[.)]\\s+","")
             .replaceAll("&nbsp;"," ").replaceAll("&amp;","&")
             .replaceAll("&lt;","<").replaceAll("&gt;",">")
@@ -1797,8 +1792,7 @@ public final class ImportActivity extends Activity {
         dialog.setCanceledOnTouchOutside(true);
         dialog.show();
         if(dialog.getWindow()!=null){
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            dialog.getWindow().setLayout(
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);            dialog.getWindow().setLayout(
                 Math.min(getResources().getDisplayMetrics().widthPixels-dp(48),dp(560)),
                 panelHeight);
         }
@@ -2097,8 +2091,7 @@ public final class ImportActivity extends Activity {
                 float y=((starPoints[i+1]+offset*.18f)%1f)*h;
                 starPaint.setColor(i%10==0?0xFFBDEBFF:0xFF527A9B);
                 starPaint.setAlpha(i%10==0?210:125);
-                canvas.drawCircle(x,y,dp(i%10==0?1.5f:.8f),starPaint);
-            }
+                canvas.drawCircle(x,y,dp(i%10==0?1.5f:.8f),starPaint);            }
         }
         @Override protected void onAttachedToWindow(){super.onAttachedToWindow();if(!animator.isStarted())animator.start();}
         @Override protected void onDetachedFromWindow(){if(animator.isRunning())animator.cancel();super.onDetachedFromWindow();}
@@ -2397,8 +2390,7 @@ public final class ImportActivity extends Activity {
                 ()->confirmPluginInstall(uri,OVERRIDE,"Manually selected"),
                 ()->showPluginHome()});
     }
-    private void confirmPluginInstall(Uri uri,String edition,String confidence){
-        showPluginInstructionMenu("INSTALL PLUG-IN",
+    private void confirmPluginInstall(Uri uri,String edition,String confidence){        showPluginInstructionMenu("INSTALL PLUG-IN",
             new String[]{
                 "1. Target game: "+edition,
                 "2. Detection: "+confidence,
@@ -2697,8 +2689,7 @@ public final class ImportActivity extends Activity {
                 if(exporting){
                     Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
                     intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                    startActivityForResult(intent,PICK_PILOT_EXPORT);
-                }else{
+                    startActivityForResult(intent,PICK_PILOT_EXPORT);                }else{
                     Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
                     intent.setType("*/*");
@@ -2940,7 +2931,8 @@ public final class ImportActivity extends Activity {
         IntroSplashView(android.content.Context context){
             super(context);
             Bitmap loaded=null;
-            // Approved static artwork is bundled in launcher assets at 16:9.\n            try(InputStream in=getAssets().open("launcher/evn_native_project_intro.webp")){
+            // Approved static artwork is bundled in launcher assets at 16:9.
+            try(InputStream in=getAssets().open("launcher/evn_native_project_intro.webp")){
                 loaded=BitmapFactory.decodeStream(in);
             }catch(Exception ignored){}
             background=loaded;
@@ -2971,7 +2963,7 @@ public final class ImportActivity extends Activity {
             float y=getHeight()-42f*density;
             p.setShader(null);p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
             p.setTextAlign(Paint.Align.CENTER);p.setTextSize(10f*density);
-            p.setColor(0xDDE8F6FF);p.setLetterSpacing(0.12f);
+            p.setColor(0xDDE8F6FF);
             canvas.drawText("INITIALISING SYSTEMS",cx,y-13f*density,p);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.2f*density);
             p.setColor(0xAA7BCBE0);
@@ -2988,11 +2980,9 @@ public final class ImportActivity extends Activity {
             p.setTextSize(9f*density);p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
             p.setColor(0xDDB5E9F5);
             canvas.drawText("T A P   T O   S K I P",cx,getHeight()-12f*density,p);
-            p.setLetterSpacing(0f);
             if(!introFinished)postInvalidateDelayed(45);
         }
     }
 
 
 }
-

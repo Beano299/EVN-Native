@@ -2231,7 +2231,7 @@ static int enhanced_nova_dialog_id(int width, int height)
         if (scale >= 0.5f && scale <= 2.5f && error < best_error)
             best_error = error, best_id = profiles[i].id;
     }
-    return best_error <= 0.055f ? best_id : 0;
+    return best_error <= 0.20f ? best_id : 0;
 }
 
 static void enhanced_dialog_buttons(int fx, int w, int h)
@@ -2318,7 +2318,16 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             continue;
 
         int resource_id = enhanced_nova_dialog_id(right - left, bottom - top_y);
-        /* Only process Nova dialogs whose interface highlights are in scope. */
+        /* Keep a bounded trace of live DLOG geometry even when a template does not
+         * quite match its resource profile; this is essential for tuning scaled CE dialogs. */
+        static unsigned unmatched_dialog_logs;
+        if (!resource_id && unmatched_dialog_logs < 24u)
+        {
+            ++unmatched_dialog_logs;
+            rt_log("[evn-blue] unmatched live DLOG bounds %dx%d items=%u origin=%d,%d\\n",
+                right - left, bottom - top_y, item_count, left, top_y);
+        }
+        /* Process the known Nova screens; allow the wider scale tolerance above. */
         if (!resource_id)
             continue;
 
@@ -2365,7 +2374,7 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             /* A few coloured pixels are enough to identify a selector: Nova
              * draws the highlight as a thin border/stripe inside the item. */
             int apply = (shaped || selector) && red >= 3u &&
-                red * 100u >= (unsigned)(iw * ih) * 2u;
+                red * 1000u >= (unsigned)(iw * ih) * 5u;
             if (log_dialog)
                 rt_log("[evn-blue] DLOG %d item %u at %d,%d %dx%d red=%u %s\n",
                     resource_id, i, l, t, iw, ih, red, apply ? "recoloured" : "left");
@@ -2507,10 +2516,13 @@ static void enhanced_title_subtitle(void)
     /* A slow, smooth breathing pulse, similar to the Nova wordmark glow. */
     float phase = (float)(SDL_GetTicks() % 2600u) / 2600.0f;
     float pulse = 0.5f - 0.5f * cosf(phase * 6.28318530718f);
-    unsigned face = 172u + (unsigned)(pulse * 83.0f);
-    unsigned halo = 72u + (unsigned)(pulse * 100.0f);
-    uint32_t face_colour = (face << 16) | (face << 8) | 255u;
-    uint32_t halo_colour = (12u << 16) | (halo << 8) | 255u;
+    unsigned face_r = 64u + (unsigned)(pulse * 18.0f);
+    unsigned face_g = 205u + (unsigned)(pulse * 35.0f);
+    unsigned face_b = 220u + (unsigned)(pulse * 35.0f);
+    unsigned halo_g = 135u + (unsigned)(pulse * 70.0f);
+    unsigned halo_b = 175u + (unsigned)(pulse * 70.0f);
+    uint32_t face_colour = (face_r << 16) | (face_g << 8) | face_b;
+    uint32_t halo_colour = (halo_g << 8) | halo_b;
     const int spacing = 4;
     int width = 0;
     for (const char* p = label; *p; ++p)
@@ -2647,8 +2659,8 @@ static void show(void)
                             for (int i = 0; i < 12; i += 2)
                             {
                                 int bx = sh.menu_btn[i], by = sh.menu_btn[i + 1];
-                                if (local_x >= bx - 5 && local_x <= bx + 162 &&
-                                    local_y >= by + 2 && local_y <= by + 58)
+                                if (local_x >= bx + 2 && local_x <= bx + 158 &&
+                                    local_y >= by + 10 && local_y <= by + 52)
                                 {
                                     title_button_region = 1;
                                     break;

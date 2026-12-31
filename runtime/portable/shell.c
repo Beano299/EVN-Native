@@ -1374,7 +1374,7 @@ static int evnb_generate_buttons(void)
     int count = 0;
     memset(evnb_picts, 0, sizeof evnb_picts);
     memset(evnb_found, 0, sizeof evnb_found);
-    each_rez(g_files_guest, evnb_collect_from, 0);
+    each_game_rez(g_files_guest, evnb_collect_from);
     for (size_t i = 0; i < sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]; ++i)
         if (evnb_found[i]) ++count;
     if (!count)

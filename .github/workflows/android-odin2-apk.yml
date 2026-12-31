@@ -20,6 +20,7 @@ on:
       - experimental/open-pilot-structure-diagnostics
       - experimental/open-pilot-android-picker-implementation
       - experimental/open-pilot-handoff-diagnostics
+      - experimental/native-blue-button-generator
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
       - feature/plugin-manager-phase-8
@@ -43,6 +44,7 @@ on:
       - 'meta/EV_Nova.ce-r4.android.patches.json'
       - 'menu-and-hud-scaling (1).zip'
       - 'runtime/portable/shell.c'
+      - 'runtime/portable/evn_blue.h'
       - 'runtime/portable/gdi32.c'
       - 'runtime/portable/gdi.h'
       - 'runtime/portable/gdi_text.c'
@@ -92,10 +94,15 @@ jobs:
         run: |
           archive="menu-and-hud-scaling (1).zip"
           test -f "$archive" || { echo "::error::Scaling source archive is missing."; exit 1; }
+          # Preserve the branch shell and generator header across the older scaling overlay.
+          cp runtime/portable/shell.c "$RUNNER_TEMP/evn-native-shell.c"
+          cp runtime/portable/evn_blue.h "$RUNNER_TEMP/evn-blue-header.h"
           mkdir -p "$RUNNER_TEMP/hud-menu-scaling"
           unzip -q "$archive" -d "$RUNNER_TEMP/hud-menu-scaling"
           cp -a "$RUNNER_TEMP/hud-menu-scaling/." .
-          # The uploaded scaling archive may carry an older shell.c. Keep its HUD/menu
+          cp "$RUNNER_TEMP/evn-native-shell.c" runtime/portable/shell.c
+          cp "$RUNNER_TEMP/evn-blue-header.h" runtime/portable/evn_blue.h
+          # The checked-out shell already contains the menu-scale setter. Keep its HUD/menu
           # changes, but ensure the Android cog-menu JNI setter survives the overlay.
           if ! grep -q 'void shell_set_game_menu_scale(int value)' runtime/portable/shell.c; then
             python3 - <<'PY'

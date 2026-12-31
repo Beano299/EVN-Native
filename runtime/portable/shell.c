@@ -2695,6 +2695,25 @@ static void show(void)
                             red = green = blue = 255u;
                         }
 
+                        /* The small ship illustration between the two pilot-detail
+                         * columns is a separate artwork element. Recolour only its
+                         * tight bitmap bounds; leave the curved red frame and the
+                         * central Nova emblem untouched. */
+                        int title_pilot_ship_region =
+                            local_y >= 660 && local_y <= 735 &&
+                            local_x >= 465 && local_x <= 560;
+                        if (title_menu_active && title_pilot_ship_region &&
+                            red > 18u && red > green + 5u && red > blue + 5u)
+                        {
+                            unsigned lum = (red * 3u + green * 5u + blue * 2u) / 10u;
+                            unsigned teal_g = lum >= 145u ? lum * 3u / 4u + 55u : lum * 3u / 4u + 35u;
+                            unsigned teal_b = lum >= 145u ? lum * 4u / 5u + 65u : lum * 4u / 5u + 45u;
+                            if (teal_g > (lum >= 145u ? 205u : 183u)) teal_g = lum >= 145u ? 205u : 183u;
+                            if (teal_b > (lum >= 145u ? 242u : 226u)) teal_b = lum >= 145u ? 242u : 226u;
+                            game_pixel = ((lum / 10u) << 16) | (teal_g << 8) | teal_b;
+                            red = (lum / 10u); green = teal_g; blue = teal_b;
+                        }
+
                         if (title_button_region &&
                             red > 12u && red > green + 5u && red > blue + 5u)
                         {
@@ -2709,7 +2728,10 @@ static void show(void)
                             red = br; green = bg; blue = bb;
                         }
 
-                        if (red > 9u || green > 9u || blue > 15u)
+                        /* Treat very dark blue/cyan background pixels as transparent
+                         * too; the previous blue-channel threshold copied their tint
+                         * over the clean navy starfield and caused the visible spill. */
+                        if (red > 12u || green > 12u || blue > 27u)
                             menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] = game_pixel;
                     }
                 }

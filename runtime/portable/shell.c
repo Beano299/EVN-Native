@@ -2865,6 +2865,14 @@ static void show(void)
                         int title_modal_region = modal_w > 0 &&
                             (int)sx >= modal_x && (int)sx < modal_x + modal_w &&
                             (int)sy >= modal_y && (int)sy < modal_y + modal_h;
+                        /* The pulsing EVN NATIVE PROJECT subtitle is drawn into
+                         * sh.cv before this landscape compositor runs. Preserve
+                         * only its compact centred line beneath the NOVA wordmark;
+                         * otherwise the generic cyan-background filter erases it. */
+                        int title_subtitle_region = title_menu_active &&
+                            sh.presentation_enhanced && sh.modal == M_NONE &&
+                            local_y >= 342 && local_y <= 378 &&
+                            local_x >= 250 && local_x <= 774;
                         int title_background_cyan =
                             ((green > red + 18u && blue > red + 18u &&
                               green > 55u && blue > 75u) ||
@@ -2872,7 +2880,7 @@ static void show(void)
                               green > red + 8u && blue > red + 8u &&
                               green > 45u && blue > 60u)) &&
                             !title_button_region && !title_pilot_ship_pixel &&
-                            !title_modal_region;
+                            !title_subtitle_region && !title_modal_region;
                         if ((!title_background_cyan || title_action_bar_region) &&
                             (red > 12u || green > 12u || blue > 27u))
                             menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] = game_pixel;

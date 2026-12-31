@@ -2430,10 +2430,11 @@ static void compose(void)
  * text never accumulates and disappears immediately when enhancement is off. */
 static void enhanced_title_subtitle(void)
 {
-    if (!sh.presentation_enhanced || !title_menu_active || sh.cw < 1024 || sh.ch < 768)
+    if (!sh.presentation_enhanced || !title_menu_active || sh.screen != SCR_MENU ||
+        sh.modal != M_NONE || sh.cw < 1024 || sh.ch < 768)
         return;
 
-    static const char label[] = "EVN NATIVE EDITION";
+    static const char label[] = "EVN NATIVE PROJECT";
     TFont* font = tfont("DejaVu Sans", 14, 0);
     const int spacing = 4;
     int width = 0;
@@ -2444,7 +2445,7 @@ static void enhanced_title_subtitle(void)
     int art_x = (sh.cw - 1024) / 2;
     int art_y = (sh.ch - 768) / 2;
     int x = art_x + (1024 - width) / 2;
-    int y = art_y + 426;
+    int y = art_y + 350;
 
     for (const char* p = label; *p; ++p)
     {

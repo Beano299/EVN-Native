@@ -2787,12 +2787,12 @@ static void show(void)
                                     local_y >= by + 2 && local_y <= by + 62)
                                     title_button_region = 1;
                                 /* The New Pilot / Enter Ship row is the lowest title
-                                 * button row. Clear only cyan/teal bleed in the narrow
-                                 * strip immediately above those two buttons; do not
-                                 * change either button's bounds, pixels or hit area. */
+                                 * button row. Clear cyan/teal background spill in a
+                                 * slightly taller band immediately above each button;
+                                 * keep the button face, bounds and hit area untouched. */
                                 if (by == lowest_button_y &&
                                     local_x >= bx + 2 && local_x <= bx + 158 &&
-                                    local_y >= by - 14 && local_y < by + 2)
+                                    local_y >= by - 40 && local_y < by + 2)
                                     title_lower_button_spill_region = 1;
                             }
                         }

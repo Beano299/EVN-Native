@@ -43,6 +43,7 @@
 #include "user32.h"
 #include "vfile.h"
 #include "vfs.h"
+#include "evn_blue.h"
 
 #define CE_R4 0x67101812u /* rt_image_timestamp of EV Nova.exe, Community Edition r4 */
 
@@ -588,6 +589,68 @@ static void each_rez(const char* guest_dir, void (*fn)(const char* path), int de
     }
     if (n > 0)
         vfs_list_free(e, n);
+}
+
+/* Generated button art is private runtime data, not a user-installed plug-in. */
+#define EVNB_ARCHIVE "EVN Blue Buttons.rez"
+static const int EVNB_PICT_IDS[] = { 7500, 7501, 7502, 7503, 7504, 7505, 7506, 7507, 7508 };
+static EvnbPict evnb_picts[sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]];
+static int evnb_found[sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]];
+
+static void evnb_collect_from(const char* path)
+{
+    static const unsigned char pict_type[4] = { 'P', 'I', 'C', 'T' };
+    for (size_t i = 0; i < sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]; ++i)
+    {
+        uint32_t size = 0;
+        unsigned char* raw = rez_get(path, pict_type, (int16_t)EVNB_PICT_IDS[i], &size);
+        if (!raw) continue;
+        size_t blue_size = 0;
+        unsigned char* blue = evnb_recolour_pict(raw, size, &blue_size);
+        free(raw);
+        if (!blue) continue;
+        free(evnb_picts[i].data);
+        evnb_picts[i].id = (int16_t)EVNB_PICT_IDS[i];
+        evnb_picts[i].data = blue;
+        evnb_picts[i].n = blue_size;
+        evnb_found[i] = 1;
+    }
+}
+
+static int evnb_generate_buttons(void)
+{
+    char path[1400];
+    int count = 0;
+    memset(evnb_picts, 0, sizeof evnb_picts);
+    memset(evnb_found, 0, sizeof evnb_found);
+    each_rez(g_files_guest, evnb_collect_from, 0);
+    for (size_t i = 0; i < sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]; ++i)
+        if (evnb_found[i]) ++count;
+    if (!count)
+    {
+        rt_log("[shell] blue button generator: no supported red PICT resources found\n");
+        return 0;
+    }
+    snprintf(path, sizeof path, "%s/Plugins/" EVNB_ARCHIVE, ed.dir);
+    EvnbPict items[sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]];
+    int at = 0;
+    for (size_t i = 0; i < sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]; ++i)
+        if (evnb_found[i]) items[at++] = evnb_picts[i];
+    int ok = evnb_write_rez(path, items, count);
+    for (size_t i = 0; i < sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]; ++i)
+        free(evnb_picts[i].data), evnb_picts[i].data = NULL;
+    rt_log("[shell] blue button generator: %d PICT resources %s (%s)\n", count, ok ? "written" : "failed", path);
+    return ok;
+}
+
+static int evnb_enhancement_saved(void)
+{
+    char path[1200];
+    snprintf(path, sizeof path, "%s/presentation.json", ed.dir);
+    char* data = read_file(path, NULL);
+    int enabled = json_bool(data, "enhanced_interface", 0);
+    free(data);
+    return enabled;
 }
 
 static const unsigned char T_COLR[4] = { 'c', 0x9A, 'l', 'r' }; /* cölr, in Mac Roman */
@@ -1350,7 +1413,7 @@ static void ed_scan_add(const char* d)
         return;
     for (const char* e; (e = vf_dir_next(dir)) && ed.navail < MAX_PLUG;)
     {
-        if (e[0] == '.')
+        if (e[0] == '.' || !strcasecmp(e, EVNB_ARCHIVE))
             continue;
         char p[1400];
         snprintf(p, sizeof p, "%s/%s", d, e);
@@ -1834,6 +1897,12 @@ static void ed_setup(const char* game_guest)
             for (int i = 0; i < ed.navail; ++i) /* a new TC edition: its own plug-ins, as CE loads them */
                 ed.chosen[i] = !strcmp(ed.src[i], ed.tc_plugins);
         ed_mount(g);
+        if (evnb_enhancement_saved() && evnb_generate_buttons())
+        {
+            char blue[1400];
+            snprintf(blue, sizeof blue, "%s/Plugins/" EVNB_ARCHIVE, ed.dir);
+            vfs_mount_entry(g, "zzz " EVNB_ARCHIVE, blue);
+        }
         snprintf(g_pilots_guest, sizeof g_pilots_guest, "%s\\Pilots", root);
         snprintf(g, sizeof g, "%s", g_pilots_guest);
         snprintf(d, sizeof d, "%s/Pilots", ed.dir);

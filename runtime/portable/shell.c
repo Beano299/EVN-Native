@@ -1003,6 +1003,12 @@ static void info_panel(int x, int y, int w, int h, int ring)
     frame(x, y, w, h, ring);
     if (!sh.presentation_enhanced || w <= R(12) || h <= R(24))
         return;
+    /* A continuous, high-contrast cyan/teal outline around every enhanced
+     * Settings, Controls and Plug-ins panel. */
+    fill(x, y, w, R(2), 0x20C9F5, 255);
+    fill(x, y + h - R(2), w, R(2), 0x0B7892, 255);
+    fill(x, y, R(2), h, 0x20C9F5, 255);
+    fill(x + w - R(2), y, R(2), h, 0x0B7892, 255);
     int inset = ring + 2;
     int left = x + inset, right = x + w - inset;
     int top = y + inset, bottom = y + h - inset;
@@ -1086,8 +1092,25 @@ static void button(int id, int x, int y, int w, int h, const char* label, int re
          * teal/cyan treatment only to the bottom launcher action-bar buttons. */
         int action_bar_button = id == W_SETTINGS || id == W_CONTROLS
             || id == W_PLUG_LOAD || id == W_PLUG_UNLOAD;
+        int modal_teal_button = id == W_CLOSE || id == W_OPT_MENU_MINUS
+            || id == W_OPT_MENU_PLUS;
         frame(x, y, w, h, 2);
-        if (action_bar_button)
+        if (modal_teal_button)
+        {
+            /* Close and menu-size +/- controls are solid cyan/teal, not
+             * merely outlined; preserve their existing hit boxes and labels. */
+            uint32_t base = down ? 0x08758D : hot ? 0x0BABC8 : 0x078BA8;
+            uint32_t edge = hot ? 0x62E8F7 : 0x20C9F5;
+            for (int j = 0; j < ih; ++j)
+            {
+                int pct = 118 - (j * 18 / (ih > 1 ? ih : 1));
+                fill(ix, iy + j, iw, 1, shade(base, pct), 255);
+            }
+            fill(ix + 2, iy, iw - 4, 1, edge, 255);
+            fill(ix + 2, iy + 1, iw - 4, 1, 0x16B7E2, 255);
+            fill(ix + 2, iy + ih - 1, iw - 4, 1, 0x06485C, 255);
+        }
+        else if (action_bar_button)
         {
             uint32_t base = down ? 0x08758D : hot ? 0x0BABC8 : 0x078BA8;
             uint32_t glow = down ? 0x109CB8 : hot ? 0x62E8F7 : 0x16B7E2;
@@ -1263,10 +1286,12 @@ static void checkbox_row(int id, int x, int y, int w, int h, const char* label, 
     if (hot)
         fill(x, y, w, h, sh.list_hi, sh.press == id ? 255 : 150);
     int bs = R(12), bx = x + R(8), by = y + (h - bs) / 2;
-    fill(bx, by, bs, bs, sh.dim, 255);
-    fill(bx + 1, by + 1, bs - 2, bs - 2, 0, 255);
+    uint32_t check_edge = sh.presentation_enhanced ? 0x20C9F5 : sh.dim;
+    uint32_t check_fill = sh.presentation_enhanced ? 0x0BABC8 : sh.menu1;
+    fill(bx, by, bs, bs, check_edge, 255);
+    fill(bx + 1, by + 1, bs - 2, bs - 2, sh.presentation_enhanced ? 0x061629 : 0, 255);
     if (on)
-        fill(bx + 3, by + 3, bs - 6, bs - 6, sh.menu1, 255);
+        fill(bx + 3, by + 3, bs - 6, bs - 6, check_fill, 255);
     TFont* f = tfont(sh.intf_font, R((float)sh.intf_font_sz), 0);
     TFont* s = tfont(sh.intf_font, R((float)sh.intf_sub_sz), 0);
     text_at(f, bx + bs + R(10), y + (h - f->ascent - f->descent) / 2, label, sh.list_text);

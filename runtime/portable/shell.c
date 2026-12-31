@@ -2301,7 +2301,7 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             }
             int apply = shaped && red * 4u >= (unsigned)(iw * ih);
             if (log_dialog)
-                rt_log("[evn-blue] layer %u DLOG %08x item %u at %d,%d %dx%d red=%u %s\\n",
+                rt_log("[evn-blue] layer %u DLOG %08x item %u at %d,%d %dx%d red=%u %s\n",
                     layer, dialog, i, l, t, iw, ih, red, apply ? "recoloured" : "left");
             if (!apply)
                 continue;

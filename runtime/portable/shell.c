@@ -2300,14 +2300,14 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             int iw = r - l, ih = b - t;
             int in_dialog = l >= left && t >= top_y && r <= right && b <= bottom &&
                 l >= 0 && t >= 0 && r <= w && b <= h;
-            int shaped = in_dialog && ih >= (int)(16.0f * sh.ui) &&
-                ih <= (int)(36.0f * sh.ui) && iw >= ih * 3 / 2;
+            int shaped = in_dialog && ih >= (int)(14.0f * sh.ui) &&
+                ih <= (int)(48.0f * sh.ui) && iw >= ih * 13 / 10;
             /* List selectors in Mission BBS, Outfitter and Shipyard are
              * wide, shallow DITL rows rather than push buttons. Keep this
              * test inside Nova's dialog item bounds so unrelated red art is
              * not recoloured. */
-            int selector = in_dialog && ih >= (int)(8.0f * sh.ui) &&
-                ih <= (int)(22.0f * sh.ui) && iw >= ih * 4;
+            int selector = in_dialog && ih >= (int)(7.0f * sh.ui) &&
+                ih <= (int)(36.0f * sh.ui) && iw >= ih * 3;
             unsigned red = 0;
             if (shaped || selector)
             {
@@ -2316,7 +2316,10 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                         red += (unsigned)enhanced_button_red(
                             sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)]);
             }
-            int apply = (shaped || selector) && red * 4u >= (unsigned)(iw * ih);
+            /* Rounded button ends and anti-aliased selector edges can leave most of
+             * the DITL rectangle transparent. A modest red-pixel threshold keeps
+             * the complete original silhouette, including both end caps. */
+            int apply = (shaped || selector) && red * 100u >= (unsigned)(iw * ih) * 8u;
             if (log_dialog)
                 rt_log("[evn-blue] layer %u DLOG %08x item %u at %d,%d %dx%d red=%u %s\n",
                     layer, dialog, i, l, t, iw, ih, red, apply ? "recoloured" : "left");
@@ -2334,10 +2337,12 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                     unsigned b0 = *pixel & 255u;
                     unsigned lum = (r0 * 3u + g0 * 5u + b0 * 2u) / 10u;
                     /* Cyan/teal face, coordinated with the Android action bar. */
-                    unsigned teal_g = lum * 3u / 4u + 35u;
-                    unsigned teal_b = lum * 4u / 5u + 45u;
-                    if (teal_g > 183u) teal_g = 183u;
-                    if (teal_b > 226u) teal_b = 226u;
+                    /* Bright original red is Nova's pressed/selected state: keep it
+                     * visibly lighter than the resting teal button. */
+                    unsigned teal_g = lum >= 145u ? lum * 3u / 4u + 55u : lum * 3u / 4u + 35u;
+                    unsigned teal_b = lum >= 145u ? lum * 4u / 5u + 65u : lum * 4u / 5u + 45u;
+                    if (teal_g > (lum >= 145u ? 205u : 183u)) teal_g = lum >= 145u ? 205u : 183u;
+                    if (teal_b > (lum >= 145u ? 242u : 226u)) teal_b = lum >= 145u ? 242u : 226u;
                     *pixel = ((lum / 10u) << 16) | (teal_g << 8) | teal_b;
                 }
         }
@@ -2452,7 +2457,7 @@ static void enhanced_title_subtitle(void)
         return;
 
     static const char label[] = "EVN NATIVE PROJECT";
-    TFont* font = tfont("DejaVu Sans", 14, 0);
+    TFont* font = tfont("DejaVu Sans", 20, 0);
     const int spacing = 4;
     int width = 0;
     for (const char* p = label; *p; ++p)
@@ -2588,8 +2593,8 @@ static void show(void)
                             for (int i = 0; i < 12; i += 2)
                             {
                                 int bx = sh.menu_btn[i], by = sh.menu_btn[i + 1];
-                                if (local_x >= bx - 16 && local_x <= bx + 160 &&
-                                    local_y >= by - 6 && local_y <= by + 68)
+                                if (local_x >= bx && local_x <= bx + 145 &&
+                                    local_y >= by + 2 && local_y <= by + 48)
                                 {
                                     title_button_region = 1;
                                     break;
@@ -2601,14 +2606,14 @@ static void show(void)
                         if (emblem_x * emblem_x + emblem_y * emblem_y < 86 * 86)
                             title_button_region = 0;
                         int title_pilot_text_region = title_menu_active &&
-                            sy >= (uint32_t)(title_art_y + 605) && sy <= (uint32_t)(title_art_y + 750) &&
-                            ((sx >= (uint32_t)(title_art_x + 300) && sx <= (uint32_t)(title_art_x + 440)) ||
-                             (sx >= (uint32_t)(title_art_x + 625) && sx <= (uint32_t)(title_art_x + 815)) ||
+                            sy >= (uint32_t)(title_art_y + 590) && sy <= (uint32_t)(title_art_y + 760) &&
+                            ((sx >= (uint32_t)(title_art_x + 280) && sx <= (uint32_t)(title_art_x + 455)) ||
+                             (sx >= (uint32_t)(title_art_x + 610) && sx <= (uint32_t)(title_art_x + 835)) ||
                              /* the small ship picture between the two text columns */
                              (sx >= (uint32_t)(title_art_x + 455) && sx <= (uint32_t)(title_art_x + 570) &&
                               sy >= (uint32_t)(title_art_y + 655) && sy <= (uint32_t)(title_art_y + 735)));
                         if (title_pilot_text_region &&
-                            red > green + 28u && red > blue + 32u && red > 48u)
+                            red > green + 14u && red > blue + 16u && red > 34u)
                         {
                             /* Pilot-detail lettering takes priority over button fills. */
                             game_pixel = 0x00FFFFFFu;

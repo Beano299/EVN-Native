@@ -2773,17 +2773,29 @@ static void show(void)
                         }
 
                         int title_button_region = 0;
+                        int title_lower_button_spill_region = 0;
                         if (title_menu_active)
+                        {
+                            int lowest_button_y = -32768;
+                            for (int i = 0; i < 12; i += 2)
+                                if (sh.menu_btn[i + 1] > lowest_button_y)
+                                    lowest_button_y = sh.menu_btn[i + 1];
                             for (int i = 0; i < 12; i += 2)
                             {
                                 int bx = sh.menu_btn[i], by = sh.menu_btn[i + 1];
                                 if (local_x >= bx + 2 && local_x <= bx + 158 &&
                                     local_y >= by + 2 && local_y <= by + 62)
-                                {
                                     title_button_region = 1;
-                                    break;
-                                }
+                                /* The New Pilot / Enter Ship row is the lowest title
+                                 * button row. Clear only cyan/teal bleed in the narrow
+                                 * strip immediately above those two buttons; do not
+                                 * change either button's bounds, pixels or hit area. */
+                                if (by == lowest_button_y &&
+                                    local_x >= bx + 2 && local_x <= bx + 158 &&
+                                    local_y >= by - 14 && local_y < by + 2)
+                                    title_lower_button_spill_region = 1;
                             }
+                        }
                         /* Leave the central emblem (circle) in its original colours. */
                         int emblem_x = (int)sx - (title_art_x + 512);
                         int emblem_y = (int)sy - (title_art_y + 512);
@@ -2854,8 +2866,11 @@ static void show(void)
                             (int)sx >= modal_x && (int)sx < modal_x + modal_w &&
                             (int)sy >= modal_y && (int)sy < modal_y + modal_h;
                         int title_background_cyan =
-                            green > red + 18u && blue > red + 18u &&
-                            green > 55u && blue > 75u &&
+                            ((green > red + 18u && blue > red + 18u &&
+                              green > 55u && blue > 75u) ||
+                             (title_lower_button_spill_region &&
+                              green > red + 8u && blue > red + 8u &&
+                              green > 45u && blue > 60u)) &&
                             !title_button_region && !title_pilot_ship_pixel &&
                             !title_modal_region;
                         if ((!title_background_cyan || title_action_bar_region) &&

@@ -1285,11 +1285,9 @@ static void modal_panel(void)
         plugins_panel();
         return;
     }
-    /* The navy/cyan Settings and Controls treatment is a title-screen
-     * presentation only. In-game panels retain their existing Nova styling. */
+    /* Settings and Controls use the selected presentation on both the
+     * title screen and in-game; the enhancement toggle remains authoritative. */
     int presentation_enabled = sh.presentation_enhanced;
-    if (sh.screen != SCR_MENU)
-        sh.presentation_enhanced = 0;
     modal_scale = 1.08f; /* slightly larger Settings and Controls, independent of game dialogs */
     int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
     int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 6 : 3;
@@ -1354,7 +1352,6 @@ static void modal_panel(void)
     int bw = R(96), bh = R(26);
     button(W_CLOSE, px + (pw - bw) / 2, py + ph - bh - R(14), bw, bh, "Close", 1);
     modal_scale = 1.0f;
-    sh.presentation_enhanced = presentation_enabled;
 }
 
 /* --- editions: each game's own plug-ins and pilots ------------------------------------------------

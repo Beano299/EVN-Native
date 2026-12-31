@@ -2666,6 +2666,21 @@ static void show(void)
                             ((glow / 2u) << 16) | ((glow / 2u) << 8) | (glow / 2u + 4u);
                 }
 
+                /* The title-screen cyan-spill cleanup below must not treat the
+                 * active shell dialog as background artwork. Capture the modal's
+                 * composed-canvas bounds once, then preserve every pixel inside it. */
+                int modal_x = 0, modal_y = 0, modal_w = 0, modal_h = 0;
+                if (sh.modal != M_NONE)
+                    for (int i = 0; i < sh.nwid; ++i)
+                        if (sh.wid[i].id == W_MODAL)
+                        {
+                            modal_x = sh.wid[i].x;
+                            modal_y = sh.wid[i].y;
+                            modal_w = sh.wid[i].w;
+                            modal_h = sh.wid[i].h;
+                            break;
+                        }
+
                 /* Fill the landscape display with the title menu so its options are
                  * readable on handheld screens. Keep non-title splash screens aspect-fitted. */
                 int dw = (int)sw, dh = (int)shh, dx = 0, dy = 0;
@@ -2835,10 +2850,14 @@ static void show(void)
                          * canvas, so it must not exempt a whole rectangle of bitmap
                          * background from spill removal. Protect only actual cyan
                          * title-button and pilot-ship pixels. */
+                        int title_modal_region = modal_w > 0 &&
+                            (int)sx >= modal_x && (int)sx < modal_x + modal_w &&
+                            (int)sy >= modal_y && (int)sy < modal_y + modal_h;
                         int title_background_cyan =
                             green > red + 18u && blue > red + 18u &&
                             green > 55u && blue > 75u &&
-                            !title_button_region && !title_pilot_ship_pixel;
+                            !title_button_region && !title_pilot_ship_pixel &&
+                            !title_modal_region;
                         if ((!title_background_cyan || title_action_bar_region) &&
                             (red > 12u || green > 12u || blue > 27u))
                             menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] = game_pixel;

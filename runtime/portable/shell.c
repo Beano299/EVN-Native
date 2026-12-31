@@ -2869,6 +2869,9 @@ static float read_ui_scale(const char* game_guest)
  * to it in pe.c, as CE's renderer does not apply ui_scale to it. */
 float shell_game_menu_scale(void) { return sh.on && sh.ui >= 0.5f ? sh.ui : 1.0f; }
 
+/* Keep the status bar and side panels at the device scale, independent of menu zoom. */
+float shell_hud_scale(void) { return sh.on && sh.shell_ui >= 0.5f ? sh.shell_ui : 1.0f; }
+
 /* CE has already laid out the DLOG/DITL at ui_scale: nothing left to resize. */
 float shell_game_menu_geometry_scale(void) { return 1.0f; }
 

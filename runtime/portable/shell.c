@@ -1082,23 +1082,41 @@ static void button(int id, int x, int y, int w, int h, const char* label, int re
     int ix = x + 3, iy = y + 3, iw = w - 6, ih = h - 6;
     if (sh.presentation_enhanced)
     {
-        /* Original EVN-Native blue button: metallic frame, deep-blue face,
-         * cyan top edge and distinct hover/pressed fills. No external art. */
+        /* Keep the six title-screen buttons unchanged. Apply the brighter
+         * teal/cyan treatment only to the bottom launcher action-bar buttons. */
+        int action_bar_button = id == W_SETTINGS || id == W_CONTROLS
+            || id == W_PLUG_LOAD || id == W_PLUG_UNLOAD;
         frame(x, y, w, h, 2);
-        /* A brighter, more fully filled cyan-blue face: the previous navy
-         * gradient looked almost uncoloured on handheld LCDs. Keep a clear
-         * state change for hover/press, with a luminous top edge and deep
-         * lower bevel in the White Dwarf-inspired profile. */
-        uint32_t base = down ? 0x0876A5 : hot ? 0x0B9BCB : 0x0877A9;
-        uint32_t glow = down ? 0x20B9E4 : hot ? 0x62E1FF : 0x35CFF7;
-        for (int j = 0; j < ih; ++j)
+        if (action_bar_button)
         {
-            int pct = 112 - (j * 24 / (ih > 1 ? ih : 1));
-            fill(ix, iy + j, iw, 1, shade(base, pct), 255);
+            uint32_t base = down ? 0x08758D : hot ? 0x0BABC8 : 0x078BA8;
+            uint32_t glow = down ? 0x109CB8 : hot ? 0x62E8F7 : 0x16B7E2;
+            for (int j = 0; j < ih; ++j)
+            {
+                int pct = 112 - (j * 20 / (ih > 1 ? ih : 1));
+                fill(ix, iy + j, iw, 1, shade(base, pct), 255);
+            }
+            fill(ix + 2, iy, iw - 4, 1, glow, down ? 210 : 245);
+            fill(ix + 2, iy + 1, iw - 4, 1, 0x12A5C6, hot ? 225 : 205);
+            fill(ix + 2, iy + ih - 1, iw - 4, 1, 0x06485C, 235);
+            fill(x + 1, y + 1, w - 2, 1, 0x16B7E2, 230);
+            fill(x + 1, y + h - 2, w - 2, 1, 0x0B7892, 230);
         }
-        fill(ix + 2, iy, iw - 4, 1, glow, down ? 190 : 235);
-        fill(ix + 2, iy + 1, iw - 4, 1, 0x169BC8, hot ? 210 : 175);
-        fill(ix + 2, iy + ih - 1, iw - 4, 1, 0x04334F, 235);
+        else
+        {
+            /* Original blue treatment for every other enhanced button,
+             * including all six locked title-screen buttons. */
+            uint32_t base = down ? 0x0876A5 : hot ? 0x0B9BCB : 0x0877A9;
+            uint32_t glow = down ? 0x20B9E4 : hot ? 0x62E1FF : 0x35CFF7;
+            for (int j = 0; j < ih; ++j)
+            {
+                int pct = 112 - (j * 24 / (ih > 1 ? ih : 1));
+                fill(ix, iy + j, iw, 1, shade(base, pct), 255);
+            }
+            fill(ix + 2, iy, iw - 4, 1, glow, down ? 190 : 235);
+            fill(ix + 2, iy + 1, iw - 4, 1, 0x169BC8, hot ? 210 : 175);
+            fill(ix + 2, iy + ih - 1, iw - 4, 1, 0x04334F, 235);
+        }
     }
     else
     {

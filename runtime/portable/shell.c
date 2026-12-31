@@ -692,9 +692,20 @@ static uint32_t enhanced_strip_pixel(uint32_t p)
     if (!sh.presentation_enhanced)
         return p;
     unsigned r = (p >> 16) & 255u, g = (p >> 8) & 255u, b = p & 255u;
-    if (r > 28u && r < 176u && r > g + 18u && r > b + 20u)
+    if (r > 28u && r > g + 18u && r > b + 20u)
     {
         unsigned lum = (r * 3u + g * 5u + b * 2u) / 10u;
+        if (r >= 176u)
+        {
+            /* Bright red radar/ship target marks become a clearer, luminous
+             * cyan-teal. Preserve their original brightness hierarchy. */
+            unsigned nr = lum / 12u;
+            unsigned ng = lum * 3u / 4u + 48u;
+            unsigned nb = lum * 4u / 5u + 64u;
+            if (ng > 220u) ng = 220u;
+            if (nb > 248u) nb = 248u;
+            return (nr << 16) | (ng << 8) | nb;
+        }
         unsigned nr = lum / 9u, ng = lum / 2u, nb = lum < 150u ? lum + 65u : 215u;
         return (nr << 16) | (ng << 8) | nb;
     }

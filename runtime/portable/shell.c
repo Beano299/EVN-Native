@@ -2685,11 +2685,14 @@ static void show(void)
                          * columns visible below the emblem. The central ship graphic and
                          * curved red frame sit outside these bounds and remain untouched. */
                         int title_pilot_text_region =
-                            local_y >= 610 && local_y <= 745 &&
-                            ((local_x >= 295 && local_x <= 435) ||
-                             (local_x >= 610 && local_x <= 800));
+                            local_y >= 620 && local_y <= 735 &&
+                            ((local_x >= 315 && local_x <= 425) ||
+                             (local_x >= 625 && local_x <= 755));
+                        /* Only recolour saturated red glyph pixels. The previous
+                         * permissive test also caught red highlights on the curved
+                         * frame, creating the white patches around pilot details. */
                         if (title_pilot_text_region &&
-                            red > 10u && red > green + 2u && red > blue + 2u)
+                            red > 36u && red > green + 18u && red > blue + 18u)
                         {
                             game_pixel = 0x00FFFFFFu;
                             red = green = blue = 255u;
@@ -2705,13 +2708,15 @@ static void show(void)
                         if (title_menu_active && title_pilot_ship_region &&
                             red > 18u && red > green + 5u && red > blue + 5u)
                         {
-                            unsigned lum = (red * 3u + green * 5u + blue * 2u) / 10u;
-                            unsigned teal_g = lum >= 145u ? lum * 3u / 4u + 55u : lum * 3u / 4u + 35u;
-                            unsigned teal_b = lum >= 145u ? lum * 4u / 5u + 65u : lum * 4u / 5u + 45u;
-                            if (teal_g > (lum >= 145u ? 205u : 183u)) teal_g = lum >= 145u ? 205u : 183u;
-                            if (teal_b > (lum >= 145u ? 242u : 226u)) teal_b = lum >= 145u ? 242u : 226u;
-                            game_pixel = ((lum / 10u) << 16) | (teal_g << 8) | teal_b;
-                            red = (lum / 10u); green = teal_g; blue = teal_b;
+                            /* Use the exact same transform as the six locked
+                             * title buttons so the ship artwork matches their cyan. */
+                            unsigned br = red / 14u;
+                            unsigned bg = red / 2u + 48u;
+                            unsigned bb = red * 3u / 4u + 70u;
+                            if (bg > 205u) bg = 205u;
+                            if (bb > 250u) bb = 250u;
+                            game_pixel = (br << 16) | (bg << 8) | bb;
+                            red = br; green = bg; blue = bb;
                         }
 
                         if (title_button_region &&
@@ -2728,10 +2733,19 @@ static void show(void)
                             red = br; green = bg; blue = bb;
                         }
 
-                        /* Treat very dark blue/cyan background pixels as transparent
-                         * too; the previous blue-channel threshold copied their tint
-                         * over the clean navy starfield and caused the visible spill. */
-                        if (red > 12u || green > 12u || blue > 27u)
+                        /* Remove stray cyan/teal pixels from the title-art background.
+                         * Preserve the approved button faces, the pilot ship, and the
+                         * EVN subtitle; strong cyan elsewhere is background spill. */
+                        int title_subtitle_region =
+                            local_y >= 340 && local_y <= 390 &&
+                            local_x >= 300 && local_x <= 725;
+                        int title_background_cyan =
+                            green > red + 18u && blue > red + 18u &&
+                            green > 55u && blue > 75u &&
+                            !title_button_region && !title_pilot_ship_region &&
+                            !title_subtitle_region;
+                        if (!title_background_cyan &&
+                            (red > 12u || green > 12u || blue > 27u))
                             menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] = game_pixel;
                     }
                 }

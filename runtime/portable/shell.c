@@ -2200,7 +2200,8 @@ static int frame_x(void) { return sh.screen == SCR_PLAY && sh.side ? panel_w() :
 static int enhanced_button_red(uint32_t p)
 {
     unsigned r = (p >> 16) & 255u, g = (p >> 8) & 255u, b = p & 255u;
-    return r > 28u && r > g + 18u && r > b + 20u;
+    /* Include anti-aliased edges and the darker red selector shades. */
+    return r > 20u && r > g + 7u && r > b + 7u;
 }
 
 static void enhanced_dialog_buttons(int fx, int w, int h)
@@ -2301,14 +2302,13 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             int iw = r - l, ih = b - t;
             int in_dialog = l >= left && t >= top_y && r <= right && b <= bottom &&
                 l >= 0 && t >= 0 && r <= w && b <= h;
-            int shaped = in_dialog && ih >= (int)(14.0f * sh.ui) &&
-                ih <= (int)(48.0f * sh.ui) && iw >= ih * 13 / 10;
-            /* List selectors in Mission BBS, Outfitter and Shipyard are
-             * wide, shallow DITL rows rather than push buttons. Keep this
-             * test inside Nova's dialog item bounds so unrelated red art is
-             * not recoloured. */
-            int selector = in_dialog && ih >= (int)(7.0f * sh.ui) &&
-                ih <= (int)(36.0f * sh.ui) && iw >= ih * 3;
+            int shaped = in_dialog && ih >= (int)(10.0f * sh.ui) &&
+                ih <= (int)(64.0f * sh.ui) && iw >= ih;
+            /* List selectors/highlights in Mission BBS, Outfitter, Shipyard
+             * and Info are DITL rows. Scan every real DITL rectangle rather
+             * than relying on a narrow set of button aspect ratios. */
+            int selector = in_dialog && ih >= (int)(5.0f * sh.ui) &&
+                ih <= (int)(72.0f * sh.ui) && iw >= (int)(18.0f * sh.ui);
             unsigned red = 0;
             if (shaped || selector)
             {
@@ -2317,10 +2317,10 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                         red += (unsigned)enhanced_button_red(
                             sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)]);
             }
-            /* Rounded button ends and anti-aliased selector edges can leave most of
-             * the DITL rectangle transparent. A modest red-pixel threshold keeps
-             * the complete original silhouette, including both end caps. */
-            int apply = (shaped || selector) && red * 100u >= (unsigned)(iw * ih) * 8u;
+            /* A few coloured pixels are enough to identify a selector: Nova
+             * draws the highlight as a thin border/stripe inside the item. */
+            int apply = (shaped || selector) && red >= 3u &&
+                red * 100u >= (unsigned)(iw * ih) * 2u;
             if (log_dialog)
                 rt_log("[evn-blue] layer %u DLOG %08x item %u at %d,%d %dx%d red=%u %s\n",
                     layer, dialog, i, l, t, iw, ih, red, apply ? "recoloured" : "left");
@@ -2459,6 +2459,13 @@ static void enhanced_title_subtitle(void)
 
     static const char label[] = "EVN NATIVE PROJECT";
     TFont* font = tfont("DejaVu Sans", 20, 0);
+    /* A slow, smooth breathing pulse, similar to the Nova wordmark glow. */
+    float phase = (float)(SDL_GetTicks() % 2600u) / 2600.0f;
+    float pulse = 0.5f - 0.5f * cosf(phase * 6.28318530718f);
+    unsigned face = 172u + (unsigned)(pulse * 83.0f);
+    unsigned halo = 72u + (unsigned)(pulse * 100.0f);
+    uint32_t face_colour = (face << 16) | (face << 8) | 255u;
+    uint32_t halo_colour = (12u << 16) | (halo << 8) | 255u;
     const int spacing = 4;
     int width = 0;
     for (const char* p = label; *p; ++p)
@@ -2473,12 +2480,12 @@ static void enhanced_title_subtitle(void)
     for (const char* p = label; *p; ++p)
     {
         char glyph[2] = { *p, 0 };
-        /* A restrained teal halo, then a crisp pale-cyan face. */
-        text_at(font, x - 1, y, glyph, 0x087FA5);
-        text_at(font, x + 1, y, glyph, 0x087FA5);
-        text_at(font, x, y - 1, glyph, 0x087FA5);
-        text_at(font, x, y + 1, glyph, 0x087FA5);
-        text_at(font, x, y, glyph, 0x72E8FF);
+        /* Pulse the teal halo and pale-cyan face together. */
+        text_at(font, x - 1, y, glyph, halo_colour);
+        text_at(font, x + 1, y, glyph, halo_colour);
+        text_at(font, x, y - 1, glyph, halo_colour);
+        text_at(font, x, y + 1, glyph, halo_colour);
+        text_at(font, x, y, glyph, face_colour);
         x += tglyph(font, (unsigned char)*p)->adv + spacing;
     }
 }
@@ -2519,9 +2526,11 @@ static void show(void)
                     /* Muted midnight-navy backdrop with restrained blue saturation;
                      * the title artwork and stars remain the visual focus. */
                     unsigned t = (unsigned)((uint64_t)y * 255u / (shh > 1u ? shh - 1u : 1u));
-                    unsigned red = 3u + t * 4u / 255u;
-                    unsigned green = 10u + t * 10u / 255u;
-                    unsigned blue = 20u + t * 19u / 255u;
+                    /* Restore a clearly visible midnight-blue field rather
+                     * than letting the letterbox area collapse to near-black. */
+                    unsigned red = 5u + t * 10u / 255u;
+                    unsigned green = 17u + t * 24u / 255u;
+                    unsigned blue = 35u + t * 45u / 255u;
                     uint32_t pixel = (red << 16) | (green << 8) | blue;
                     for (uint32_t x = 0; x < sw; ++x)
                         menu_backdrop[(size_t)y * sw + x] = pixel;
@@ -2594,8 +2603,8 @@ static void show(void)
                             for (int i = 0; i < 12; i += 2)
                             {
                                 int bx = sh.menu_btn[i], by = sh.menu_btn[i + 1];
-                                if (local_x >= bx && local_x <= bx + 145 &&
-                                    local_y >= by + 2 && local_y <= by + 48)
+                                if (local_x >= bx - 5 && local_x <= bx + 162 &&
+                                    local_y >= by - 5 && local_y <= by + 58)
                                 {
                                     title_button_region = 1;
                                     break;
@@ -2621,14 +2630,15 @@ static void show(void)
                             red = green = blue = 255u;
                         }
                         else if (title_button_region &&
-                            red > green + 18u && red > blue + 22u && red > 24u)
+                            red > 20u && red > green + 7u && red > blue + 7u)
                         {
-                            /* Recolour only the six individual button regions. */
-                            unsigned br = red / 12u;
-                            unsigned bg = red / 2u + 42u;
-                            unsigned bb = red + 55u;
-                            if (bg > 190u) bg = 190u;
-                            if (bb > 245u) bb = 245u;
+                            /* Recolour the complete red button face, including
+                             * dark edge bands and anti-aliased red end caps. */
+                            unsigned br = red / 14u;
+                            unsigned bg = red / 2u + 48u;
+                            unsigned bb = red * 3u / 4u + 70u;
+                            if (bg > 205u) bg = 205u;
+                            if (bb > 250u) bb = 250u;
                             game_pixel = (br << 16) | (bg << 8) | bb;
                             red = br; green = bg; blue = bb;
                         }

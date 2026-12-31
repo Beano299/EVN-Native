@@ -2204,6 +2204,36 @@ static int enhanced_button_red(uint32_t p)
     return r > 20u && r > g + 7u && r > b + 7u;
 }
 
+/* EV Nova CE r4 DLOG/DITL resources from Nova.rez:
+ * 1002 Outfit, 1004 Shipyard, 1005 Shipyard Info, 1006 Mission Select,
+ * 1012 Mission Info, 1016 Single Mission and 1017 Player Info.
+ * The live DialogRecord doesn't expose its resource ID at a documented
+ * offset, so identify these fixed-size Nova windows by their DLOG bounds.
+ * Width/height ratios tolerate UI scaling without matching unrelated dialogs. */
+static int enhanced_nova_dialog_id(int width, int height)
+{
+    static const struct { int id, w, h; } profiles[] = {
+        { 1002, 765, 321 }, { 1004, 765, 323 },
+        { 1005, 250, 285 }, { 1006, 510, 201 },
+        { 1012, 471, 155 }, { 1016, 441, 317 },
+        { 1017, 413, 227 },
+    };
+    if (width <= 0 || height <= 0)
+        return 0;
+    int best_id = 0;
+    float best_error = 1.0f;
+    for (unsigned i = 0; i < sizeof profiles / sizeof profiles[0]; ++i)
+    {
+        float sx = (float)width / (float)profiles[i].w;
+        float sy = (float)height / (float)profiles[i].h;
+        float scale = (sx + sy) * 0.5f;
+        float error = fabsf(sx - sy) / (scale > 0.01f ? scale : 1.0f);
+        if (scale >= 0.5f && scale <= 2.5f && error < best_error)
+            best_error = error, best_id = profiles[i].id;
+    }
+    return best_error <= 0.055f ? best_id : 0;
+}
+
 static void enhanced_dialog_buttons(int fx, int w, int h)
 {
     static uint32_t dialog_stack[32];
@@ -2285,11 +2315,24 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             left < 0 || top_y < 0 || right > w || bottom > h)
             continue;
 
+        int resource_id = enhanced_nova_dialog_id(right - left, bottom - top_y);
+        /* Only process Nova dialogs whose interface highlights are in scope. */
+        if (!resource_id)
+            continue;
+
         int log_dialog = dialog != last_logged_dialog && logged_dialogs < 40u;
         if (log_dialog)
         {
             last_logged_dialog = dialog;
             ++logged_dialogs;
+            rt_log("[evn-blue] Nova DLOG/DITL resource %d (%s), %u items, bounds %dx%d\n",
+                resource_id, resource_id == 1002 ? "Outfitter" :
+                resource_id == 1004 ? "Shipyard" :
+                resource_id == 1005 ? "Shipyard Info" :
+                resource_id == 1006 ? "Mission BBS" :
+                resource_id == 1012 ? "Mission Info" :
+                resource_id == 1016 ? "Single Mission" : "Player Info",
+                item_count, right - left, bottom - top_y);
         }
 
         for (uint32_t i = 0; i < item_count; ++i)
@@ -2322,8 +2365,8 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             int apply = (shaped || selector) && red >= 3u &&
                 red * 100u >= (unsigned)(iw * ih) * 2u;
             if (log_dialog)
-                rt_log("[evn-blue] layer %u DLOG %08x item %u at %d,%d %dx%d red=%u %s\n",
-                    layer, dialog, i, l, t, iw, ih, red, apply ? "recoloured" : "left");
+                rt_log("[evn-blue] DLOG %d item %u at %d,%d %dx%d red=%u %s\n",
+                    resource_id, i, l, t, iw, ih, red, apply ? "recoloured" : "left");
             if (!apply)
                 continue;
 
@@ -2526,11 +2569,10 @@ static void show(void)
                     /* Muted midnight-navy backdrop with restrained blue saturation;
                      * the title artwork and stars remain the visual focus. */
                     unsigned t = (unsigned)((uint64_t)y * 255u / (shh > 1u ? shh - 1u : 1u));
-                    /* Restore a clearly visible midnight-blue field rather
-                     * than letting the letterbox area collapse to near-black. */
-                    unsigned red = 5u + t * 10u / 255u;
-                    unsigned green = 17u + t * 24u / 255u;
-                    unsigned blue = 35u + t * 45u / 255u;
+                    /* Restore the original EVN enhancement-default gradient. */
+                    unsigned red = 3u + t * 4u / 255u;
+                    unsigned green = 10u + t * 10u / 255u;
+                    unsigned blue = 20u + t * 19u / 255u;
                     uint32_t pixel = (red << 16) | (green << 8) | blue;
                     for (uint32_t x = 0; x < sw; ++x)
                         menu_backdrop[(size_t)y * sw + x] = pixel;
@@ -2604,7 +2646,7 @@ static void show(void)
                             {
                                 int bx = sh.menu_btn[i], by = sh.menu_btn[i + 1];
                                 if (local_x >= bx - 5 && local_x <= bx + 162 &&
-                                    local_y >= by - 5 && local_y <= by + 58)
+                                    local_y >= by + 2 && local_y <= by + 58)
                                 {
                                     title_button_region = 1;
                                     break;

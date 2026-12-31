@@ -2940,7 +2940,7 @@ public final class ImportActivity extends Activity {
         IntroSplashView(android.content.Context context){
             super(context);
             Bitmap loaded=null;
-            try(InputStream in=getAssets().open("launcher/evn_native_project_intro.webp")){
+            // Approved static artwork is bundled in launcher assets at 16:9.\n            try(InputStream in=getAssets().open("launcher/evn_native_project_intro.webp")){
                 loaded=BitmapFactory.decodeStream(in);
             }catch(Exception ignored){}
             background=loaded;

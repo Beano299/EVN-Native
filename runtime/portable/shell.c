@@ -2311,8 +2311,10 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
         int right = (int16_t)rd32(dialog + 0x12u);
         uint32_t item_count = rd32(dialog + 0x1Cu);
         uint32_t items = rd32(dialog + 0x2Cu);
-        if (!items || item_count > 256u || right <= left || bottom <= top_y ||
-            left < 0 || top_y < 0 || right > w || bottom > h)
+        /* Some Nova DLOG templates (notably Mission Select 1006) have
+         * negative left/top origins. Validate each translated DITL item below
+         * instead of rejecting the whole dialog for its template origin. */
+        if (!items || item_count > 256u || right <= left || bottom <= top_y)
             continue;
 
         int resource_id = enhanced_nova_dialog_id(right - left, bottom - top_y);

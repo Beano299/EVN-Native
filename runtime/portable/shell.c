@@ -2259,8 +2259,12 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                 unsigned g0 = (*pixel >> 8) & 255u;
                 unsigned b0 = *pixel & 255u;
                 unsigned lum = (r0 * 3u + g0 * 5u + b0 * 2u) / 10u;
-                unsigned blue = lum < 150u ? lum + 65u : 215u;
-                *pixel = ((lum / 9u) << 16) | ((lum / 2u) << 8) | blue;
+                /* Cyan/teal face, coordinated with the Android action bar. */
+                unsigned teal_g = lum * 3u / 4u + 35u;
+                unsigned teal_b = lum * 4u / 5u + 45u;
+                if (teal_g > 183u) teal_g = 183u;
+                if (teal_b > 226u) teal_b = 226u;
+                *pixel = ((lum / 10u) << 16) | (teal_g << 8) | teal_b;
             }
     }
 }

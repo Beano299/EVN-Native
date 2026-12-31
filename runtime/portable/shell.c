@@ -2287,19 +2287,25 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             int b = top_y + (int16_t)rd32(item + 0x18u);
             int r = left + (int16_t)rd32(item + 0x1Au);
             int iw = r - l, ih = b - t;
-            int shaped = ih >= (int)(16.0f * sh.ui) &&
-                ih <= (int)(36.0f * sh.ui) && iw >= ih * 3 / 2 &&
-                l >= left && t >= top_y && r <= right && b <= bottom &&
+            int in_dialog = l >= left && t >= top_y && r <= right && b <= bottom &&
                 l >= 0 && t >= 0 && r <= w && b <= h;
+            int shaped = in_dialog && ih >= (int)(16.0f * sh.ui) &&
+                ih <= (int)(36.0f * sh.ui) && iw >= ih * 3 / 2;
+            /* List selectors in Mission BBS, Outfitter and Shipyard are
+             * wide, shallow DITL rows rather than push buttons. Keep this
+             * test inside Nova's dialog item bounds so unrelated red art is
+             * not recoloured. */
+            int selector = in_dialog && ih >= (int)(8.0f * sh.ui) &&
+                ih <= (int)(22.0f * sh.ui) && iw >= ih * 4;
             unsigned red = 0;
-            if (shaped)
+            if (shaped || selector)
             {
                 for (int y = t; y < b; ++y)
                     for (int x = l; x < r; ++x)
                         red += (unsigned)enhanced_button_red(
                             sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)]);
             }
-            int apply = shaped && red * 4u >= (unsigned)(iw * ih);
+            int apply = (shaped || selector) && red * 4u >= (unsigned)(iw * ih);
             if (log_dialog)
                 rt_log("[evn-blue] layer %u DLOG %08x item %u at %d,%d %dx%d red=%u %s\n",
                     layer, dialog, i, l, t, iw, ih, red, apply ? "recoloured" : "left");

@@ -2242,7 +2242,7 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
     static unsigned logged_dialogs;
     static uint32_t last_logged_dialog;
 
-    if (!sh.presentation_enhanced || w <= 0 || h <= 0 || fx < 0 ||
+    if (w <= 0 || h <= 0 || fx < 0 ||
         fx > sh.cw || w > sh.cw - fx)
         return;
 
@@ -2363,21 +2363,25 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
              * than relying on a narrow set of button aspect ratios. */
             int selector = in_dialog && ih >= (int)(5.0f * sh.ui) &&
                 ih <= (int)(72.0f * sh.ui) && iw >= (int)(18.0f * sh.ui);
-            unsigned red = 0;
+            unsigned red = 0, cyan = 0;
             if (shaped || selector)
             {
                 for (int y = t; y < b; ++y)
                     for (int x = l; x < r; ++x)
-                        red += (unsigned)enhanced_button_red(
-                            sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)]);
+                    {
+                        uint32_t p = sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)];
+                        unsigned pr = (p >> 16) & 255u, pg = (p >> 8) & 255u, pb = p & 255u;
+                        red += (unsigned)enhanced_button_red(p);
+                        cyan += (unsigned)(pg > pr + 18u && pb > pr + 18u && pg > 45u && pb > 55u);
+                    }
             }
-            /* A few coloured pixels are enough to identify a selector: Nova
-             * draws the highlight as a thin border/stripe inside the item. */
-            int apply = (shaped || selector) && red >= 3u &&
-                red * 1000u >= (unsigned)(iw * ih) * 5u;
+            unsigned colour_count = sh.presentation_enhanced ? red : cyan;
+            int apply = (shaped || selector) && colour_count >= 3u &&
+                colour_count * 1000u >= (unsigned)(iw * ih) * 5u;
             if (log_dialog)
-                rt_log("[evn-blue] DLOG %d item %u at %d,%d %dx%d red=%u %s\n",
-                    resource_id, i, l, t, iw, ih, red, apply ? "recoloured" : "left");
+                rt_log("[evn-blue] DLOG %d item %u at %d,%d %dx%d red=%u cyan=%u %s\\n",
+                    resource_id, i, l, t, iw, ih, red, cyan,
+                    apply ? (sh.presentation_enhanced ? "enhanced" : "restored") : "left");
             if (!apply)
                 continue;
 
@@ -2385,20 +2389,28 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                 for (int x = l; x < r; ++x)
                 {
                     uint32_t* pixel = &sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)];
-                    if (!enhanced_button_red(*pixel))
-                        continue;
                     unsigned r0 = (*pixel >> 16) & 255u;
                     unsigned g0 = (*pixel >> 8) & 255u;
                     unsigned b0 = *pixel & 255u;
-                    unsigned lum = (r0 * 3u + g0 * 5u + b0 * 2u) / 10u;
-                    /* Cyan/teal face, coordinated with the Android action bar. */
-                    /* Bright original red is Nova's pressed/selected state: keep it
-                     * visibly lighter than the resting teal button. */
-                    unsigned teal_g = lum >= 145u ? lum * 3u / 4u + 55u : lum * 3u / 4u + 35u;
-                    unsigned teal_b = lum >= 145u ? lum * 4u / 5u + 65u : lum * 4u / 5u + 45u;
-                    if (teal_g > (lum >= 145u ? 205u : 183u)) teal_g = lum >= 145u ? 205u : 183u;
-                    if (teal_b > (lum >= 145u ? 242u : 226u)) teal_b = lum >= 145u ? 242u : 226u;
-                    *pixel = ((lum / 10u) << 16) | (teal_g << 8) | teal_b;
+                    if (sh.presentation_enhanced)
+                    {
+                        if (!enhanced_button_red(*pixel))
+                            continue;
+                        unsigned lum = (r0 * 3u + g0 * 5u + b0 * 2u) / 10u;
+                        unsigned teal_g = lum >= 145u ? lum * 3u / 4u + 55u : lum * 3u / 4u + 35u;
+                        unsigned teal_b = lum >= 145u ? lum * 4u / 5u + 65u : lum * 4u / 5u + 45u;
+                        if (teal_g > (lum >= 145u ? 205u : 183u)) teal_g = lum >= 145u ? 205u : 183u;
+                        if (teal_b > (lum >= 145u ? 242u : 226u)) teal_b = lum >= 145u ? 242u : 226u;
+                        *pixel = ((lum / 10u) << 16) | (teal_g << 8) | teal_b;
+                    }
+                    else if (g0 > r0 + 18u && b0 > r0 + 18u && g0 > 45u && b0 > 55u)
+                    {
+                        /* Restore cached cyan/teal selector fills to Nova red.
+                         * White lettering is excluded by the channel comparison. */
+                        unsigned lum = (g0 * 5u + b0 * 5u) / 10u;
+                        unsigned red_back = lum > 235u ? 235u : lum;
+                        *pixel = (red_back << 16) | ((red_back / 9u) << 8) | (red_back / 12u);
+                    }
                 }
         }
     }

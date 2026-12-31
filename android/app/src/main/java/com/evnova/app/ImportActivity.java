@@ -2931,7 +2931,7 @@ public final class ImportActivity extends Activity {
         // Keep this launcher underneath the game so Return to Launcher can come back here.
     }
 
-    /** Cinematic branded opening shown before the existing universe launcher. */
+    /** Static approved EVN-Native artwork shown before the existing universe launcher. */
     private final class IntroSplashView extends View {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         private final long started=System.currentTimeMillis();
@@ -2940,7 +2940,7 @@ public final class ImportActivity extends Activity {
         IntroSplashView(android.content.Context context){
             super(context);
             Bitmap loaded=null;
-            try(InputStream in=getAssets().open("launcher/left_space_scene.webp")){
+            try(InputStream in=getAssets().open("launcher/evn_native_project_intro.webp")){
                 loaded=BitmapFactory.decodeStream(in);
             }catch(Exception ignored){}
             background=loaded;
@@ -2951,62 +2951,44 @@ public final class ImportActivity extends Activity {
             });
         }
 
-        private void centeredText(Canvas c,String value,float x,float y,float size,int color,
-                                  Typeface typeface,float tracking){
-            p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(color);
-            p.setTextSize(size);p.setTypeface(typeface);p.setTextAlign(Paint.Align.CENTER);
-            p.setLetterSpacing(tracking);p.clearShadowLayer();
-            c.drawText(value,x,y,p);
-        }
-
         @Override protected void onDraw(Canvas canvas){
             super.onDraw(canvas);
             if(getWidth()==0||getHeight()==0)return;
-            float scale=Math.max(getWidth()/1600f,getHeight()/900f);
-            canvas.save();canvas.scale(scale,scale);
-            canvas.translate((getWidth()/scale-1600f)/2f,(getHeight()/scale-900f)/2f);
+            canvas.drawColor(0xFF020817);
             if(background!=null){
-                canvas.drawBitmap(background,null,new android.graphics.Rect(0,0,1600,900),p);
-            }else{
-                p.setShader(new android.graphics.LinearGradient(0,0,0,900,
-                    new int[]{0xFF020817,0xFF06152B,0xFF020713},null,android.graphics.Shader.TileMode.CLAMP));
-                canvas.drawRect(0,0,1600,900,p);p.setShader(null);
+                float scale=Math.min(getWidth()/(float)background.getWidth(),
+                                     getHeight()/(float)background.getHeight());
+                float w=background.getWidth()*scale,h=background.getHeight()*scale;
+                float left=(getWidth()-w)/2f,top=(getHeight()-h)/2f;
+                canvas.drawBitmap(background,null,
+                    new android.graphics.RectF(left,top,left+w,top+h),p);
             }
-            p.setShader(new android.graphics.LinearGradient(0,0,0,900,
-                new int[]{0x66010818,0x18010818,0x55010818},null,android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawRect(0,0,1600,900,p);p.setShader(null);
-
-            // Reveal the cyan/teal identity progressively from left to right.
-            float reveal=Math.min(1f,Math.max(0f,(System.currentTimeMillis()-started)/1650f));
-            canvas.save();
-            canvas.clipRect(390,220,390+820*reveal,555);
-            p.setTextAlign(Paint.Align.CENTER);
-            p.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));
-            p.setTextSize(116);p.setColor(0xFF55E7F2);p.setShadowLayer(30,0,0,0xFF13BFD0);
-            canvas.drawText("EVN",800,310,p);p.clearShadowLayer();
-            p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
-            p.setTextSize(72);p.setColor(0xFF35D8E6);p.setShadowLayer(18,0,0,0xFF087F9B);
-            canvas.drawText("NATIVE",800,392,p);p.clearShadowLayer();
-            centeredText(canvas,"P R O J E C T",800,444,28,0xFF55DDF5,
-                Typeface.create("sans-serif-light",Typeface.NORMAL),0.12f);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.6f);p.setColor(0xAA43CDEB);
-            canvas.drawLine(590,478,1010,478,p);p.setStyle(Paint.Style.FILL);
-            centeredText(canvas,"ESCAPE VELOCITY NOVA  /  ANDROID EDITION",800,526,22,
-                0xFF62DDEB,Typeface.create("sans-serif",Typeface.NORMAL),0.02f);
-            canvas.restore();
-
+            // Keep the existing short loading indicator and skip affordance discreetly
+            // over the artwork; the supplied image itself is never altered or animated.
             float progress=Math.min(1f,(System.currentTimeMillis()-started)/2800f);
-            centeredText(canvas,"INITIALISING SYSTEMS",800,690,20,0xFFE8F6FF,
-                Typeface.create("sans-serif",Typeface.BOLD),0.12f);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0xAA7BCBE0);
-            canvas.drawRoundRect(540,716,1060,733,9,9,p);
+            float density=getResources().getDisplayMetrics().density;
+            float cx=getWidth()/2f,barWidth=Math.min(getWidth()*0.34f,520f*density);
+            float y=getHeight()-42f*density;
+            p.setShader(null);p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+            p.setTextAlign(Paint.Align.CENTER);p.setTextSize(10f*density);
+            p.setColor(0xDDE8F6FF);p.setLetterSpacing(0.12f);
+            canvas.drawText("INITIALISING SYSTEMS",cx,y-13f*density,p);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.2f*density);
+            p.setColor(0xAA7BCBE0);
+            canvas.drawRoundRect(cx-barWidth/2f,y,cx+barWidth/2f,y+5f*density,
+                3f*density,3f*density,p);
             p.setStyle(Paint.Style.FILL);
-            p.setShader(new android.graphics.LinearGradient(540,0,1060,0,
-                new int[]{0xFF167DBD,0xFF43E4FF,0xFF167DBD},null,android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawRoundRect(542,718,542+516*progress,731,7,7,p);p.setShader(null);
-            centeredText(canvas,"T A P   T O   S K I P",800,824,17,0xFFB5E9F5,
-                Typeface.create("sans-serif",Typeface.NORMAL),0.12f);
-            canvas.restore();
+            p.setShader(new android.graphics.LinearGradient(cx-barWidth/2f,0,
+                cx+barWidth/2f,0,new int[]{0xFF167DBD,0xFF43E4FF,0xFF167DBD},
+                null,android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(cx-barWidth/2f+1f*density,y+1f*density,
+                cx-barWidth/2f+1f*density+(barWidth-2f*density)*progress,
+                y+4f*density,2f*density,2f*density,p);
+            p.setShader(null);
+            p.setTextSize(9f*density);p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
+            p.setColor(0xDDB5E9F5);
+            canvas.drawText("T A P   T O   S K I P",cx,getHeight()-12f*density,p);
+            p.setLetterSpacing(0f);
             if(!introFinished)postInvalidateDelayed(45);
         }
     }

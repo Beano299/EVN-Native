@@ -2684,24 +2684,7 @@ static void show(void)
                         int emblem_y = (int)sy - (title_art_y + 512);
                         if (emblem_x * emblem_x + emblem_y * emblem_y < 86 * 86)
                             title_button_region = 0;
-                        /* Pilot details are laid out in two lower side columns. Their
-                         * text bounds vary slightly between title states (notably when
-                         * Preferences is open), so include the full text column width and
-                         * start a little higher while still excluding the central artwork. */
-                        int title_pilot_text_region =
-                            sy >= (uint32_t)(title_art_y + 555) && sy <= (uint32_t)(title_art_y + 760) &&
-                            ((sx >= (uint32_t)(title_art_x + 245) && sx <= (uint32_t)(title_art_x + 485)) ||
-                             (sx >= (uint32_t)(title_art_x + 575) && sx <= (uint32_t)(title_art_x + 855)));
-                        /* Only whiten red pilot-letter pixels, and explicitly keep
-                         * this pass out of every button rectangle. The previous broad
-                         * chroma test also turned nearby artwork white and split labels. */
-                        if (title_pilot_text_region && !title_button_region &&
-                            red > 20u && red > green + 7u && red > blue + 7u)
-                        {
-                            game_pixel = 0x00FFFFFFu;
-                            red = green = blue = 255u;
-                        }
-                        else if (title_button_region &&
+                        if (title_button_region &&
                             red > 12u && red > green + 5u && red > blue + 5u)
                         {
                             /* Recolour the complete red button face, including

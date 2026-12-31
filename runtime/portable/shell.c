@@ -2504,17 +2504,6 @@ static void compose(void)
         if (shift > (right - left) / 8)
             shift = (right - left) / 8;
         int menu_right = right - shift;
-        /* Restore the EVN-Native cyan/teal action bar behind the bottom
-         * launcher actions. Keep it separate from the title bitmap cleanup
-         * and leave the original presentation untouched when enhancement is off. */
-        if (sh.presentation_enhanced)
-        {
-            int bar_y = bottom - m - bh - R(3);
-            int bar_h = bh + R(6);
-            fill(left, bar_y, right - left, bar_h, 0x06465A, 225);
-            fill(left, bar_y, right - left, 1, 0x20C9F5, 235);
-            fill(left, bar_y + bar_h - 1, right - left, 1, 0x16B7E2, 235);
-        }
         button(W_SETTINGS, menu_right - 2 * (bw + m), bottom - m - bh, bw, bh, "Settings", 1);
         button(W_CONTROLS, menu_right - (bw + m), bottom - m - bh, bw, bh, "Controls", 1);
         plugins_plate(left, bottom, menu_right - 2 * (bw + m));
@@ -2716,6 +2705,7 @@ static void show(void)
                         int title_pilot_ship_region =
                             local_y >= 660 && local_y <= 735 &&
                             local_x >= 465 && local_x <= 560;
+                        int title_pilot_ship_pixel = 0;
                         if (title_menu_active && title_pilot_ship_region &&
                             red > 18u && red > green + 5u && red > blue + 5u)
                         {
@@ -2728,6 +2718,7 @@ static void show(void)
                             if (bb > 250u) bb = 250u;
                             game_pixel = (br << 16) | (bg << 8) | bb;
                             red = br; green = bg; blue = bb;
+                            title_pilot_ship_pixel = 1;
                         }
 
                         if (title_button_region &&
@@ -2747,14 +2738,14 @@ static void show(void)
                         /* Remove stray cyan/teal pixels from the title-art background.
                          * Preserve the approved button faces, the pilot ship, and the
                          * EVN subtitle; strong cyan elsewhere is background spill. */
-                        int title_subtitle_region =
-                            local_y >= 340 && local_y <= 390 &&
-                            local_x >= 300 && local_x <= 725;
+                        /* The EVN subtitle is drawn separately over the cleaned
+                         * canvas, so it must not exempt a whole rectangle of bitmap
+                         * background from spill removal. Protect only actual cyan
+                         * title-button and pilot-ship pixels. */
                         int title_background_cyan =
                             green > red + 18u && blue > red + 18u &&
                             green > 55u && blue > 75u &&
-                            !title_button_region && !title_pilot_ship_region &&
-                            !title_subtitle_region;
+                            !title_button_region && !title_pilot_ship_pixel;
                         if (!title_background_cyan &&
                             (red > 12u || green > 12u || blue > 27u))
                             menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] = game_pixel;

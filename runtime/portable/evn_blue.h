@@ -16,7 +16,10 @@ static inline int evnb_colour(unsigned* r, unsigned* g, unsigned* b)
     if (*r <= *g + 10 || *r <= *b + 10)
         return 0;
     unsigned base = (*g + *b) / 2, excess = *r - base;
-    unsigned nr = base * 5 / 4, ng = (base + excess * 80 / 100) * 5 / 4, nb = (base + excess) * 5 / 4 + 10;
+    /* Cyan/teal matched to the EVN action bar (#16B7E2), not saturated royal blue. */
+    unsigned nr = base / 3, ng = base + excess * 70 / 100, nb = base + excess * 88 / 100;
+    if (ng > 255) ng = 255;
+    if (nb > 255) nb = 255;
     *r = nr > 255 ? 255 : nr, *g = ng > 255 ? 255 : ng, *b = nb > 255 ? 255 : nb;
     return 1;
 }

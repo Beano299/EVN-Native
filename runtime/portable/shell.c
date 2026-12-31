@@ -2568,34 +2568,45 @@ static void show(void)
                          * to canvas coordinates before testing pixels. */
                         int title_art_x = (sh.cw - 1024) / 2;
                         int title_art_y = (sh.ch - 768) / 2;
-                        /* Follow the six button anchors from the edition's cölr 128 data,
-                         * rather than fixed title-art coordinates, so alternate layouts remain aligned. */
-                        int btn_l = sh.menu_btn[0], btn_r = sh.menu_btn[0];
-                        int btn_t = sh.menu_btn[1], btn_b = sh.menu_btn[1];
-                        for (int i = 2; i < 12; i += 2)
-                        {
-                            int bx = sh.menu_btn[i], by = sh.menu_btn[i + 1];
-                            if (bx < btn_l) btn_l = bx;
-                            if (bx > btn_r) btn_r = bx;
-                            if (by < btn_t) btn_t = by;
-                            if (by > btn_b) btn_b = by;
-                        }
-                        btn_l -= 16, btn_r += 160, btn_t -= 6, btn_b += 68;
+                        /* Test each button independently. A single bounding box around
+                         * all six anchors also covered the gaps and background above them,
+                         * producing an unwanted cyan strip on the title screen. */
                         int local_x = (int)sx - title_art_x, local_y = (int)sy - title_art_y;
-                        int title_button_region = title_menu_active &&
-                            local_x >= btn_l && local_x <= btn_r &&
-                            local_y >= btn_t && local_y <= btn_b;
+                        int title_button_region = 0;
+                        if (title_menu_active)
+                            for (int i = 0; i < 12; i += 2)
+                            {
+                                int bx = sh.menu_btn[i], by = sh.menu_btn[i + 1];
+                                if (local_x >= bx - 16 && local_x <= bx + 160 &&
+                                    local_y >= by - 6 && local_y <= by + 68)
+                                {
+                                    title_button_region = 1;
+                                    break;
+                                }
+                            }
                         /* Leave the central emblem (circle) in its original colours. */
                         int emblem_x = (int)sx - (title_art_x + 512);
                         int emblem_y = (int)sy - (title_art_y + 512);
                         if (emblem_x * emblem_x + emblem_y * emblem_y < 86 * 86)
                             title_button_region = 0;
-                        if (title_button_region &&
+                        int title_pilot_text_region = title_menu_active &&
+                            sy >= (uint32_t)(title_art_y + 605) && sy <= (uint32_t)(title_art_y + 750) &&
+                            (((sx >= (uint32_t)(title_art_x + 300) && sx <= (uint32_t)(title_art_x + 440)) ||
+                             (sx >= (uint32_t)(title_art_x + 625) && sx <= (uint32_t)(title_art_x + 815)) ||
+                             /* the small ship picture between the two text columns */
+                             (sx >= (uint32_t)(title_art_x + 455) && sx <= (uint32_t)(title_art_x + 570) &&
+                              sy >= (uint32_t)(title_art_y + 655) && sy <= (uint32_t)(title_art_y + 735)));
+                        if (title_pilot_text_region &&
+                            red > green + 28u && red > blue + 32u && red > 48u)
+                        {
+                            /* Pilot-detail lettering takes priority over button fills. */
+                            game_pixel = 0x00FFFFFFu;
+                            red = green = blue = 255u;
+                        }
+                        else if (title_button_region &&
                             red > green + 18u && red > blue + 22u && red > 24u)
                         {
-                            /* Match the cyan-blue EVN panel palette: retain the
-                             * original button shading, but shift every red fill
-                             * into a consistent navy-to-cyan blue range. */
+                            /* Recolour only the six individual button regions. */
                             unsigned br = red / 12u;
                             unsigned bg = red / 2u + 42u;
                             unsigned bb = red + 55u;
@@ -2603,19 +2614,6 @@ static void show(void)
                             if (bb > 245u) bb = 245u;
                             game_pixel = (br << 16) | (bg << 8) | bb;
                             red = br; green = bg; blue = bb;
-                        }
-                        else if (title_menu_active &&
-                            sy >= (uint32_t)(title_art_y + 605) && sy <= (uint32_t)(title_art_y + 750) &&
-                            (((sx >= (uint32_t)(title_art_x + 300) && sx <= (uint32_t)(title_art_x + 440)) ||
-                             (sx >= (uint32_t)(title_art_x + 625) && sx <= (uint32_t)(title_art_x + 815)) ||
-                             /* the small ship picture between the two text columns */
-                             (sx >= (uint32_t)(title_art_x + 455) && sx <= (uint32_t)(title_art_x + 570) &&
-                              sy >= (uint32_t)(title_art_y + 655) && sy <= (uint32_t)(title_art_y + 735))) &&
-                            red > green + 28u && red > blue + 32u && red > 48u))
-                        {
-                            /* Red pilot-detail lettering becomes white in both columns. */
-                            game_pixel = 0x00FFFFFFu;
-                            red = green = blue = 255u;
                         }
 
                         if (red > 9u || green > 9u || blue > 15u)

@@ -2976,18 +2976,24 @@ public final class ImportActivity extends Activity {
                 new int[]{0x66010818,0x18010818,0x55010818},null,android.graphics.Shader.TileMode.CLAMP));
             canvas.drawRect(0,0,1600,900,p);p.setShader(null);
 
+            // Reveal the cyan/teal identity progressively from left to right.
+            float reveal=Math.min(1f,Math.max(0f,(System.currentTimeMillis()-started)/1650f));
+            canvas.save();
+            canvas.clipRect(390,220,390+820*reveal,555);
             p.setTextAlign(Paint.Align.CENTER);
             p.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));
-            p.setTextSize(116);p.setColor(0xFFBDEEFF);p.setShadowLayer(28,0,0,0xFF13AEDD);
+            p.setTextSize(116);p.setColor(0xFF55E7F2);p.setShadowLayer(30,0,0,0xFF13BFD0);
             canvas.drawText("EVN",800,310,p);p.clearShadowLayer();
             p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
-            p.setTextSize(72);p.setColor(0xFFF2FAFF);canvas.drawText("NATIVE",800,392,p);
+            p.setTextSize(72);p.setColor(0xFF35D8E6);p.setShadowLayer(18,0,0,0xFF087F9B);
+            canvas.drawText("NATIVE",800,392,p);p.clearShadowLayer();
             centeredText(canvas,"P R O J E C T",800,444,28,0xFF55DDF5,
                 Typeface.create("sans-serif-light",Typeface.NORMAL),0.12f);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.6f);p.setColor(0xAA43CDEB);
             canvas.drawLine(590,478,1010,478,p);p.setStyle(Paint.Style.FILL);
             centeredText(canvas,"ESCAPE VELOCITY NOVA  /  ANDROID EDITION",800,526,22,
-                0xFFE1F3FC,Typeface.create("sans-serif",Typeface.NORMAL),0.02f);
+                0xFF62DDEB,Typeface.create("sans-serif",Typeface.NORMAL),0.02f);
+            canvas.restore();
 
             float progress=Math.min(1f,(System.currentTimeMillis()-started)/2800f);
             centeredText(canvas,"INITIALISING SYSTEMS",800,690,20,0xFFE8F6FF,

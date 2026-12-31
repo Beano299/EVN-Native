@@ -2671,8 +2671,12 @@ static void show(void)
                             for (int i = 0; i < 12; i += 2)
                             {
                                 int bx = sh.menu_btn[i], by = sh.menu_btn[i + 1];
+                                /* Draw the enhancement as a horizontal colour strip
+                                 * through the middle of each bitmap button, rather than
+                                 * tinting its full red face. Keep the upper/lower artwork
+                                 * and the white button lettering untouched. */
                                 if (local_x >= bx + 8 && local_x <= bx + 152 &&
-                                    local_y >= by + 14 && local_y <= by + 48)
+                                    local_y >= by + 24 && local_y <= by + 38)
                                 {
                                     title_button_region = 1;
                                     break;

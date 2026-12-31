@@ -2933,117 +2933,30 @@ public final class ImportActivity extends Activity {
 
     /** Cinematic branded opening shown before the existing universe launcher. */
     private final class IntroSplashView extends View {
-        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         private final long started=System.currentTimeMillis();
-        private final Random random=new Random(299);
-        private final float[] starX=new float[360], starY=new float[360], starR=new float[360], starPhase=new float[360];
-        private final Path planetLand=new Path();
-        private final Path ship=new Path();
+        private final Bitmap background;
 
         IntroSplashView(android.content.Context context){
             super(context);
-            setLayerType(View.LAYER_TYPE_SOFTWARE,null);
-            for(int i=0;i<starX.length;i++){
-                starX[i]=random.nextFloat()*1600f;
-                starY[i]=random.nextFloat()*900f;
-                starR[i]=0.45f+random.nextFloat()*1.65f;
-                starPhase[i]=random.nextFloat()*6.28f;
-            }
+            Bitmap loaded=null;
+            try(InputStream in=getAssets().open("launcher/left_space_scene.webp")){
+                loaded=BitmapFactory.decodeStream(in);
+            }catch(Exception ignored){}
+            background=loaded;
+            setLayerType(View.LAYER_TYPE_HARDWARE,null);
             setOnTouchListener((v,event)->{
                 if(event.getAction()==MotionEvent.ACTION_DOWN){finishIntroScreen();return true;}
                 return true;
             });
         }
 
-        private void glow(Canvas c,float x,float y,float radius,int color){
-            p.setStyle(Paint.Style.FILL);
-            p.setShader(new android.graphics.RadialGradient(x,y,radius,
-                new int[]{color, color&0x00FFFFFF},null,android.graphics.Shader.TileMode.CLAMP));
-            c.drawCircle(x,y,radius,p);p.setShader(null);
-        }
-
-        private void text(Canvas c,String value,float x,float y,float size,int color,boolean bold,boolean italic){
-            p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(color);p.setTextSize(size);
-            p.setTypeface(Typeface.create("sans-serif",(bold?Typeface.BOLD:Typeface.NORMAL)|(italic?Typeface.ITALIC:0)));
-            p.setTextAlign(Paint.Align.CENTER);p.clearShadowLayer();
+        private void centeredText(Canvas c,String value,float x,float y,float size,int color,
+                                  Typeface typeface,float tracking){
+            p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(color);
+            p.setTextSize(size);p.setTypeface(typeface);p.setTextAlign(Paint.Align.CENTER);
+            p.setLetterSpacing(tracking);p.clearShadowLayer();
             c.drawText(value,x,y,p);
-        }
-
-        private void line(Canvas c,float x1,float y1,float x2,float y2,int color,float width){
-            p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(width);
-            p.setStrokeCap(Paint.Cap.ROUND);p.setColor(color);c.drawLine(x1,y1,x2,y2,p);
-        }
-
-        private void drawNebula(Canvas c){
-            glow(c,1040,330,620,0x30205DEB);
-            glow(c,1290,690,470,0x2831A9E8);
-            glow(c,690,720,390,0x203D5BCE);
-            glow(c,1490,190,340,0x302D72C7);
-            glow(c,910,260,245,0x1833D6E8);
-            // Fine illuminated dust gives the clouds depth without obscuring the logo.
-            for(int i=0;i<75;i++){
-                float x=610+randomValue(i,17)*870;
-                float y=90+randomValue(i,31)*720;
-                float r=1.2f+randomValue(i,47)*4.5f;
-                p.setStyle(Paint.Style.FILL);p.setColor(0x1439BFEF);c.drawCircle(x,y,r,p);
-            }
-        }
-
-        private float randomValue(int n,int seed){
-            double v=Math.sin((n+1)*12.9898+seed*78.233)*43758.5453;
-            return (float)(v-Math.floor(v));
-        }
-
-        private void drawPlanet(Canvas c){
-            // Large atmospheric world, deliberately cropped by the left edge.
-            p.setShader(new android.graphics.RadialGradient(110,490,575,
-                new int[]{0xFF244C78,0xFF142F56,0xFF08172F,0xFF030B1B},
-                new float[]{0f,0.58f,0.86f,1f},android.graphics.Shader.TileMode.CLAMP));
-            p.setStyle(Paint.Style.FILL);c.drawCircle(-115,520,555,p);p.setShader(null);
-            c.save();
-            Path clip=new Path();clip.addCircle(-115,520,550,Path.Direction.CW);c.clipPath(clip);
-            p.setStyle(Paint.Style.FILL);p.setColor(0x203F9BC5);
-            for(int i=0;i<8;i++){
-                float yy=180+i*82;
-                c.drawOval(-690,yy,-40,yy+35+(i%3)*16,p);
-            }
-            planetLand.reset();planetLand.moveTo(-500,240);planetLand.cubicTo(-330,175,-280,260,-310,330);
-            planetLand.cubicTo(-365,390,-260,430,-340,510);planetLand.cubicTo(-430,610,-300,680,-470,780);
-            planetLand.lineTo(-700,780);planetLand.close();
-            p.setColor(0x263F8C9E);c.drawPath(planetLand,p);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0x305DC4E7);
-            for(int i=0;i<5;i++)c.drawArc(-630,245+i*88,170,365+i*88,195,115,false,p);
-            c.restore();
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);
-            p.setShader(new android.graphics.LinearGradient(0,0,390,0,
-                new int[]{0x001E8CEB,0xFF43C9FF,0xAA2A79D8,0x001E8CEB},null,android.graphics.Shader.TileMode.CLAMP));
-            c.drawCircle(-115,520,555,p);p.setShader(null);
-            glow(c,315,235,130,0x162EBCF3);
-        }
-
-        private void drawShip(Canvas c,long now){
-            float drift=(float)Math.sin((now-started)/1150.0)*9f;
-            c.save();c.translate(drift,0);
-            // Twin engine plumes and a layered, angular exploration craft.
-            p.setStyle(Paint.Style.FILL);
-            p.setShader(new android.graphics.LinearGradient(1150,530,1490,530,
-                new int[]{0x0024DFFF,0x5524DFFF,0xCC39D8FF,0x00FFFFFF},null,android.graphics.Shader.TileMode.CLAMP));
-            p.setStrokeWidth(30);p.setStrokeCap(Paint.Cap.ROUND);c.drawLine(1135,528,1480,528,p);p.setShader(null);
-            glow(c,1160,528,52,0x5533BFFF);
-            ship.reset();ship.moveTo(1110,512);ship.lineTo(1215,500);ship.lineTo(1320,526);
-            ship.lineTo(1435,548);ship.lineTo(1315,561);ship.lineTo(1200,572);
-            ship.lineTo(1120,544);ship.close();
-            p.setShader(new android.graphics.LinearGradient(1120,500,1320,575,
-                new int[]{0xFFE7F4FF,0xFF719DBA,0xFF233F60},null,android.graphics.Shader.TileMode.CLAMP));
-            c.drawPath(ship,p);p.setShader(null);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0xFF8CEBFF);c.drawPath(ship,p);
-            p.setStyle(Paint.Style.FILL);p.setColor(0xFF1B567C);
-            Path wing=new Path();wing.moveTo(1210,515);wing.lineTo(1270,455);wing.lineTo(1335,526);wing.close();c.drawPath(wing,p);
-            wing.reset();wing.moveTo(1210,558);wing.lineTo(1270,620);wing.lineTo(1335,550);wing.close();c.drawPath(wing,p);
-            p.setColor(0xFF8CCFE8);c.drawOval(1240,519,1302,546,p);
-            p.setColor(0xFF153A59);c.drawOval(1250,522,1295,542,p);
-            glow(c,1280,532,15,0xAA35DFFF);
-            c.restore();
         }
 
         @Override protected void onDraw(Canvas canvas){
@@ -3052,58 +2965,41 @@ public final class ImportActivity extends Activity {
             float scale=Math.max(getWidth()/1600f,getHeight()/900f);
             canvas.save();canvas.scale(scale,scale);
             canvas.translate((getWidth()/scale-1600f)/2f,(getHeight()/scale-900f)/2f);
-            p.setShader(new android.graphics.LinearGradient(0,0,0,900,
-                new int[]{0xFF020817,0xFF06152B,0xFF020713},null,android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawRect(0,0,1600,900,p);p.setShader(null);
-            long now=System.currentTimeMillis();
-            drawNebula(canvas);drawPlanet(canvas);
-
-            // Dense, layered starfield with subtle twinkle and occasional fine streaks.
-            for(int i=0;i<starX.length;i++){
-                int alpha=75+(int)(150*(0.5+0.5*Math.sin((now-started)/620.0+starPhase[i])));
-                p.setStyle(Paint.Style.FILL);p.setColor((alpha<<24)|0x00D8F5FF);
-                canvas.drawCircle(starX[i],starY[i],starR[i],p);
-                if(i%29==0){
-                    p.setStrokeWidth(1.1f);p.setColor((alpha/2<<24)|0x00A9DFFF);
-                    canvas.drawLine(starX[i]-10,starY[i],starX[i]+10,starY[i],p);
-                }
+            if(background!=null){
+                canvas.drawBitmap(background,null,new android.graphics.Rect(0,0,1600,900),p);
+            }else{
+                p.setShader(new android.graphics.LinearGradient(0,0,0,900,
+                    new int[]{0xFF020817,0xFF06152B,0xFF020713},null,android.graphics.Shader.TileMode.CLAMP));
+                canvas.drawRect(0,0,1600,900,p);p.setShader(null);
             }
+            p.setShader(new android.graphics.LinearGradient(0,0,0,900,
+                new int[]{0x66010818,0x18010818,0x55010818},null,android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRect(0,0,1600,900,p);p.setShader(null);
 
-            // Delicate orbital arcs and a luminous horizon line.
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0x2543BDEB);
-            canvas.drawOval(500,105,1510,795,p);
-            p.setStrokeWidth(1);p.setColor(0x1839A8D8);canvas.drawOval(570,145,1440,750,p);
-            line(canvas,460,755,1510,755,0x3338C7F0,1);
-            drawShip(canvas,now);
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));
+            p.setTextSize(116);p.setColor(0xFFBDEEFF);p.setShadowLayer(28,0,0,0xFF13AEDD);
+            canvas.drawText("EVN",800,310,p);p.clearShadowLayer();
+            p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+            p.setTextSize(72);p.setColor(0xFFF2FAFF);canvas.drawText("NATIVE",800,392,p);
+            centeredText(canvas,"P R O J E C T",800,444,28,0xFF55DDF5,
+                Typeface.create("sans-serif-light",Typeface.NORMAL),0.12f);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.6f);p.setColor(0xAA43CDEB);
+            canvas.drawLine(590,478,1010,478,p);p.setStyle(Paint.Style.FILL);
+            centeredText(canvas,"ESCAPE VELOCITY NOVA  /  ANDROID EDITION",800,526,22,
+                0xFFE1F3FC,Typeface.create("sans-serif",Typeface.NORMAL),0.02f);
 
-            float pulse=0.78f+0.22f*(float)Math.sin((now-started)/430.0);
-            glow(canvas,1040,286,190,0x1731CFF5);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.5f);p.setColor(0xAA42D8F4);
-            p.setShadowLayer(20,0,0,0xFF16BDEB);canvas.drawOval(505,142,1375,447,p);p.clearShadowLayer();
-            p.setStrokeWidth(1);p.setColor(0x5575DDF2);canvas.drawOval(535,162,1345,427,p);
-            glow(canvas,1300,290,42,(int)(0x5538DFFF*pulse));
-            p.setStyle(Paint.Style.FILL);p.setColor(0xFFB5F5FF);canvas.drawCircle(1300,290,5*pulse,p);
-
-            // Premium wordmark treatment: restrained tracking, bright core and soft cyan bloom.
-            p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));
-            p.setTextSize(116);p.setColor(0xFFBDEEFF);p.setShadowLayer(26,0,0,0xFF13AEDD);
-            canvas.drawText("EVN",920,305,p);p.clearShadowLayer();
-            p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(72);
-            p.setColor(0xFFF2FAFF);canvas.drawText("NATIVE",920,390,p);
-            p.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));p.setTextSize(29);
-            p.setColor(0xFF4ADAF4);canvas.drawText("P R O J E C T",920,443,p);
-            line(canvas,720,474,1120,474,0xAA38C8E9,1.5f);
-            text(canvas,"ESCAPE VELOCITY NOVA  /  ANDROID EDITION",920,520,22,0xFFB8D9EB,false,false);
-
-            text(canvas,"INITIALISING SYSTEMS",920,675,22,0xFFE8F6FF,true,false);
-            float progress=Math.min(1f,(now-started)/2800f);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0x8847BBD9);
-            canvas.drawRoundRect(650,704,1190,720,8,8,p);
+            float progress=Math.min(1f,(System.currentTimeMillis()-started)/2800f);
+            centeredText(canvas,"INITIALISING SYSTEMS",800,690,20,0xFFE8F6FF,
+                Typeface.create("sans-serif",Typeface.BOLD),0.12f);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0xAA7BCBE0);
+            canvas.drawRoundRect(540,716,1060,733,9,9,p);
             p.setStyle(Paint.Style.FILL);
-            p.setShader(new android.graphics.LinearGradient(650,0,1190,0,
+            p.setShader(new android.graphics.LinearGradient(540,0,1060,0,
                 new int[]{0xFF167DBD,0xFF43E4FF,0xFF167DBD},null,android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawRoundRect(652,706,652+536*progress,718,6,6,p);p.setShader(null);
-            text(canvas,"T A P   T O   S K I P",920,824,18,0xFF76CDE5,false,false);
+            canvas.drawRoundRect(542,718,542+516*progress,731,7,7,p);p.setShader(null);
+            centeredText(canvas,"T A P   T O   S K I P",800,824,17,0xFFB5E9F5,
+                Typeface.create("sans-serif",Typeface.NORMAL),0.12f);
             canvas.restore();
             if(!introFinished)postInvalidateDelayed(45);
         }

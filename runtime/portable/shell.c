@@ -2682,6 +2682,53 @@ static void show(void)
                          * anchors are the original 160x64 Nova button rectangles; keeping
                          * each rectangle separate avoids tinting the spaces between them. */
                         int local_x = (int)sx - title_art_x, local_y = (int)sy - title_art_y;
+
+                        /* The launcher action bar is drawn into the same canvas as the
+                         * title artwork. Its teal faces are cyan by design, so exclude
+                         * those exact rectangles from the title-background spill cleanup.
+                         * Otherwise the later starfield compositor mistakes them for
+                         * stray background cyan and replaces them with stars. */
+                        int title_action_bar_region = 0;
+                        {
+                            int m = R(8), bh = R(24), bw = R(92);
+                            int fx = frame_x(), menu_w = sh.lw;
+                            int ax = fx + (menu_w - 1024) / 2;
+                            int left = ax > fx ? ax : fx;
+                            int right = ax + 1024 < fx + menu_w ? ax + 1024 : fx + menu_w;
+                            int shift = R(96);
+                            if (shift > (right - left) / 8)
+                                shift = (right - left) / 8;
+                            int menu_right = right - shift;
+                            int action_y = sh.ch - m - bh;
+                            int settings_x = menu_right - 2 * (bw + m);
+                            int controls_x = menu_right - (bw + m);
+                            int stop = settings_x;
+                            int plate_x = left + m;
+                            int lw = R(124), uw = R(80);
+                            int buttons = ed.on ? m + lw + m + uw : 0;
+                            int plate_w = stop - m - buttons - plate_x;
+                            if (plate_w > R(440)) plate_w = R(440);
+                            if ((int)sx >= settings_x && (int)sx < settings_x + bw &&
+                                (int)sy >= action_y && (int)sy < action_y + bh)
+                                title_action_bar_region = 1;
+                            if ((int)sx >= controls_x && (int)sx < controls_x + bw &&
+                                (int)sy >= action_y && (int)sy < action_y + bh)
+                                title_action_bar_region = 1;
+                            if (plate_w >= R(120) &&
+                                (int)sx >= plate_x && (int)sx < plate_x + plate_w &&
+                                (int)sy >= action_y && (int)sy < action_y + bh)
+                                title_action_bar_region = 1;
+                            if (ed.on && plate_w >= R(120))
+                            {
+                                int load_x = plate_x + plate_w + m;
+                                int unload_x = load_x + lw + m;
+                                if (((int)sx >= load_x && (int)sx < load_x + lw) ||
+                                    ((int)sx >= unload_x && (int)sx < unload_x + uw))
+                                    if ((int)sy >= action_y && (int)sy < action_y + bh)
+                                        title_action_bar_region = 1;
+                            }
+                        }
+
                         int title_button_region = 0;
                         if (title_menu_active)
                             for (int i = 0; i < 12; i += 2)
@@ -2764,7 +2811,7 @@ static void show(void)
                             green > red + 18u && blue > red + 18u &&
                             green > 55u && blue > 75u &&
                             !title_button_region && !title_pilot_ship_pixel;
-                        if (!title_background_cyan &&
+                        if ((!title_background_cyan || title_action_bar_region) &&
                             (red > 12u || green > 12u || blue > 27u))
                             menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] = game_pixel;
                     }

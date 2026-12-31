@@ -2193,79 +2193,137 @@ static int enhanced_button_red(uint32_t p)
 
 static void enhanced_dialog_buttons(int fx, int w, int h)
 {
-    static uint32_t last_logged_dialog;
+    static uint32_t dialog_stack[32];
+    static unsigned tracked_count;
+    static uint32_t last_top;
     static unsigned logged_dialogs;
+    static uint32_t last_logged_dialog;
+
     if (!sh.presentation_enhanced || w <= 0 || h <= 0 || fx < 0 ||
         fx > sh.cw || w > sh.cw - fx)
         return;
 
     uint32_t dialog_count = rd32(0x864F44u);
-    uint32_t dialog = rd32(0x864F40u);
-    if (!dialog_count || !dialog || dialog_count > 256u)
-        return;
-
-    /* DLOG bounds are top/left/bottom/right; item rectangles are local to them. */
-    int top = (int16_t)rd32(dialog + 0x0Cu);
-    int left = (int16_t)rd32(dialog + 0x0Eu);
-    int bottom = (int16_t)rd32(dialog + 0x10u);
-    int right = (int16_t)rd32(dialog + 0x12u);
-    uint32_t item_count = rd32(dialog + 0x1Cu);
-    uint32_t items = rd32(dialog + 0x2Cu);
-    if (!items || item_count > 256u || right <= left || bottom <= top ||
-        left < 0 || top < 0 || right > w || bottom > h)
-        return;
-
-    int log_dialog = dialog != last_logged_dialog && logged_dialogs < 40u;
-    if (log_dialog)
+    uint32_t top = rd32(0x864F40u);
+    if (!dialog_count || !top)
     {
-        last_logged_dialog = dialog;
-        ++logged_dialogs;
+        tracked_count = 0;
+        last_top = 0;
+        memset(dialog_stack, 0, sizeof dialog_stack);
+        return;
     }
 
-    for (uint32_t i = 0; i < item_count; ++i)
+    /* Nova exposes the active DLOG and modal depth. Remember the previous
+     * active DLOG when depth grows, so buttons on menus underneath a modal
+     * child receive the same presentation treatment. */
+    if (dialog_count > 32u)
     {
-        uint32_t item = items + i * 0x28u;
-        int t = top + (int16_t)rd32(item + 0x14u);
-        int l = left + (int16_t)rd32(item + 0x16u);
-        int b = top + (int16_t)rd32(item + 0x18u);
-        int r = left + (int16_t)rd32(item + 0x1Au);
-        int iw = r - l, ih = b - t;
-        int shaped = ih >= (int)(16.0f * sh.ui) &&
-            ih <= (int)(36.0f * sh.ui) && iw >= ih * 3 / 2 &&
-            l >= left && t >= top && r <= right && b <= bottom &&
-            l >= 0 && t >= 0 && r <= w && b <= h;
-        unsigned red = 0;
-        if (shaped)
-        {
-            for (int y = t; y < b; ++y)
-                for (int x = l; x < r; ++x)
-                    red += (unsigned)enhanced_button_red(
-                        sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)]);
-        }
-        int apply = shaped && red * 4u >= (unsigned)(iw * ih);
-        if (log_dialog)
-            rt_log("[evn-blue] dialog %08x item %u at %d,%d %dx%d red=%u %s\n",
-                dialog, i, l, t, iw, ih, red, apply ? "recoloured" : "left");
-        if (!apply)
+        tracked_count = 0;
+        memset(dialog_stack, 0, sizeof dialog_stack);
+        dialog_stack[0] = top;
+        tracked_count = 1;
+    }
+    else if (!tracked_count)
+    {
+        tracked_count = dialog_count;
+        memset(dialog_stack, 0, sizeof dialog_stack);
+        dialog_stack[tracked_count - 1] = top;
+    }
+    else if (dialog_count > tracked_count)
+    {
+        dialog_stack[tracked_count - 1] = last_top;
+        for (unsigned i = tracked_count; i + 1 < dialog_count; ++i)
+            dialog_stack[i] = 0;
+        dialog_stack[dialog_count - 1] = top;
+        tracked_count = dialog_count;
+    }
+    else if (dialog_count < tracked_count)
+    {
+        tracked_count = dialog_count;
+        for (unsigned i = tracked_count; i < 32u; ++i)
+            dialog_stack[i] = 0;
+        dialog_stack[tracked_count - 1] = top;
+    }
+    else if (dialog_stack[tracked_count - 1] != top)
+        dialog_stack[tracked_count - 1] = top;
+
+    last_top = top;
+
+    for (unsigned layer = 0; layer < tracked_count; ++layer)
+    {
+        uint32_t dialog = dialog_stack[layer];
+        if (!dialog)
+            continue;
+        int duplicate = 0;
+        for (unsigned prior = 0; prior < layer; ++prior)
+            if (dialog_stack[prior] == dialog)
+                duplicate = 1;
+        if (duplicate)
             continue;
 
-        for (int y = t; y < b; ++y)
-            for (int x = l; x < r; ++x)
+        /* DLOG bounds are top/left/bottom/right; item rectangles are local to them. */
+        int top_y = (int16_t)rd32(dialog + 0x0Cu);
+        int left = (int16_t)rd32(dialog + 0x0Eu);
+        int bottom = (int16_t)rd32(dialog + 0x10u);
+        int right = (int16_t)rd32(dialog + 0x12u);
+        uint32_t item_count = rd32(dialog + 0x1Cu);
+        uint32_t items = rd32(dialog + 0x2Cu);
+        if (!items || item_count > 256u || right <= left || bottom <= top_y ||
+            left < 0 || top_y < 0 || right > w || bottom > h)
+            continue;
+
+        int log_dialog = dialog != last_logged_dialog && logged_dialogs < 40u;
+        if (log_dialog)
+        {
+            last_logged_dialog = dialog;
+            ++logged_dialogs;
+        }
+
+        for (uint32_t i = 0; i < item_count; ++i)
+        {
+            uint32_t item = items + i * 0x28u;
+            int t = top_y + (int16_t)rd32(item + 0x14u);
+            int l = left + (int16_t)rd32(item + 0x16u);
+            int b = top_y + (int16_t)rd32(item + 0x18u);
+            int r = left + (int16_t)rd32(item + 0x1Au);
+            int iw = r - l, ih = b - t;
+            int shaped = ih >= (int)(16.0f * sh.ui) &&
+                ih <= (int)(36.0f * sh.ui) && iw >= ih * 3 / 2 &&
+                l >= left && t >= top_y && r <= right && b <= bottom &&
+                l >= 0 && t >= 0 && r <= w && b <= h;
+            unsigned red = 0;
+            if (shaped)
             {
-                uint32_t* pixel = &sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)];
-                if (!enhanced_button_red(*pixel))
-                    continue;
-                unsigned r0 = (*pixel >> 16) & 255u;
-                unsigned g0 = (*pixel >> 8) & 255u;
-                unsigned b0 = *pixel & 255u;
-                unsigned lum = (r0 * 3u + g0 * 5u + b0 * 2u) / 10u;
-                /* Cyan/teal face, coordinated with the Android action bar. */
-                unsigned teal_g = lum * 3u / 4u + 35u;
-                unsigned teal_b = lum * 4u / 5u + 45u;
-                if (teal_g > 183u) teal_g = 183u;
-                if (teal_b > 226u) teal_b = 226u;
-                *pixel = ((lum / 10u) << 16) | (teal_g << 8) | teal_b;
+                for (int y = t; y < b; ++y)
+                    for (int x = l; x < r; ++x)
+                        red += (unsigned)enhanced_button_red(
+                            sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)]);
             }
+            int apply = shaped && red * 4u >= (unsigned)(iw * ih);
+            if (log_dialog)
+                rt_log("[evn-blue] layer %u DLOG %08x item %u at %d,%d %dx%d red=%u %s\\n",
+                    layer, dialog, i, l, t, iw, ih, red, apply ? "recoloured" : "left");
+            if (!apply)
+                continue;
+
+            for (int y = t; y < b; ++y)
+                for (int x = l; x < r; ++x)
+                {
+                    uint32_t* pixel = &sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)];
+                    if (!enhanced_button_red(*pixel))
+                        continue;
+                    unsigned r0 = (*pixel >> 16) & 255u;
+                    unsigned g0 = (*pixel >> 8) & 255u;
+                    unsigned b0 = *pixel & 255u;
+                    unsigned lum = (r0 * 3u + g0 * 5u + b0 * 2u) / 10u;
+                    /* Cyan/teal face, coordinated with the Android action bar. */
+                    unsigned teal_g = lum * 3u / 4u + 35u;
+                    unsigned teal_b = lum * 4u / 5u + 45u;
+                    if (teal_g > 183u) teal_g = 183u;
+                    if (teal_b > 226u) teal_b = 226u;
+                    *pixel = ((lum / 10u) << 16) | (teal_g << 8) | teal_b;
+                }
+        }
     }
 }
 #endif

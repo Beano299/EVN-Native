@@ -2684,6 +2684,20 @@ static void show(void)
                         int emblem_y = (int)sy - (title_art_y + 512);
                         if (emblem_x * emblem_x + emblem_y * emblem_y < 86 * 86)
                             title_button_region = 0;
+                        /* Pilot details: constrain whitening to the two narrow text
+                         * columns visible below the emblem. The central ship graphic and
+                         * curved red frame sit outside these bounds and remain untouched. */
+                        int title_pilot_text_region =
+                            local_y >= 620 && local_y <= 735 &&
+                            ((local_x >= 315 && local_x <= 410) ||
+                             (local_x >= 630 && local_x <= 730));
+                        if (title_pilot_text_region &&
+                            red > 20u && red > green + 7u && red > blue + 7u)
+                        {
+                            game_pixel = 0x00FFFFFFu;
+                            red = green = blue = 255u;
+                        }
+
                         if (title_button_region &&
                             red > 12u && red > green + 5u && red > blue + 5u)
                         {

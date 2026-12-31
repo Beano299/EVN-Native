@@ -2688,9 +2688,9 @@ static void show(void)
                          * columns visible below the emblem. The central ship graphic and
                          * curved red frame sit outside these bounds and remain untouched. */
                         int title_pilot_text_region =
-                            local_y >= 620 && local_y <= 735 &&
-                            ((local_x >= 315 && local_x <= 410) ||
-                             (local_x >= 630 && local_x <= 730));
+                            local_y >= 610 && local_y <= 745 &&
+                            ((local_x >= 295 && local_x <= 435) ||
+                             (local_x >= 610 && local_x <= 755));
                         if (title_pilot_text_region &&
                             red > 20u && red > green + 7u && red > blue + 7u)
                         {

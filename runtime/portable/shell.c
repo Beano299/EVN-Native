@@ -2504,6 +2504,17 @@ static void compose(void)
         if (shift > (right - left) / 8)
             shift = (right - left) / 8;
         int menu_right = right - shift;
+        /* Restore the EVN-Native cyan/teal action bar behind the bottom
+         * launcher actions. Keep it separate from the title bitmap cleanup
+         * and leave the original presentation untouched when enhancement is off. */
+        if (sh.presentation_enhanced)
+        {
+            int bar_y = bottom - m - bh - R(3);
+            int bar_h = bh + R(6);
+            fill(left, bar_y, right - left, bar_h, 0x06465A, 225);
+            fill(left, bar_y, right - left, 1, 0x20C9F5, 235);
+            fill(left, bar_y + bar_h - 1, right - left, 1, 0x16B7E2, 235);
+        }
         button(W_SETTINGS, menu_right - 2 * (bw + m), bottom - m - bh, bw, bh, "Settings", 1);
         button(W_CONTROLS, menu_right - (bw + m), bottom - m - bh, bw, bh, "Controls", 1);
         plugins_plate(left, bottom, menu_right - 2 * (bw + m));

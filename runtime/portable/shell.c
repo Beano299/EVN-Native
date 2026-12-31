@@ -2687,10 +2687,14 @@ static void show(void)
                         int emblem_y = (int)sy - (title_art_y + 512);
                         if (emblem_x * emblem_x + emblem_y * emblem_y < 86 * 86)
                             title_button_region = 0;
+                        /* Pilot details are laid out in two lower side columns. Their
+                         * text bounds vary slightly between title states (notably when
+                         * Preferences is open), so include the full text column width and
+                         * start a little higher while still excluding the central artwork. */
                         int title_pilot_text_region =
-                            sy >= (uint32_t)(title_art_y + 590) && sy <= (uint32_t)(title_art_y + 760) &&
-                            ((sx >= (uint32_t)(title_art_x + 280) && sx <= (uint32_t)(title_art_x + 455)) ||
-                             (sx >= (uint32_t)(title_art_x + 610) && sx <= (uint32_t)(title_art_x + 835)));
+                            sy >= (uint32_t)(title_art_y + 555) && sy <= (uint32_t)(title_art_y + 760) &&
+                            ((sx >= (uint32_t)(title_art_x + 245) && sx <= (uint32_t)(title_art_x + 485)) ||
+                             (sx >= (uint32_t)(title_art_x + 575) && sx <= (uint32_t)(title_art_x + 855)));
                         /* The pilot labels can change tint while Preferences or a
                          * nested title dialog is selected. Keep their glyph pixels
                          * white for every enhanced title-menu state, not just the

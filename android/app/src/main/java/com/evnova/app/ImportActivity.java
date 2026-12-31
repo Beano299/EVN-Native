@@ -49,6 +49,7 @@ public final class ImportActivity extends Activity {
     private String pilotEdition=NOVA;
     private String selectedEdition=NOVA;
     private boolean reopenMapMenuOnReturn=false;
+    private boolean introFinished=false;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -65,6 +66,19 @@ public final class ImportActivity extends Activity {
         } catch (Exception e) {
             statusMessage = "Edition folder repair needs attention: " + e.getMessage();
         }
+        showIntroScreen();
+    }
+
+    private void showIntroScreen(){
+        introFinished=false;
+        IntroSplashView intro=new IntroSplashView(this);
+        setContentView(intro);
+        intro.postDelayed(this::finishIntroScreen,2800);
+    }
+
+    private void finishIntroScreen(){
+        if(introFinished || isFinishing())return;
+        introFinished=true;
         showScreen();
     }
 

@@ -1285,6 +1285,11 @@ static void modal_panel(void)
         plugins_panel();
         return;
     }
+    /* The navy/cyan Settings and Controls treatment is a title-screen
+     * presentation only. In-game panels retain their existing Nova styling. */
+    int presentation_enabled = sh.presentation_enhanced;
+    if (sh.screen != SCR_MENU)
+        sh.presentation_enhanced = 0;
     modal_scale = 1.08f; /* slightly larger Settings and Controls, independent of game dialogs */
     int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
     int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 6 : 3;
@@ -1310,13 +1315,13 @@ static void modal_panel(void)
         y += rh;
         checkbox_row(W_OPT_SOUND, ix, y, iw, rh - R(2), "Sound effects", NULL, !sh.set_mute);
         y += rh;
-        checkbox_row(W_OPT_ENHANCED, ix, y, iw, rh - R(2), "EVN-Native interface", "blue/cyan theme; off keeps Nova's original colours", sh.presentation_enhanced);
+        checkbox_row(W_OPT_ENHANCED, ix, y, iw, rh - R(2), "EVN-Native interface", "blue/cyan theme; off keeps Nova's original colours", presentation_enabled);
         y += rh;
         checkbox_row(W_OPT_EFFECTS, ix, y, iw, rh - R(2), "Visual effects", "optional presentation", sh.presentation_effects);
         y += rh;
         checkbox_row(W_OPT_HUD_REPORT, ix, y, iw, rh - R(2), "HUD diagnostic report", "tap to copy the latest pixel report", 0);
         y += rh;
-        const char* profile = sh.presentation_enhanced ? "Profile: EVN-NATIVE"
+        const char* profile = presentation_enabled ? "Profile: EVN-NATIVE"
             : sh.presentation_effects ? "Profile: CUSTOM" : "Profile: ORIGINAL";
         text_center(s, px, y + R(2), pw, R(16), profile, sh.bright);
         int bw = R(24), bh = R(20), gap = R(4), vw = R(48);
@@ -1349,6 +1354,7 @@ static void modal_panel(void)
     int bw = R(96), bh = R(26);
     button(W_CLOSE, px + (pw - bw) / 2, py + ph - bh - R(14), bw, bh, "Close", 1);
     modal_scale = 1.0f;
+    sh.presentation_enhanced = presentation_enabled;
 }
 
 /* --- editions: each game's own plug-ins and pilots ------------------------------------------------

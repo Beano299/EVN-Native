@@ -2231,7 +2231,7 @@ static int enhanced_nova_dialog_id(int width, int height)
         if (scale >= 0.5f && scale <= 2.5f && error < best_error)
             best_error = error, best_id = profiles[i].id;
     }
-    return best_error <= 0.20f ? best_id : 0;
+    return best_error <= 0.55f ? best_id : 0;
 }
 
 static void enhanced_dialog_buttons(int fx, int w, int h)
@@ -2671,8 +2671,8 @@ static void show(void)
                             for (int i = 0; i < 12; i += 2)
                             {
                                 int bx = sh.menu_btn[i], by = sh.menu_btn[i + 1];
-                                if (local_x >= bx + 2 && local_x <= bx + 158 &&
-                                    local_y >= by + 10 && local_y <= by + 52)
+                                if (local_x >= bx + 8 && local_x <= bx + 152 &&
+                                    local_y >= by + 14 && local_y <= by + 48)
                                 {
                                     title_button_region = 1;
                                     break;
@@ -2683,17 +2683,21 @@ static void show(void)
                         int emblem_y = (int)sy - (title_art_y + 512);
                         if (emblem_x * emblem_x + emblem_y * emblem_y < 86 * 86)
                             title_button_region = 0;
-                        int title_pilot_text_region = title_menu_active &&
+                        int title_pilot_text_region =
                             sy >= (uint32_t)(title_art_y + 590) && sy <= (uint32_t)(title_art_y + 760) &&
                             ((sx >= (uint32_t)(title_art_x + 280) && sx <= (uint32_t)(title_art_x + 455)) ||
-                             (sx >= (uint32_t)(title_art_x + 610) && sx <= (uint32_t)(title_art_x + 835)) ||
-                             /* the small ship picture between the two text columns */
-                             (sx >= (uint32_t)(title_art_x + 455) && sx <= (uint32_t)(title_art_x + 570) &&
-                              sy >= (uint32_t)(title_art_y + 655) && sy <= (uint32_t)(title_art_y + 735)));
-                        if (title_pilot_text_region &&
-                            red > green + 14u && red > blue + 16u && red > 34u)
+                             (sx >= (uint32_t)(title_art_x + 610) && sx <= (uint32_t)(title_art_x + 835)));
+                        /* The pilot labels can change tint while Preferences or a
+                         * nested title dialog is selected. Keep their glyph pixels
+                         * white for every enhanced title-menu state, not just the
+                         * original red idle artwork. The central ship art is excluded. */
+                        unsigned pilot_max = red > green ? red : green;
+                        if (blue > pilot_max) pilot_max = blue;
+                        unsigned pilot_min = red < green ? red : green;
+                        if (blue < pilot_min) pilot_min = blue;
+                        if (title_pilot_text_region && pilot_max > 42u &&
+                            pilot_max > pilot_min + 18u)
                         {
-                            /* Pilot-detail lettering takes priority over button fills. */
                             game_pixel = 0x00FFFFFFu;
                             red = green = blue = 255u;
                         }

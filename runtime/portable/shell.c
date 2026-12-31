@@ -976,8 +976,9 @@ static void frame(int x, int y, int w, int h, int ring)
     metal(x + 1, y + 1, w - 2, h - 2, 120);
     for (int k = 0; k < ring; ++k)
     {
-        fill(x + 1 + k, y + 1 + k, w - 2 - 2 * k, 1, 0xFFFFFF, 60);
-        fill(x + 1 + k, y + 1 + k, 1, h - 2 - 2 * k, 0xFFFFFF, 60);
+        uint32_t edge_light = sh.presentation_enhanced ? 0x20C9F5 : 0xFFFFFF;
+        fill(x + 1 + k, y + 1 + k, w - 2 - 2 * k, 1, edge_light, 60);
+        fill(x + 1 + k, y + 1 + k, 1, h - 2 - 2 * k, edge_light, 60);
         fill(x + 1 + k, y + h - 2 - k, w - 2 - 2 * k, 1, 0, 90);
         fill(x + w - 2 - k, y + 1 + k, 1, h - 2 - 2 * k, 0, 90);
     }
@@ -2662,21 +2663,17 @@ static void show(void)
                          * to canvas coordinates before testing pixels. */
                         int title_art_x = (sh.cw - 1024) / 2;
                         int title_art_y = (sh.ch - 768) / 2;
-                        /* Test each button independently. A single bounding box around
-                         * all six anchors also covered the gaps and background above them,
-                         * producing an unwanted cyan strip on the title screen. */
+                        /* Recolour each complete bitmap button face independently. The button
+                         * anchors are the original 160x64 Nova button rectangles; keeping
+                         * each rectangle separate avoids tinting the spaces between them. */
                         int local_x = (int)sx - title_art_x, local_y = (int)sy - title_art_y;
                         int title_button_region = 0;
                         if (title_menu_active)
                             for (int i = 0; i < 12; i += 2)
                             {
                                 int bx = sh.menu_btn[i], by = sh.menu_btn[i + 1];
-                                /* Draw the enhancement as a horizontal colour strip
-                                 * through the middle of each bitmap button, rather than
-                                 * tinting its full red face. Keep the upper/lower artwork
-                                 * and the white button lettering untouched. */
-                                if (local_x >= bx + 8 && local_x <= bx + 152 &&
-                                    local_y >= by + 24 && local_y <= by + 38)
+                                if (local_x >= bx + 2 && local_x <= bx + 158 &&
+                                    local_y >= by + 2 && local_y <= by + 62)
                                 {
                                     title_button_region = 1;
                                     break;
@@ -2695,22 +2692,17 @@ static void show(void)
                             sy >= (uint32_t)(title_art_y + 555) && sy <= (uint32_t)(title_art_y + 760) &&
                             ((sx >= (uint32_t)(title_art_x + 245) && sx <= (uint32_t)(title_art_x + 485)) ||
                              (sx >= (uint32_t)(title_art_x + 575) && sx <= (uint32_t)(title_art_x + 855)));
-                        /* The pilot labels can change tint while Preferences or a
-                         * nested title dialog is selected. Keep their glyph pixels
-                         * white for every enhanced title-menu state, not just the
-                         * original red idle artwork. The central ship art is excluded. */
-                        unsigned pilot_max = red > green ? red : green;
-                        if (blue > pilot_max) pilot_max = blue;
-                        unsigned pilot_min = red < green ? red : green;
-                        if (blue < pilot_min) pilot_min = blue;
-                        if (title_pilot_text_region && pilot_max > 42u &&
-                            pilot_max > pilot_min + 18u)
+                        /* Only whiten red pilot-letter pixels, and explicitly keep
+                         * this pass out of every button rectangle. The previous broad
+                         * chroma test also turned nearby artwork white and split labels. */
+                        if (title_pilot_text_region && !title_button_region &&
+                            red > 20u && red > green + 7u && red > blue + 7u)
                         {
                             game_pixel = 0x00FFFFFFu;
                             red = green = blue = 255u;
                         }
                         else if (title_button_region &&
-                            red > 20u && red > green + 7u && red > blue + 7u)
+                            red > 12u && red > green + 5u && red > blue + 5u)
                         {
                             /* Recolour the complete red button face, including
                              * dark edge bands and anti-aliased red end caps. */

@@ -697,13 +697,14 @@ static uint32_t enhanced_strip_pixel(uint32_t p)
         unsigned lum = (r * 3u + g * 5u + b * 2u) / 10u;
         if (r >= 176u)
         {
-            /* Bright red radar/ship target marks become a clearer, luminous
-             * cyan-teal. Preserve their original brightness hierarchy. */
-            unsigned nr = lum / 12u;
-            unsigned ng = lum * 3u / 4u + 48u;
-            unsigned nb = lum * 4u / 5u + 64u;
-            if (ng > 220u) ng = 220u;
-            if (nb > 248u) nb = 248u;
+            /* Bright red ship/radar target marks should stand out clearly
+             * against the dark HUD. Drive cyan brightness from the original
+             * red channel (not weighted luminance, which made red marks dim). */
+            unsigned nr = r / 16u;
+            unsigned ng = r * 3u / 5u + 75u;
+            unsigned nb = r * 3u / 4u + 78u;
+            if (ng > 235u) ng = 235u;
+            if (nb > 255u) nb = 255u;
             return (nr << 16) | (ng << 8) | nb;
         }
         unsigned nr = lum / 9u, ng = lum / 2u, nb = lum < 150u ? lum + 65u : 215u;

@@ -33,6 +33,59 @@ static SDL_Window *evn_pinch_window(void)
     return window;
 }
 
+/* Inject an Android overlay mouse action into the focused guest window.
+ * x/y arrive normalized to the Android game surface, so the click remains
+ * aligned with the game window even when SDL uses a different logical size. */
+JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_onNativeMouse(JNIEnv *env, jclass clazz,
+                                               jint button, jint action,
+                                               jfloat x, jfloat y,
+                                               jboolean relative)
+{
+    (void)env;
+    (void)clazz;
+    (void)relative;
+    SDL_Window *window = SDL_GetMouseFocus();
+    if (!window) window = SDL_GetKeyboardFocus();
+    if (!window) {
+        int count = 0;
+        SDL_Window **windows = SDL_GetWindows(&count);
+        if (windows && count > 0) window = windows[0];
+    }
+    if (!window) {
+        SDL_Log("EV Nova Android mouse: no live SDL window");
+        return;
+    }
+
+    int width = 0, height = 0;
+    SDL_GetWindowSize(window, &width, &height);
+    if (width <= 0 || height <= 0) return;
+    float guestX = x * (float)width;
+    float guestY = y * (float)height;
+
+    SDL_Event event;
+    SDL_zero(event);
+    if (action == 2) { /* Android MotionEvent.ACTION_MOVE */
+        event.type = SDL_EVENT_MOUSE_MOTION;
+        event.motion.windowID = SDL_GetWindowID(window);
+        event.motion.x = guestX;
+        event.motion.y = guestY;
+        SDL_PushEvent(&event);
+        return;
+    }
+    if (action == 0 || action == 1) { /* ACTION_DOWN / ACTION_UP */
+        bool down = action == 0;
+        event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+        event.button.windowID = SDL_GetWindowID(window);
+        event.button.button = button == 0 ? SDL_BUTTON_LEFT : (Uint8)button;
+        event.button.down = down;
+        event.button.clicks = 1;
+        event.button.x = guestX;
+        event.button.y = guestY;
+        SDL_PushEvent(&event);
+    }
+}
+
 static void evn_push_pinch_event(SDL_EventType type, float scale)
 {
     SDL_Window *window = evn_pinch_window();

@@ -77,6 +77,7 @@ enum
     W_OPT_ENHANCED,
     W_OPT_EFFECTS,
     W_OPT_HUD_REPORT,
+    W_OPT_DIALOG_REPORT,
     W_OPT_MENU_MINUS,
     W_OPT_MENU_PLUS,
     W_MODAL, /* the panel itself: takes the clicks between its widgets */
@@ -169,10 +170,37 @@ static struct
 static unsigned hud_diag_red_candidates, hud_diag_bright_red_preserved, hud_diag_recoloured;
 static int hud_diag_strip_w, hud_diag_strip_h;
 static unsigned hud_diag_frames;
+static unsigned dialog_diag_id, dialog_diag_items, dialog_diag_red, dialog_diag_cyan;
+static int dialog_diag_width, dialog_diag_height, dialog_diag_depth;
+static unsigned dialog_diag_changes;
 
 /* A small independent enlargement for the Android Settings and Controls panels. */
 static float modal_scale = 1.0f;
 static int R(float v) { return (int)lroundf(v * sh.shell_ui * modal_scale); }
+
+static void copy_dialog_diagnostic_report(void)
+{
+    char report[512];
+    snprintf(report, sizeof report,
+        "EVN-Native in-game dialog diagnostics\\n"
+        "Dialog resource ID: %u\\n"
+        "Dialog stack depth: %d\\n"
+        "Dialog bounds: %d x %d\\n"
+        "DITL items: %u\\n"
+        "Latest item red pixels: %u\\n"
+        "Latest item cyan pixels: %u\\n"
+        "Selection/pixel changes observed: %u\\n"
+        "Enhancement: %s\\n",
+        dialog_diag_id, dialog_diag_depth, dialog_diag_width, dialog_diag_height,
+        dialog_diag_items, dialog_diag_red, dialog_diag_cyan, dialog_diag_changes,
+        sh.presentation_enhanced ? "ON" : "OFF");
+    if (SDL_SetClipboardText(report) == 0)
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,
+            "Dialog diagnostics copied", "The in-game dialog report is on the clipboard. Paste it into your ChatGPT chat.", NULL);
+    else
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING,
+            "Dialog diagnostics", "Could not copy the report to the clipboard on this device.", NULL);
+}
 
 static void copy_hud_diagnostic_report(void)
 {
@@ -1316,7 +1344,7 @@ static void modal_panel(void)
     int presentation_enabled = sh.presentation_enhanced;
     modal_scale = 1.08f; /* slightly larger Settings and Controls, independent of game dialogs */
     int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
-    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 6 : 3;
+    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 7 : 3;
     int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
     int ph = R(48) + rows * rh + R(76) + (sh.modal == M_SETTINGS ? R(18) : 0);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
@@ -1344,6 +1372,8 @@ static void modal_panel(void)
         checkbox_row(W_OPT_EFFECTS, ix, y, iw, rh - R(2), "Visual effects", "optional presentation", sh.presentation_effects);
         y += rh;
         checkbox_row(W_OPT_HUD_REPORT, ix, y, iw, rh - R(2), "HUD diagnostic report", "tap to copy the latest pixel report", 0);
+        y += rh;
+        checkbox_row(W_OPT_DIALOG_REPORT, ix, y, iw, rh - R(2), "In-game dialog diagnostics", "copy DLOG ID, item pixels and selection changes", 0);
         y += rh;
         const char* profile = presentation_enabled ? "Profile: EVN-NATIVE"
             : sh.presentation_effects ? "Profile: CUSTOM" : "Profile: ORIGINAL";
@@ -2366,6 +2396,11 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             continue;
 
         uint16_t actual_id = pe_dialog_resource_id(dialog);
+        dialog_diag_id = actual_id;
+        dialog_diag_items = item_count;
+        dialog_diag_depth = (int)dialog_count;
+        dialog_diag_width = right - left;
+        dialog_diag_height = bottom - top_y;
         /* Diagnostic-only item tracing: use the actual DLOG ID captured when
          * Nova created this dialog. Sample each DITL rectangle and log only
          * its first observation or a change in red/cyan pixel counts, so moving
@@ -2427,8 +2462,11 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                         red_pixels += (unsigned)enhanced_button_red(pixel);
                         cyan_pixels += (unsigned)(pg > pr + 18u && pb > pr + 18u && pg > 45u && pb > 55u);
                     }
+                dialog_diag_red = red_pixels;
+                dialog_diag_cyan = cyan_pixels;
                 if (!trace->seen[i] || trace->red[i] != red_pixels || trace->cyan[i] != cyan_pixels)
                 {
+                    ++dialog_diag_changes;
                     if (trace_logs < 512u)
                     {
                         uint32_t raw_type = rd32(item + 0x1Cu);
@@ -3069,6 +3107,8 @@ static void activate(int id)
     }
     else if (id == W_OPT_HUD_REPORT)
         copy_hud_diagnostic_report();
+    else if (id == W_OPT_DIALOG_REPORT)
+        copy_dialog_diagnostic_report();
     else if (id == W_OPT_MENU_MINUS || id == W_OPT_MENU_PLUS)
     {
         sh.game_menu_scale += id == W_OPT_MENU_PLUS ? 10 : -10;

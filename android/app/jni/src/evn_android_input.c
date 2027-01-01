@@ -33,6 +33,16 @@ static SDL_Window *evn_pinch_window(void)
     return window;
 }
 
+/* Inject a direct guest-window click for Android's invisible map controls. */
+JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_onNativeGuestClick(JNIEnv *env, jclass clazz,
+                                                    jfloat x, jfloat y)
+{
+    (void)env;
+    (void)clazz;
+    user32_inject_click(x, y);
+}
+
 /* Inject an Android overlay mouse action into the focused guest window.
  * x/y arrive normalized to the Android game surface, so the click remains
  * aligned with the game window even when SDL uses a different logical size. */

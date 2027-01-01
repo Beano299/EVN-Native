@@ -966,20 +966,15 @@ public final class EVNovaTouchControls extends View {
         paint.setColor(0xFFEAF2FA);paint.setTextAlign(Paint.Align.LEFT);paint.setTextSize(dp(14));
         canvas.drawText(extendRouteEnabled?"Extend route: ON":"Extend route: OFF",left+dp(12),rowTop+dp(26),paint);
     }
-    /** Activate the original Galaxy Map +/- button, calibrated from the 150% Nova layout. */
+    /** Click the original Galaxy Map +/- control using normalized guest-window coordinates. */
     private void triggerMapZoom(boolean zoomIn){
-        /*
-         * The original map's zoom controls sit on its bottom action strip:
-         * minus at x=63.54%, plus at x=65.43%, y=83.07% of the display.
-         * The Android overlay mirrors those controls, but must click the
-         * guest buttons themselves so the game's own hit testing handles zoom.
-         */
-        float targetX=getWidth()*(zoomIn?0.6543f:0.6354f);
-        float targetY=getHeight()*0.8307f;
+        // Positions measured from the supplied Nova screenshot at the default 150% UI scale.
+        float targetX=zoomIn?0.6543f:0.6354f;
+        float targetY=0.8307f;
         SDLActivity.onNativeMouse(0,MotionEvent.ACTION_MOVE,targetX,targetY,false);
-        SDLActivity.onNativeMouse(1,MotionEvent.ACTION_DOWN,targetX,targetY,false);
+        SDLActivity.onNativeMouse(0,MotionEvent.ACTION_DOWN,targetX,targetY,false);
         new Handler(Looper.getMainLooper()).postDelayed(
-            ()->SDLActivity.onNativeMouse(1,MotionEvent.ACTION_UP,targetX,targetY,false),55);
+            ()->SDLActivity.onNativeMouse(0,MotionEvent.ACTION_UP,targetX,targetY,false),55);
     }
     /** The map's original Done button closes the guest UI without an Android callback.
      * EV Nova, EV Classic and EV Override share this lower-right Done-button region.

@@ -648,7 +648,7 @@ void user32_inject_click(float fx, float fy)
     if (!w || !w->sdl || fx < 0.0f || fx > 1.0f || fy < 0.0f || fy > 1.0f)
         return;
     int sw = 0, sh = 0, x = 0, y = 0;
-    SDL_GetWindowSize(w->sdl, &sw, &sh);
+    shown(w, &sw, &sh);
     if (sw <= 0 || sh <= 0)
         return;
     to_game(w, fx * (float)sw, fy * (float)sh, &x, &y);
@@ -1233,6 +1233,16 @@ static void pump(void)
     SDL_Event e;
     while (SDL_PollEvent(&e))
     {
+        if (e.type == SDL_EVENT_USER && e.user.code == EVN_ANDROID_CLICK_EVENT)
+        {
+            uint32_t x_bits = (uint32_t)(uintptr_t)e.user.data1;
+            uint32_t y_bits = (uint32_t)(uintptr_t)e.user.data2;
+            float x = 0.0f, y = 0.0f;
+            memcpy(&x, &x_bits, sizeof x);
+            memcpy(&y, &y_bits, sizeof y);
+            user32_inject_click(x, y);
+            continue;
+        }
         if (scripted && /* the real mouse and keyboard, in a scripted run: not the game's */
             (((e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_KEY_UP) && e.key.which != SCRIPT_ID) ||
              (e.type == SDL_EVENT_MOUSE_MOTION && e.motion.which != SCRIPT_ID) ||

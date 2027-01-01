@@ -2688,6 +2688,40 @@ static void show(void)
                     dx = ((int)sw - dw) / 2;
                     dy = ((int)shh - dh) / 2;
                 }
+
+                /* The custom Settings/Controls/Plug-ins panels are rendered into
+                 * sh.cv while sh.screen remains SCR_MENU. Protect their exact
+                 * bounds from the title-art cyan spill filter below. */
+                int modal_x0 = 0, modal_y0 = 0, modal_x1 = 0, modal_y1 = 0;
+                if (sh.modal == M_SETTINGS || sh.modal == M_CONTROLS)
+                {
+                    float saved_modal_scale = modal_scale;
+                    modal_scale = 1.08f;
+                    int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
+                    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : 6;
+                    int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
+                    int ph = R(48) + rows * rh + R(76) + (sh.modal == M_SETTINGS ? R(18) : 0);
+                    modal_x0 = (sh.cw - pw) / 2;
+                    modal_y0 = (sh.ch - ph) / 2;
+                    modal_x1 = modal_x0 + pw;
+                    modal_y1 = modal_y0 + ph;
+                    modal_scale = saved_modal_scale;
+                }
+                else if (sh.modal == M_PLUGINS)
+                {
+                    int pages = (ed.navail + PL_PER_PAGE - 1) / PL_PER_PAGE;
+                    if (pages < 1) pages = 1;
+                    int rows = ed.navail - ed.page * PL_PER_PAGE;
+                    if (rows > PL_PER_PAGE) rows = PL_PER_PAGE;
+                    if (rows < 0) rows = 0;
+                    int rh = R(24), pw = R(480);
+                    int body = ed.navail ? rows * rh : R(72);
+                    int ph = R(76) + body + R(30) + (pages > 1 ? R(24) : 0) + R(48);
+                    modal_x0 = (sh.cw - pw) / 2;
+                    modal_y0 = (sh.ch - ph) / 2;
+                    modal_x1 = modal_x0 + pw;
+                    modal_y1 = modal_y0 + ph;
+                }
                 for (int y = 0; y < dh; ++y)
                 {
                     uint32_t sy = (uint32_t)((uint64_t)y * (uint32_t)sh.ch / (uint32_t)dh);
@@ -2846,11 +2880,16 @@ static void show(void)
                          * Preferences, etc.) whose cyan/teal menu controls are
                          * composed into the same canvas. Running the spill filter
                          * over those dialogs erases their borders and button faces. */
+                        int title_modal_region =
+                            sh.modal != M_NONE &&
+                            (int)sx >= modal_x0 && (int)sx < modal_x1 &&
+                            (int)sy >= modal_y0 && (int)sy < modal_y1;
                         int title_background_cyan =
                             sh.screen == SCR_MENU &&
                             green > red + 18u && blue > red + 18u &&
                             green > 55u && blue > 75u &&
-                            !title_button_region && !title_pilot_ship_pixel;
+                            !title_button_region && !title_pilot_ship_pixel &&
+                            !title_modal_region;
                         if ((!title_background_cyan || title_action_bar_region) &&
                             (red > 12u || green > 12u || blue > 27u))
                             menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] = game_pixel;

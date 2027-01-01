@@ -27,3 +27,5 @@ uint32_t pe_resource(uint32_t base, uint32_t type, uint32_t name, uint32_t* size
 /* FindResource's lookup: type and name as Win32 passes them (integer ids, "#n", or ANSI/UTF-16
  * strings). Returns the guest address of the IMAGE_RESOURCE_DATA_ENTRY (the HRSRC), or 0. */
 uint32_t pe_find_resource(uint32_t base, uint32_t type, uint32_t name, int wide);
+/* The real DLOG resource ID associated with a live DialogRecord, or 0xFFFF. */
+uint16_t pe_dialog_resource_id(uint32_t object);

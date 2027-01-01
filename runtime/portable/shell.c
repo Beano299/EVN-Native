@@ -2566,9 +2566,6 @@ static void compose(void)
     user32_set_frame_rect(fx, 0, w, h);
 }
 
-#if defined(__ANDROID__)
-
-
 static void show(void)
 {
     compose();

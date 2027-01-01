@@ -689,6 +689,9 @@ static void look_from(const char* path)
 static const unsigned char T_PICT[4] = { 'P', 'I', 'C', 'T' };
 static unsigned char* g_pict;
 static uint32_t g_pict_n;
+/* Original silver status artwork retained for the left HUD panel. */
+static uint32_t* left_strip;
+static int left_strip_h;
 
 static void pict_from(const char* path)
 {
@@ -808,6 +811,9 @@ static void load_status_art(const char* game_guest)
 {
     free(sh.strip);
     sh.strip = NULL;
+    free(left_strip);
+    left_strip = NULL;
+    left_strip_h = 0;
     sh.have_strip = 0;
     sh.strip_h = 0;
     sh.stretch_in = -1; /* (sh starts zeroed: row 0 would be a box) */
@@ -837,6 +843,29 @@ static void load_status_art(const char* game_guest)
             sh.strip[(size_t)y * (size_t)sw + (size_t)x] = px[(size_t)(sy < h ? sy : h - 1) * (size_t)w + (size_t)(sx < w ? sx : w - 1)];
         }
     free(px);
+
+    /* Keep the left shell panel silver even when the right game HUD uses PICT 706. */
+    each_game_rez(game_guest, pict_original_from);
+    int original_w = 0, original_h = 0;
+    uint32_t* original_px = g_pict ? pict_decode(g_pict, g_pict_n, &original_w, &original_h) : NULL;
+    free(g_pict);
+    g_pict = NULL;
+    g_pict_n = 0;
+    if (original_px && original_w > 0 && original_h > 0)
+    {
+        left_strip_h = R((float)original_h);
+        left_strip = (uint32_t*)malloc((size_t)sw * (size_t)left_strip_h * 4);
+        if (left_strip)
+            for (int y = 0; y < left_strip_h; ++y)
+                for (int x = 0; x < sw; ++x)
+                {
+                    int sx = (int)((float)x * (float)original_w / (float)sw);
+                    int sy = (int)((float)y / sh.shell_ui);
+                    left_strip[(size_t)y * (size_t)sw + (size_t)x] =
+                        original_px[(size_t)(sy < original_h ? sy : original_h - 1) * (size_t)original_w + (size_t)(sx < original_w ? sx : original_w - 1)];
+                }
+    }
+    free(original_px);
     sh.strip_h = shh, sh.have_strip = 1;
     find_stretch();
     rt_log("[shell] PICT %d (the status bar): %d x %d%s\n", sh.status_pict, w, h,
@@ -1261,7 +1290,9 @@ static void side_panel(int h)
     int en = sh.stretch_in >= 0 && h > sh.strip_h ? sh.stretch_end - sh.stretch_edge : 0;
     if (en)
         b = h - en;
-    uint32_t inside = sh.have_strip && sh.strip_h > R(100) ? sh.strip[(size_t)R(100) * (size_t)sh.sb + (size_t)R(30)] : 0;
+    const uint32_t* silver = left_strip ? left_strip : sh.strip;
+    int silver_h = left_strip ? left_strip_h : sh.strip_h;
+    uint32_t inside = sh.have_strip && silver_h > R(100) ? silver[(size_t)R(100) * (size_t)sh.sb + (size_t)R(30)] : 0;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < S; ++x)
         {
@@ -1273,7 +1304,7 @@ static void side_panel(int h)
             if (in_screens && y >= sep && y < box2 && sh.have_strip)
             {
                 int sy = R(286) + (y - sep);
-                *o = enhanced_strip_pixel(sh.strip[(size_t)(sy < sh.strip_h ? sy : sh.strip_h - 1) * (size_t)sh.sb + (size_t)sx]);
+                *o = silver[(size_t)(sy < silver_h ? sy : silver_h - 1) * (size_t)sh.sb + (size_t)sx];
                 continue;
             }
             if (in_screens && sx >= l && sx < r)
@@ -1287,17 +1318,17 @@ static void side_panel(int h)
                 continue;
             }
             int sy = in_screens ? side0 + (y - t) % side_n : en && y >= b ? sh.stretch_edge + (y - b) : y;
-            if (sy >= sh.strip_h) /* a screen taller than the art: its bottom's pattern again, when it */
+            if (sy >= silver_h) /* a screen taller than the art: its bottom's pattern again, when it */
             {                      /* has one below the boxes; else black, as the game leaves it */
-                int span = sh.strip_h - b > R(200) ? R(200) : sh.strip_h - b;
+                int span = silver_h - b > R(200) ? R(200) : silver_h - b;
                 if (span < R(48))
                 {
                     *o = 0;
                     continue;
                 }
-                sy = sh.strip_h - span + (sy - sh.strip_h) % span;
+                sy = silver_h - span + (sy - silver_h) % span;
             }
-            *o = enhanced_strip_pixel(sh.strip[(size_t)sy * (size_t)sh.sb + (size_t)sx]);
+            *o = silver[(size_t)sy * (size_t)sh.sb + (size_t)sx];
         }
     if (!sh.have_strip)
     {

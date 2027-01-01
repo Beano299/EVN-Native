@@ -14,6 +14,7 @@
         <activity
             android:name="com.evnova.app.EVNovaActivity"
             android:process=":game"
+            android:theme="@style/AppTheme"
             android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density|navigation"
             android:exported="false"
             android:screenOrientation="landscape"

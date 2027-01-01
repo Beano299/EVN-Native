@@ -43,8 +43,15 @@ for y in range(height):
 # after Android downsizes the icon. Only the lettering's tight lower-centre
 # region is processed; the surrounding planet and shadows remain untouched.
 wordmark = logo.crop((285, 765, 745, 870))
-wordmark_l = wordmark.convert("L")
-wordmark_mask = wordmark_l.point(lambda value: 255 if value >= 172 else 0)
+wordmark_mask = Image.new("L", wordmark.size, 0)
+wordmark_pixels = wordmark.load()
+mask_pixels = wordmark_mask.load()
+for wy in range(wordmark.height):
+    for wx in range(wordmark.width):
+        wr, wg, wb, wa = wordmark_pixels[wx, wy]
+        wh, ws, wv = colorsys.rgb_to_hsv(wr / 255, wg / 255, wb / 255)
+        if wa > 0 and ws < 0.34 and wv > 0.62:
+            mask_pixels[wx, wy] = 255
 wordmark_mask = wordmark_mask.filter(ImageFilter.MaxFilter(5))
 wordmark_overlay = Image.new("RGBA", wordmark.size, (248, 250, 252, 0))
 wordmark_overlay.putalpha(wordmark_mask)

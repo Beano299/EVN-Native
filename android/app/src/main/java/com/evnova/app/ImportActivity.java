@@ -410,26 +410,7 @@ public final class ImportActivity extends Activity {
             else if(hasGameFiles()) { selectedEdition=NOVA; launchGame(NOVA); }
             else chooseZip(PICK_NOVA);
         });
-        addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->{
-            showStyledMenu("ANDROID SETTINGS / IMPORT",
-                new String[]{
-                    gameMenuLabel("NOVA",hasGameFiles()),
-                    gameMenuLabel("CLASSIC",hasEdition(CLASSIC)),
-                    gameMenuLabel("OVERRIDE",hasEdition(OVERRIDE)),
-                    (hasRev()?"✓  ":"＋  ")+"EV Classic Revisited (rEV 1.1)"+(hasRev()?"   INSTALLED":"   IMPORT ZIP"),
-                    (hasRev()?(isRevEnabled()?"☑  ":"☐  ")+"Use rEV 1.1"+(isRevEnabled()?"   ON":"   OFF"):"Use rEV 1.1   INSTALL FIRST"),
-                    (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
-                    (hasRevXL()?"✓  ":"＋  ")+"rEV XL Ships (optional)"+(hasRevXL()?"   INSTALLED":"   IMPORT ZIP"),
-                    "Import Pilots","Export Pilots","Open Android Settings","Copy Runtime Diagnostics / Menu Trace","Back"},
-                new Runnable[]{
-                    ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
-                    ()->chooseZip(PICK_REV),()->toggleRevPlugin(),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
-                    ()->choosePilotEdition(false),()->choosePilotEdition(true),
-                    ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
-                        catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
-                    ()->copyRuntimeDiagnostics(),
-                    ()->{}});
-        });
+        addCommand(commandPanel,"⚙   Android Settings / Import",0xFF174D72,()->showAndroidSettingsImportMenu());
         addCommand(commandPanel,"🧩   Plug-in Manager",0xFF126A98,()->showPluginHome());
         addCommand(commandPanel,"🎮   Controller Configuration",0xFF174D72,()->{
             showStyledMenu("CONTROLLER CONFIGURATION",
@@ -2709,22 +2690,55 @@ public final class ImportActivity extends Activity {
         }
     }
 
+    private void showAndroidSettingsImportMenu(){
+        showStyledMenu("ANDROID SETTINGS / IMPORT",
+            new String[]{
+                gameMenuLabel("NOVA",hasGameFiles()),
+                gameMenuLabel("CLASSIC",hasEdition(CLASSIC)),
+                gameMenuLabel("OVERRIDE",hasEdition(OVERRIDE)),
+                (hasRev()?"✓  ":"＋  ")+"EV Classic Revisited (rEV 1.1)"+(hasRev()?"   INSTALLED":"   IMPORT ZIP"),
+                (hasRev()?(isRevEnabled()?"☑  ":"☐  ")+"Use rEV 1.1"+(isRevEnabled()?"   ON":"   OFF"):"Use rEV 1.1   INSTALL FIRST"),
+                (hasRevXData()?"✓  ":"＋  ")+"rEV xData (optional)"+(hasRevXData()?"   INSTALLED":"   IMPORT ZIP"),
+                (hasRevXL()?"✓  ":"＋  ")+"rEV XL Ships (optional)"+(hasRevXL()?"   INSTALLED":"   IMPORT ZIP"),
+                "Import Pilots","Export Pilots","Open Android Settings","Copy Runtime Diagnostics / Menu Trace","Back"},
+            new Runnable[]{
+                ()->chooseZip(PICK_NOVA),()->chooseZip(PICK_CLASSIC),()->chooseZip(PICK_OVERRIDE),
+                ()->chooseZip(PICK_REV),()->toggleRevPlugin(),()->chooseZip(PICK_REV_XDATA),()->chooseZip(PICK_REV_XL),
+                ()->choosePilotEdition(false),()->choosePilotEdition(true),
+                ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
+                    catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
+                ()->copyRuntimeDiagnostics(),
+                ()->showScreen()});
+    }
+
     private void choosePilotEdition(boolean exporting){
-        String[] editions={NOVA,CLASSIC,OVERRIDE};
-        new AlertDialog.Builder(this).setTitle(exporting?"Export which game's pilots?":"Import pilots into which game?")
-            .setItems(editions,(dialog,which)->{
-                pilotEdition=editions[which];
-                if(exporting){
-                    Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                    startActivityForResult(intent,PICK_PILOT_EXPORT);                }else{
-                    Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                    intent.addCategory(Intent.CATEGORY_OPENABLE);
-                    intent.setType("*/*");
-                    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
-                    startActivityForResult(intent,PICK_PILOT_IMPORT);
-                }
-            }).show();
+        showStyledMenu(exporting?"EXPORT PILOTS — SELECT GAME":"IMPORT PILOTS — SELECT GAME",
+            new String[]{
+                "EV NOVA"+(hasGameFiles()?"   INSTALLED":"   NOT INSTALLED"),
+                "EV CLASSIC"+(hasEdition(CLASSIC)?"   INSTALLED":"   NOT INSTALLED"),
+                "EV OVERRIDE"+(hasEdition(OVERRIDE)?"   INSTALLED":"   NOT INSTALLED"),
+                "Back"},
+            new Runnable[]{
+                ()->openPilotPicker(NOVA,exporting),
+                ()->openPilotPicker(CLASSIC,exporting),
+                ()->openPilotPicker(OVERRIDE,exporting),
+                ()->showAndroidSettingsImportMenu()
+            });
+    }
+
+    private void openPilotPicker(String edition,boolean exporting){
+        pilotEdition=edition;
+        if(exporting){
+            Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(intent,PICK_PILOT_EXPORT);
+        }else{
+            Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+            startActivityForResult(intent,PICK_PILOT_IMPORT);
+        }
     }
 
     private void exportPilots(Uri treeUri)throws Exception{

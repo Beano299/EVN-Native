@@ -13,9 +13,12 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Gravity;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.drawable.GradientDrawable;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -42,8 +45,10 @@ public final class EVNovaActivity extends SDLActivity {
     private EVNovaGamepad gamepad;
     private EVNovaTouchControls touchControls;
     private Button titleKeyboardButton;
+    private ImageView titleProjectLogo;
     // Native title-screen state can arrive before the overlay is created.
     private boolean titleKeyboardVisible;
+    private boolean titleProjectLogoVisible;
 
     @Override
     protected String[] getArguments() {
@@ -298,6 +303,35 @@ public final class EVNovaActivity extends SDLActivity {
             mLayout.addView(titleKeyboardButton, keyboardParams);
             titleKeyboardButton.bringToFront();
             titleKeyboardButton.setOnClickListener(v -> toggleTitleKeyboard());
+
+            // The EV Nova Native project mark is a separate, non-interactive
+            // overlay. Native code shows it only on the Enhanced title menu.
+            titleProjectLogo = new ImageView(this);
+            try (InputStream logoStream = getAssets().open("launcher/evn_native_logo.png")) {
+                Bitmap logo = BitmapFactory.decodeStream(logoStream);
+                if (logo != null) {
+                    // Trim the source icon's outer black padding while retaining
+                    // its rounded frame, starfield and EV NOVA NATIVE lettering.
+                    int inset = Math.round(logo.getWidth() * 0.094f);
+                    int crop = Math.min(logo.getWidth(), logo.getHeight()) - inset * 2;
+                    if (crop > 0) logo = Bitmap.createBitmap(logo, inset, inset, crop, crop);
+                    titleProjectLogo.setImageBitmap(logo);
+                }
+            } catch (Exception error) {
+                android.util.Log.w("EVNova", "Could not load EV Nova Native title logo", error);
+            }
+            titleProjectLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            titleProjectLogo.setClickable(false);
+            titleProjectLogo.setFocusable(false);
+            titleProjectLogo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            titleProjectLogo.setVisibility(titleProjectLogoVisible ? View.VISIBLE : View.GONE);
+            RelativeLayout.LayoutParams logoParams = new RelativeLayout.LayoutParams(
+                    diagDp(this, 72), diagDp(this, 72));
+            logoParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+            logoParams.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
+            logoParams.topMargin = diagDp(this, 10);
+            logoParams.rightMargin = diagDp(this, 10);
+            mLayout.addView(titleProjectLogo, logoParams);
         }
     }
 
@@ -333,6 +367,12 @@ public final class EVNovaActivity extends SDLActivity {
                 titleKeyboardButton.setVisibility(titleKeyboardVisible ? View.VISIBLE : View.GONE);
                 if (titleKeyboardVisible) titleKeyboardButton.bringToFront();
             }
+            return true;
+        }
+        if (command == 0x8002) {
+            titleProjectLogoVisible = param instanceof Integer && ((Integer) param) != 0;
+            if (titleProjectLogo != null)
+                titleProjectLogo.setVisibility(titleProjectLogoVisible ? View.VISIBLE : View.GONE);
             return true;
         }
         return super.onUnhandledMessage(command, param);

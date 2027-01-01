@@ -173,6 +173,10 @@ static unsigned hud_diag_frames;
 static unsigned dialog_diag_id, dialog_diag_items, dialog_diag_red, dialog_diag_cyan;
 static int dialog_diag_width, dialog_diag_height, dialog_diag_depth;
 static unsigned dialog_diag_changes;
+static uint32_t dialog_diag_object;
+static unsigned dialog_diag_item_red[256], dialog_diag_item_cyan[256];
+static int dialog_diag_item_rect[256][4];
+static unsigned char dialog_diag_item_valid[256];
 
 /* A small independent enlargement for the Android Settings and Controls panels. */
 static float modal_scale = 1.0f;
@@ -180,20 +184,31 @@ static int R(float v) { return (int)lroundf(v * sh.shell_ui * modal_scale); }
 
 static void copy_dialog_diagnostic_report(void)
 {
-    char report[512];
-    snprintf(report, sizeof report,
+    char report[4096];
+    size_t used = (size_t)snprintf(report, sizeof report,
         "EVN-Native in-game dialog diagnostics\\n"
         "Dialog resource ID: %u\\n"
         "Dialog stack depth: %d\\n"
         "Dialog bounds: %d x %d\\n"
         "DITL items: %u\\n"
-        "Latest item red pixels: %u\\n"
-        "Latest item cyan pixels: %u\\n"
         "Selection/pixel changes observed: %u\\n"
-        "Enhancement: %s\\n",
+        "Enhancement: %s\\n"
+        "Per-item samples (index x,y widthxheight red cyan):\\n",
         dialog_diag_id, dialog_diag_depth, dialog_diag_width, dialog_diag_height,
-        dialog_diag_items, dialog_diag_red, dialog_diag_cyan, dialog_diag_changes,
+        dialog_diag_items, dialog_diag_changes,
         sh.presentation_enhanced ? "ON" : "OFF");
+    for (unsigned i = 0; i < dialog_diag_items && i < 256u && used < sizeof report; ++i)
+        if (dialog_diag_item_valid[i])
+        {
+            int n = snprintf(report + used, sizeof report - used,
+                "%u %d,%d %dx%d %u %u\\n", i,
+                dialog_diag_item_rect[i][0], dialog_diag_item_rect[i][1],
+                dialog_diag_item_rect[i][2], dialog_diag_item_rect[i][3],
+                dialog_diag_item_red[i], dialog_diag_item_cyan[i]);
+            if (n < 0 || (size_t)n >= sizeof report - used)
+                break;
+            used += (size_t)n;
+        }
     if (SDL_SetClipboardText(report) == 0)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,
             "Dialog diagnostics copied", "The in-game dialog report is on the clipboard. Paste it into your ChatGPT chat.", NULL);
@@ -2396,6 +2411,15 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             continue;
 
         uint16_t actual_id = pe_dialog_resource_id(dialog);
+        if (dialog_diag_object != dialog || dialog_diag_id != actual_id ||
+            dialog_diag_items != item_count)
+        {
+            dialog_diag_object = dialog;
+            memset(dialog_diag_item_red, 0, sizeof dialog_diag_item_red);
+            memset(dialog_diag_item_cyan, 0, sizeof dialog_diag_item_cyan);
+            memset(dialog_diag_item_rect, 0, sizeof dialog_diag_item_rect);
+            memset(dialog_diag_item_valid, 0, sizeof dialog_diag_item_valid);
+        }
         dialog_diag_id = actual_id;
         dialog_diag_items = item_count;
         dialog_diag_depth = (int)dialog_count;
@@ -2450,7 +2474,10 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                 int iw = ir - il, ih = ib - it;
                 if (iw <= 0 || ih <= 0 || il < 0 || it < 0 ||
                     ir > w || ib > h || (uint64_t)iw * (uint64_t)ih > 100000u)
+                {
+                    dialog_diag_item_valid[i] = 0;
                     continue;
+                }
                 unsigned red_pixels = 0, cyan_pixels = 0;
                 for (int py = it; py < ib; ++py)
                     for (int px = il; px < ir; ++px)
@@ -2464,6 +2491,13 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                     }
                 dialog_diag_red = red_pixels;
                 dialog_diag_cyan = cyan_pixels;
+                dialog_diag_item_red[i] = red_pixels;
+                dialog_diag_item_cyan[i] = cyan_pixels;
+                dialog_diag_item_rect[i][0] = il;
+                dialog_diag_item_rect[i][1] = it;
+                dialog_diag_item_rect[i][2] = iw;
+                dialog_diag_item_rect[i][3] = ih;
+                dialog_diag_item_valid[i] = 1;
                 if (!trace->seen[i] || trace->red[i] != red_pixels || trace->cyan[i] != cyan_pixels)
                 {
                     ++dialog_diag_changes;

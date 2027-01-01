@@ -3175,6 +3175,20 @@ void shell_flip(Guest* g)
         sh.hover = sh.press = W_NONE;
     }
     sh.screen = screen;
+#if defined(__ANDROID__)
+    /* Keep the EV Nova Native project logo as a real image overlay on the
+     * Enhanced title menu. The launcher intro artwork is a separate screen;
+     * this message drives the bundled square project mark over the game's
+     * original title artwork without changing the original starfield or HUD. */
+    static int enhanced_project_logo_visible = -1;
+    int show_project_logo = sh.presentation_enhanced && title_menu_active &&
+        sh.screen == SCR_MENU && sh.modal == M_NONE;
+    if (show_project_logo != enhanced_project_logo_visible)
+    {
+        SDL_SendAndroidMessage(0x8002u, show_project_logo ? 1 : 0);
+        enhanced_project_logo_visible = show_project_logo;
+    }
+#endif
 
     /* Enter Nova's modal map loop only after the current SDL event dispatch has
      * returned to the guest frame loop. Running it from shell_key re-entered the

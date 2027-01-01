@@ -276,3 +276,5 @@ jobs:
 # Rebuild trigger: sample unlocked DirectDraw primary surfaces for red menu-panel diagnostics.
 
 # Rebuild trigger: periodically sample DirectDraw frames so menu navigation is captured.
+
+# Rebuild trigger: in-game DLOG diagnostic report in Settings.

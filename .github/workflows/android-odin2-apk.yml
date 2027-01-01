@@ -40,6 +40,7 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'android/build-debug.sh'
+      - 'android/create_launcher_icons.py'
       - 'meta/EV_Nova.ce-r4.patches.json'
       - 'meta/EV_Nova.ce-r4.android.patches.json'
       - 'menu-and-hud-scaling (1).zip'

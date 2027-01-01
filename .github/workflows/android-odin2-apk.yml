@@ -1,5 +1,5 @@
 name: Android Odin 2 APK
-# Rebuild trigger updated after selectable horizontal universe tiles, starfield and dialog colour-range diagnostics; include DITL item-type diagnostic output
+# Rebuild trigger: restore title action-bar transparency protection from Build 917 in Build 954.
 
 on:
   workflow_dispatch:

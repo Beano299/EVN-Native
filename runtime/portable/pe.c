@@ -213,6 +213,14 @@ extern GuestFn rt_hook_dialog_dispatch_return;
 extern float shell_game_menu_scale(void);
 extern float shell_game_menu_geometry_scale(void);
 
+/* The HUD has its own device scale, separate from Game Menu Size. */
+extern float shell_hud_scale(void);
+extern GuestFn rt_hook_hud_init;
+extern GuestFn rt_hook_hud_load_enter;
+extern GuestFn rt_hook_hud_load_leave;
+extern GuestFn rt_hook_hud_text_enter;
+extern GuestFn rt_hook_hud_text_leave;
+
 static int dialog_is_scalable(uint16_t id)
 {
     return (id >= 0x03E8 && id <= 0x03FF && id != 0x03F2) ||
@@ -504,12 +512,70 @@ static void dialog_dispatch_return_hook(Guest* g)
     ++traces;
 }
 
+
+#define CE_SCALE 0x00BEC168u
+#define CE_SCALED 0x00BEC170u
+#define HUD_SCALE 0x00BEC800u /* unused page slack after .p_bss */
+#define HUD_SCALED 0x00BEC808u
+
+typedef struct ScaleSave { double scale; uint8_t scaled; int on; } ScaleSave;
+static ScaleSave hud_load_save, hud_text_save;
+
+static void hud_swap_in(ScaleSave* s)
+{
+    if (s->on)
+        return;
+    memcpy(&s->scale, GUEST_PTR(CE_SCALE), 8);
+    s->scaled = *(uint8_t*)GUEST_PTR(CE_SCALED);
+    s->on = 1;
+    memcpy(GUEST_PTR(CE_SCALE), GUEST_PTR(HUD_SCALE), 8);
+    *(uint8_t*)GUEST_PTR(CE_SCALED) = *(uint8_t*)GUEST_PTR(HUD_SCALED);
+}
+
+static void hud_swap_out(ScaleSave* s)
+{
+    if (!s->on)
+        return;
+    memcpy(GUEST_PTR(CE_SCALE), &s->scale, 8);
+    *(uint8_t*)GUEST_PTR(CE_SCALED) = s->scaled;
+    s->on = 0;
+}
+
+/* Before CE's status-bar scaling setup runs. */
+static void hud_init(Guest* g)
+{
+    (void)g;
+    double hud = (double)shell_hud_scale();
+    memcpy(GUEST_PTR(HUD_SCALE), &hud, 8);
+    *(uint8_t*)GUEST_PTR(HUD_SCALED) = hud < 0.999 || hud > 1.001;
+    wr32(0x0088C020u, (uint32_t)(194.0 * hud + 0.5));
+    rt_log("[hud-scale] HUD %.2f, independent of menus\\n", hud);
+}
+
+/* The interface layout and status-bar picture. */
+static void hud_load_enter(Guest* g) { (void)g; hud_swap_in(&hud_load_save); }
+static void hud_load_leave(Guest* g) { (void)g; hud_swap_out(&hud_load_save); }
+
+/* TextSize is shared: swap only for calls from the status bar's code. */
+static void hud_text_enter(Guest* g)
+{
+    uint32_t from = rd32(g->esp);
+    if (from >= 0x0045D000u && from < 0x00462000u)
+        hud_swap_in(&hud_text_save);
+}
+static void hud_text_leave(Guest* g) { (void)g; hud_swap_out(&hud_text_save); }
+
 static void install_dialog_scale_hook(void)
 {
     rt_hook_dialog_created = dialog_created_hook;
     rt_hook_dialog_dispatch_enter = dialog_dispatch_enter_hook;
     rt_hook_dialog_dispatch_return = dialog_dispatch_return_hook;
-    rt_log("[recomp] CE r4 in-game dialog size and dispatch hooks installed\n");
+    rt_hook_hud_init = hud_init;
+    rt_hook_hud_load_enter = hud_load_enter;
+    rt_hook_hud_load_leave = hud_load_leave;
+    rt_hook_hud_text_enter = hud_text_enter;
+    rt_hook_hud_text_leave = hud_text_leave;
+    rt_log("[recomp] CE r4 in-game dialog and independent HUD scale hooks installed\\n");
 }
 #endif
 

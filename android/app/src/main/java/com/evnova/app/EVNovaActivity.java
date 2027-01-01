@@ -304,30 +304,28 @@ public final class EVNovaActivity extends SDLActivity {
             titleKeyboardButton.bringToFront();
             titleKeyboardButton.setOnClickListener(v -> toggleTitleKeyboard());
 
-            // Keep the square launcher mark as a separate optional title overlay.
+            // Wide EVN-Native Project artwork for Enhanced title presentation.
+            // The square launcher icon remains a separate app asset and is not overlaid here.
             titleProjectLogo = new ImageView(this);
-            try (InputStream logoStream = getAssets().open("launcher/evn_native_logo.png")) {
+            try (InputStream logoStream = getAssets().open(
+                    "launcher/evn_native_project_logo_overlay.png")) {
                 Bitmap logo = BitmapFactory.decodeStream(logoStream);
-                if (logo != null) {
-                    int inset = Math.round(logo.getWidth() * 0.094f);
-                    int crop = Math.min(logo.getWidth(), logo.getHeight()) - inset * 2;
-                    if (crop > 0) logo = Bitmap.createBitmap(logo, inset, inset, crop, crop);
-                    titleProjectLogo.setImageBitmap(logo);
-                }
+                if (logo != null) titleProjectLogo.setImageBitmap(logo);
             } catch (Exception error) {
-                android.util.Log.w("EVNova", "Could not load EV Nova Native title logo", error);
+                android.util.Log.w("EVNova", "Could not load EVN-Native Project title artwork", error);
             }
             titleProjectLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            titleProjectLogo.setAdjustViewBounds(true);
             titleProjectLogo.setClickable(false);
             titleProjectLogo.setFocusable(false);
             titleProjectLogo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             titleProjectLogo.setVisibility(titleProjectLogoVisible ? View.VISIBLE : View.GONE);
+            int logoWidth = Math.round(getResources().getDisplayMetrics().widthPixels * 0.82f);
+            int logoHeight = Math.max(diagDp(this, 28), Math.round(logoWidth * 0.164f));
             RelativeLayout.LayoutParams logoParams = new RelativeLayout.LayoutParams(
-                    diagDp(this, 72), diagDp(this, 72));
-            logoParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-            logoParams.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
-            logoParams.topMargin = diagDp(this, 10);
-            logoParams.rightMargin = diagDp(this, 10);
+                    logoWidth, logoHeight);
+            logoParams.addRule(RelativeLayout.CENTER_HORIZONTAL);
+            logoParams.topMargin = Math.round(getResources().getDisplayMetrics().heightPixels * 0.43f);
             mLayout.addView(titleProjectLogo, logoParams);
         }
     }

@@ -606,7 +606,8 @@ public final class EVNovaTouchControls extends View {
         confirm.show();
     }
 
-    /** Restart SDL in a fresh :game process, preserving the selected edition. */
+    /** Hand off restart through the launcher process so SDL is recreated only
+     * after the previous :game process has fully exited. */
     private void restartCurrentGame(){
         if(!(getContext() instanceof Activity))return;
         Activity activity=(Activity)getContext();
@@ -614,29 +615,23 @@ public final class EVNovaTouchControls extends View {
             ?activity.getIntent().getStringExtra("evnova.edition"):null;
         if(edition==null||edition.trim().isEmpty())edition="EV Nova";
 
-        Intent launch=new Intent(activity,EVNovaActivity.class);
-        launch.putExtra("evnova.edition",edition);
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
-
-        // SDLActivity keeps process-wide native thread state and deliberately
-        // rejects a second SDL session in the same process. Schedule the fresh
-        // activity with Android first, allow onDestroy/nativeQuit to run, then
-        // terminate only the old :game process. The alarm survives process death.
-        PendingIntent relaunch=PendingIntent.getActivity(activity,0,launch,
-            PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        AlarmManager alarms=(AlarmManager)activity.getSystemService(Context.ALARM_SERVICE);
-        if(alarms==null){
+        // RestartActivity runs in the app's main process, not SDL's :game process.
+        // It waits for this process to disappear before starting a fresh SDL activity.
+        Intent handoff=new Intent(activity,RestartActivity.class);
+        handoff.putExtra("evnova.edition",edition);
+        handoff.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        try{
+            activity.startActivity(handoff);
+            activity.finish();
+            new Handler(Looper.getMainLooper()).postDelayed(
+                ()->Process.killProcess(Process.myPid()),900L);
+        }catch(RuntimeException error){
+            android.util.Log.e("EVNova","Could not hand off game restart",error);
             new AlertDialog.Builder(activity)
                 .setTitle("RESTART UNAVAILABLE")
-                .setMessage("Android could not schedule the game restart. The current session has been left running.")
+                .setMessage("Android could not start the restart handoff. The current game has been left running.")
                 .setPositiveButton("OK",null).show();
-            return;
         }
-        alarms.set(AlarmManager.ELAPSED_REALTIME_WAKEUP,
-            SystemClock.elapsedRealtime()+2400L,relaunch);
-        activity.finish();
-        new Handler(Looper.getMainLooper()).postDelayed(
-            ()->Process.killProcess(Process.myPid()),1400L);
     }
 
     /** Launcher-styled confirmation shown before returning to the game launcher. */

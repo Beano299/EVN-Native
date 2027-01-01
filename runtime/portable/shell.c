@@ -2640,38 +2640,10 @@ static void show(void)
             }
             if (menu_backdrop && menu_backdrop_cap >= count)
             {
-                /* Deep blue-black vertical gradient, then deterministic stars. */
-                for (uint32_t y = 0; y < shh; ++y)
-                {
-                    /* Muted midnight-navy backdrop with restrained blue saturation;
-                     * the title artwork and stars remain the visual focus. */
-                    unsigned t = (unsigned)((uint64_t)y * 255u / (shh > 1u ? shh - 1u : 1u));
-                    /* Restore the original EVN enhancement-default gradient. */
-                    unsigned red = 3u + t * 4u / 255u;
-                    unsigned green = 10u + t * 10u / 255u;
-                    unsigned blue = 20u + t * 19u / 255u;
-                    uint32_t pixel = (red << 16) | (green << 8) | blue;
-                    for (uint32_t x = 0; x < sw; ++x)
-                        menu_backdrop[(size_t)y * sw + x] = pixel;
-                }
-                uint32_t rng = 0x6D2B79F5u;
-                uint32_t stars = (sw * shh) / 1100u;
-                if (stars > 2600u) stars = 2600u;
-                if (stars < 500u) stars = 500u;
-                for (uint32_t i = 0; i < stars; ++i)
-                {
-                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
-                    uint32_t x = rng % sw;
-                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
-                    uint32_t y = rng % shh;
-                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
-                    unsigned glow = 90u + (rng & 127u);
-                    menu_backdrop[(size_t)y * sw + x] =
-                        (glow << 16) | (glow << 8) | (glow + 12u > 255u ? 255u : glow + 12u);
-                    if ((rng & 7u) == 0 && x + 1u < sw)
-                        menu_backdrop[(size_t)y * sw + x + 1u] =
-                            ((glow / 2u) << 16) | ((glow / 2u) << 8) | (glow / 2u + 4u);
-                }
+                /* Start from the game's original title artwork. Do not synthesize a
+                 * blue-tinted starfield behind it: both presentation profiles use
+                 * the original Escape Velocity starfield pixels from sh.cv. */
+                memset(menu_backdrop, 0, count * sizeof(uint32_t));
 
                 /* Fill the landscape display with the title menu so its options are
                  * readable on handheld screens. Keep non-title splash screens aspect-fitted. */

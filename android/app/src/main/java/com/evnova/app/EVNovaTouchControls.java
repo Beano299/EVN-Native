@@ -966,21 +966,20 @@ public final class EVNovaTouchControls extends View {
         paint.setColor(0xFFEAF2FA);paint.setTextAlign(Paint.Align.LEFT);paint.setTextSize(dp(14));
         canvas.drawText(extendRouteEnabled?"Extend route: ON":"Extend route: OFF",left+dp(12),rowTop+dp(26),paint);
     }
-    /** Send the same edition-aware zoom click from both the map overlay and cog menu. */
+    /** Activate the original Galaxy Map +/- button, calibrated from the 150% Nova layout. */
     private void triggerMapZoom(boolean zoomIn){
         /*
-         * Do not click the guest map's tiny +/- controls: their positions move
-         * when the in-game UI scale changes. The runtime already converts SDL
-         * pinch events into the original map UI's mouse-wheel zoom messages.
-         * Move the guest pointer to the map centre first so that wheel input is
-         * delivered over the map, then send exactly one wheel notch.
+         * The original map's zoom controls sit on its bottom action strip:
+         * minus at x=63.54%, plus at x=65.43%, y=83.07% of the display.
+         * The Android overlay mirrors those controls, but must click the
+         * guest buttons themselves so the game's own hit testing handles zoom.
          */
-        float targetX=getWidth()*0.5f;
-        float targetY=getHeight()*0.5f;
+        float targetX=getWidth()*(zoomIn?0.6543f:0.6354f);
+        float targetY=getHeight()*0.8307f;
         SDLActivity.onNativeMouse(0,MotionEvent.ACTION_MOVE,targetX,targetY,false);
-        SDLActivity.onNativePinchStart();
-        SDLActivity.onNativePinchUpdate(zoomIn?1.08f:(1.0f/1.08f));
-        SDLActivity.onNativePinchEnd();
+        SDLActivity.onNativeMouse(1,MotionEvent.ACTION_DOWN,targetX,targetY,false);
+        new Handler(Looper.getMainLooper()).postDelayed(
+            ()->SDLActivity.onNativeMouse(1,MotionEvent.ACTION_UP,targetX,targetY,false),55);
     }
     /** The map's original Done button closes the guest UI without an Android callback.
      * EV Nova, EV Classic and EV Override share this lower-right Done-button region.

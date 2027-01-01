@@ -2567,56 +2567,11 @@ static void compose(void)
 }
 
 #if defined(__ANDROID__)
-/* The enhancement-only subtitle sits beneath the NOVA wordmark on the title
- * artwork. Draw it into the composed canvas so it scales with the title art
- * on every Android display; compose() rebuilds the canvas each frame, so the
- * text never accumulates and disappears immediately when enhancement is off. */
-static void enhanced_title_subtitle(void)
-{
-    if (!sh.presentation_enhanced || !title_menu_active || sh.screen != SCR_MENU ||
-        sh.modal != M_NONE || sh.cw < 1024 || sh.ch < 768)
-        return;
 
-    static const char label[] = "EVN NATIVE PROJECT";
-    TFont* font = tfont("DejaVu Sans", 20, 0);
-    /* A slow, smooth breathing pulse, similar to the Nova wordmark glow. */
-    float phase = (float)(SDL_GetTicks() % 2600u) / 2600.0f;
-    float pulse = 0.5f - 0.5f * cosf(phase * 6.28318530718f);
-    unsigned face_r = 64u + (unsigned)(pulse * 18.0f);
-    unsigned face_g = 205u + (unsigned)(pulse * 35.0f);
-    unsigned face_b = 220u + (unsigned)(pulse * 35.0f);
-    unsigned halo_g = 135u + (unsigned)(pulse * 70.0f);
-    unsigned halo_b = 175u + (unsigned)(pulse * 70.0f);
-    uint32_t face_colour = (face_r << 16) | (face_g << 8) | face_b;
-    uint32_t halo_colour = (halo_g << 8) | halo_b;
-    const int spacing = 4;
-    int width = 0;
-    for (const char* p = label; *p; ++p)
-        width += tglyph(font, (unsigned char)*p)->adv;
-    width += (int)(sizeof label - 2) * spacing;
-
-    int art_x = (sh.cw - 1024) / 2;
-    int art_y = (sh.ch - 768) / 2;
-    int x = art_x + (1024 - width) / 2;
-    int y = art_y + 350;
-
-    for (const char* p = label; *p; ++p)
-    {
-        char glyph[2] = { *p, 0 };
-        /* Keep the subtitle crisp: no offset halo pixels that can tint
-         * the surrounding title artwork or background. */
-        text_at(font, x, y, glyph, face_colour);
-        x += tglyph(font, (unsigned char)*p)->adv + spacing;
-    }
-}
-#endif
 
 static void show(void)
 {
     compose();
-#if defined(__ANDROID__)
-    enhanced_title_subtitle();
-#endif
 #if defined(__ANDROID__)
     /* Keep the original 4:3 title screen intact, but replace the empty
      * landscape letterbox area with a subtle procedural starfield. The

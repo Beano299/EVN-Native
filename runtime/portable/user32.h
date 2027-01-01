@@ -51,6 +51,8 @@ void user32_pump_once(void);
 int user32_is_fullscreen(void);
 /* a key (an SDL scancode) pressed for the game, let go 100 ms later */
 void user32_tap_virtual_key(int virtual_key);
+/* Deliver a normalized Android overlay tap directly to the main guest window. */
+void user32_inject_click(float x, float y);
 /* A short SDL-scancode tap for the shell's configurable shortcuts. */
 void user32_tap_key(int scancode);
 /* the system's cursor shown while the pointer is over what the shell draws (its buttons, the side

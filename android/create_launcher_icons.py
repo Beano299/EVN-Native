@@ -1,7 +1,14 @@
 #!/usr/bin/env python3
-"""Build Android launcher icons from the EVN-Native project logo."""
+"""Build Android launcher icons from the EVN-Native project logo.
+
+The silver outer frame is shifted to cyan/teal and the orange planetary
+horizon to a darker teal. The EV/NOVA lettering and all other artwork
+(stars, dark space, shadows and white NATIVE lettering) are preserved.
+"""
 from pathlib import Path
 from PIL import Image
+import colorsys
+import math
 
 ROOT = Path(__file__).resolve().parents[1]
 logo_path = ROOT / "android" / "app" / "src" / "main" / "assets" / "launcher" / "evn_native_logo.png"
@@ -9,9 +16,46 @@ if not logo_path.is_file():
     raise SystemExit(f"Missing EVN-Native launcher logo: {logo_path}")
 
 logo = Image.open(logo_path).convert("RGBA")
+pixels = logo.load()
+width, height = logo.size
+
+# Recolour only the thin silver rounded-square rim. The geometric distance
+# test follows the rounded rectangle rather than affecting the white title.
+cx, cy = width / 2, height / 2
+half_w, half_h = width * 0.405, height * 0.405
+radius = width * 0.18
+for y in range(height):
+    for x in range(width):
+        r, g, b, a = pixels[x, y]
+        if a == 0:
+            continue
+        nx, ny = abs(x + 0.5 - cx), abs(y + 0.5 - cy)
+        qx, qy = max(nx - (half_w - radius), 0), max(ny - (half_h - radius), 0)
+        outside = math.hypot(qx, qy) + min(max(nx - (half_w - radius), ny - (half_h - radius)), 0) - radius
+        # Rim is a neutral, mid/high-value stroke close to the rounded edge.
+        if abs(outside) <= width * 0.012:
+            h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            if s < 0.30 and 0.28 < v < 0.92:
+                nr, ng, nb = colorsys.hsv_to_rgb(0.515, max(0.28, s * 0.75 + 0.28), min(1.0, v * 0.96))
+                pixels[x, y] = (round(nr * 255), round(ng * 255), round(nb * 255), a)
+
+# Turn the orange planetary glow/horizon into a deeper cyan/teal gradient.
+# Limit the mask to the lower section so warm highlights elsewhere are untouched.
+for y in range(int(height * 0.70), height):
+    for x in range(width):
+        r, g, b, a = pixels[x, y]
+        if a == 0:
+            continue
+        h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        if 0.025 <= h <= 0.13 and s > 0.42 and v > 0.25:
+            # Preserve the original light-to-dark shading while shifting hue.
+            teal_v = min(0.88, v * 0.78)
+            teal_s = min(0.95, max(0.55, s * 0.92))
+            nr, ng, nb = colorsys.hsv_to_rgb(0.515, teal_s, teal_v)
+            pixels[x, y] = (round(nr * 255), round(ng * 255), round(nb * 255), a)
 
 def square_logo(size, safe=False):
-    # Keep the original logo artwork intact; contain it on a dark square field.
+    # Keep the logo artwork intact; contain it on a dark square field.
     canvas = Image.new("RGBA", (size, size), (0, 0, 0, 255))
     limit = int(size * (0.66 if safe else 0.88))
     scale = min(limit / logo.width, limit / logo.height)
@@ -22,8 +66,8 @@ def square_logo(size, safe=False):
     canvas.alpha_composite(resized, ((size - resized.width) // 2, (size - resized.height) // 2))
     return canvas
 
-res = ROOT / "android" / "app / "src" / "main" / "res"
-for density, px in {"mdpi":48, "hdpi":72, "xhdpi":96, "xxhdpi":144, "xxxhdpi":192}.items():
+res = ROOT / "android" / "app" / "src" / "main" / "res"
+for density, px in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
     folder = res / f"mipmap-{density}"
     folder.mkdir(parents=True, exist_ok=True)
     square_logo(px).convert("RGB").save(folder / "ic_launcher.png", quality=95)
@@ -31,4 +75,4 @@ for density, px in {"mdpi":48, "hdpi":72, "xhdpi":96, "xxhdpi":144, "xxxhdpi":19
 adaptive = res / "drawable-nodpi"
 adaptive.mkdir(parents=True, exist_ok=True)
 square_logo(432, safe=True).save(adaptive / "ic_launcher_foreground.png")
-print(f"Created Android launcher icons from {logo_path.name} ({logo.width}x{logo.height}).")
+print(f"Created recoloured Android launcher icons from {logo_path.name} ({logo.width}x{logo.height}).")

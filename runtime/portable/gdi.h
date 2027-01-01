@@ -108,6 +108,7 @@ void gdi_set_evn_theme(int enabled);
 void gdi_set_evn_palette(const uint32_t* from_rgb, const uint32_t* to_rgb, unsigned count);
 uint32_t gdi_evn_map_colorref(uint32_t color); /* Maps exact edition palette colours. */
 uint32_t gdi_evn_map_background_colorref(uint32_t color); /* Maps red UI fills, never text or bitmap artwork. */
+uint32_t gdi_evn_map_text_colorref(uint32_t color); /* Maps red UI glyphs to white in the enhanced profile. */
 
 /* Pixels (gdi32.c): 0x00RRGGBB in and out, whatever the bitmap's format. */
 uint32_t gdi_get_rgb(const GBitmap* b, int32_t x, int32_t y);

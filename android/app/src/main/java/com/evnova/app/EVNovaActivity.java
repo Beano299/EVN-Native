@@ -320,12 +320,13 @@ public final class EVNovaActivity extends SDLActivity {
             titleProjectLogo.setFocusable(false);
             titleProjectLogo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             titleProjectLogo.setVisibility(titleProjectLogoVisible ? View.VISIBLE : View.GONE);
-            int logoWidth = Math.round(getResources().getDisplayMetrics().widthPixels * 0.82f);
-            int logoHeight = Math.max(diagDp(this, 28), Math.round(logoWidth * 0.164f));
+            // Keep the wide project mark understated and below the title-screen pilot details.
+            int logoWidth = Math.round(getResources().getDisplayMetrics().widthPixels * 0.26f);
+            int logoHeight = Math.max(diagDp(this, 22), Math.round(logoWidth * 0.164f));
             RelativeLayout.LayoutParams logoParams = new RelativeLayout.LayoutParams(
                     logoWidth, logoHeight);
             logoParams.addRule(RelativeLayout.CENTER_HORIZONTAL);
-            logoParams.topMargin = Math.round(getResources().getDisplayMetrics().heightPixels * 0.43f);
+            logoParams.topMargin = Math.round(getResources().getDisplayMetrics().heightPixels * 0.77f);
             mLayout.addView(titleProjectLogo, logoParams);
         }
     }

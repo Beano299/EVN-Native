@@ -639,6 +639,33 @@ static Wnd* main_wnd(void)
     return NULL;
 }
 
+/* Inject a complete Win32 click after applying the same canvas/frame transforms
+ * used by physical SDL mouse input. This bypasses SDL focus and event routing,
+ * but still targets the game's real window procedure and original controls. */
+void user32_inject_click(float fx, float fy)
+{
+    Wnd* w = main_wnd();
+    if (!w || !w->sdl || fx < 0.0f || fx > 1.0f || fy < 0.0f || fy > 1.0f)
+        return;
+    int sw = 0, sh = 0, x = 0, y = 0;
+    SDL_GetWindowSize(w->sdl, &sw, &sh);
+    if (sw <= 0 || sh <= 0)
+        return;
+    to_game(w, fx * (float)sw, fy * (float)sh, &x, &y);
+    int message_x = ui_unsqueeze_x(w, x, y);
+    uint32_t lp = ((uint32_t)(uint16_t)y << 16) | (uint16_t)message_x;
+    g_mouse_wnd = w->hwnd;
+    g_mouse_x = x;
+    g_mouse_y = y;
+    post(w->tid, w->hwnd, WM_MOUSEMOVE, mouse_keys(), lp);
+    g_keys[1] = 0x80;
+    post(w->tid, w->hwnd, WM_LBUTTONDOWN, mouse_keys(), lp);
+    g_keys[1] = 0;
+    post(w->tid, w->hwnd, WM_LBUTTONUP, mouse_keys(), lp);
+    SDL_Log("EV Nova Android direct click: window=%u guest=%d,%d normalized=%.4f,%.4f",
+            w->hwnd, x, y, fx, fy);
+}
+
 static void note_shown(Wnd* w)
 {
     int sw = 0, sh = 0;

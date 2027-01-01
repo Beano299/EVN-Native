@@ -9,6 +9,13 @@
 #include <string.h>
 
 #include "gdi.h"
+
+/* Text drawing calls share the GDI diagnostic hook. The current Android runtime
+ * does not provide the optional geometry logger, so keep the hook inert. */
+void gdi_trace_draw(const char* op, GObj* dst, GRect dr, GObj* src, GRect sr, uint32_t rop, uint32_t caller)
+{
+    (void)op; (void)dst; (void)dr; (void)src; (void)sr; (void)rop; (void)caller;
+}
 #include "gthread.h"
 #include "gwin.h"
 #include "thunk.h"

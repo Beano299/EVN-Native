@@ -466,6 +466,11 @@ static uint16_t dialog_trace_id_for_object(uint32_t object)
     return 0xFFFFu;
 }
 
+uint16_t pe_dialog_resource_id(uint32_t object)
+{
+    return dialog_trace_id_for_object(object);
+}
+
 /* These checkpoints bracket Nova's indirect dialog callback. Keep the trace
  * bounded: the dispatcher is shared by every modal dialog and runs often. */
 static void dialog_dispatch_enter_hook(Guest* g)

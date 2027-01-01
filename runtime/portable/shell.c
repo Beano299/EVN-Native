@@ -39,7 +39,6 @@
 #include "input.h"
 #include "k32.h"
 #include "plat.h"
-#include "pe.h"
 #include "shell.h"
 #include "user32.h"
 #include "vfile.h"
@@ -77,7 +76,6 @@ enum
     W_OPT_ENHANCED,
     W_OPT_EFFECTS,
     W_OPT_HUD_REPORT,
-    W_OPT_DIALOG_REPORT,
     W_OPT_MENU_MINUS,
     W_OPT_MENU_PLUS,
     W_MODAL, /* the panel itself: takes the clicks between its widgets */
@@ -170,62 +168,10 @@ static struct
 static unsigned hud_diag_red_candidates, hud_diag_bright_red_preserved, hud_diag_recoloured;
 static int hud_diag_strip_w, hud_diag_strip_h;
 static unsigned hud_diag_frames;
-static unsigned dialog_diag_id, dialog_diag_items, dialog_diag_red, dialog_diag_cyan;
-static int dialog_diag_width, dialog_diag_height, dialog_diag_depth;
-static unsigned dialog_diag_changes;
-static uint32_t dialog_diag_object;
-static unsigned dialog_diag_item_red[256], dialog_diag_item_cyan[256];
-static unsigned dialog_diag_item_red_min[256], dialog_diag_item_red_max[256];
-static unsigned dialog_diag_item_cyan_min[256], dialog_diag_item_cyan_max[256];
-static int dialog_diag_item_rect[256][4];
-static uint32_t dialog_diag_item_type[256];
-static uint32_t dialog_diag_item_header[256][6];
-static unsigned char dialog_diag_item_valid[256];
-static unsigned char dialog_diag_item_sampled[256];
 
 /* A small independent enlargement for the Android Settings and Controls panels. */
 static float modal_scale = 1.0f;
 static int R(float v) { return (int)lroundf(v * sh.shell_ui * modal_scale); }
-
-static void copy_dialog_diagnostic_report(void)
-{
-    char report[4096];
-    size_t used = (size_t)snprintf(report, sizeof report,
-        "EVN-Native in-game dialog diagnostics\\n"
-        "Dialog resource ID: %u\\n"
-        "Dialog stack depth: %d\\n"
-        "Dialog bounds: %d x %d\\n"
-        "DITL items: %u\\n"
-        "Selection/pixel changes observed: %u\\n"
-        "Enhancement: %s\\n"
-        "Per-item samples (index type x,y widthxheight red cyan red-min red-max cyan-min cyan-max raw0 raw4 raw8 rawC raw10 raw1C):\\n",
-        dialog_diag_id, dialog_diag_depth, dialog_diag_width, dialog_diag_height,
-        dialog_diag_items, dialog_diag_changes,
-        sh.presentation_enhanced ? "ON" : "OFF");
-    for (unsigned i = 0; i < dialog_diag_items && i < 256u && used < sizeof report; ++i)
-        if (dialog_diag_item_valid[i])
-        {
-            int n = snprintf(report + used, sizeof report - used,
-                "%u %08x %d,%d %dx%d %u %u %u %u %u %u %08x %08x %08x %08x %08x %08x\\n", i,
-                dialog_diag_item_type[i], dialog_diag_item_rect[i][0], dialog_diag_item_rect[i][1],
-                dialog_diag_item_rect[i][2], dialog_diag_item_rect[i][3],
-                dialog_diag_item_red[i], dialog_diag_item_cyan[i],
-                dialog_diag_item_red_min[i], dialog_diag_item_red_max[i],
-                dialog_diag_item_cyan_min[i], dialog_diag_item_cyan_max[i],
-                dialog_diag_item_header[i][0], dialog_diag_item_header[i][1],
-                dialog_diag_item_header[i][2], dialog_diag_item_header[i][3],
-                dialog_diag_item_header[i][4], dialog_diag_item_header[i][5]);
-            if (n < 0 || (size_t)n >= sizeof report - used)
-                break;
-            used += (size_t)n;
-        }
-    if (SDL_SetClipboardText(report) == 0)
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,
-            "Dialog diagnostics copied", "The in-game dialog report is on the clipboard. Paste it into your ChatGPT chat.", NULL);
-    else
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING,
-            "Dialog diagnostics", "Could not copy the report to the clipboard on this device.", NULL);
-}
 
 static void copy_hud_diagnostic_report(void)
 {
@@ -1086,12 +1032,6 @@ static void info_panel(int x, int y, int w, int h, int ring)
     frame(x, y, w, h, ring);
     if (!sh.presentation_enhanced || w <= R(12) || h <= R(24))
         return;
-    /* A continuous, high-contrast cyan/teal outline around every enhanced
-     * Settings, Controls and Plug-ins panel. */
-    fill(x, y, w, R(2), 0x20C9F5, 255);
-    fill(x, y + h - R(2), w, R(2), 0x0B7892, 255);
-    fill(x, y, R(2), h, 0x20C9F5, 255);
-    fill(x + w - R(2), y, R(2), h, 0x0B7892, 255);
     int inset = ring + 2;
     int left = x + inset, right = x + w - inset;
     int top = y + inset, bottom = y + h - inset;
@@ -1171,58 +1111,23 @@ static void button(int id, int x, int y, int w, int h, const char* label, int re
     int ix = x + 3, iy = y + 3, iw = w - 6, ih = h - 6;
     if (sh.presentation_enhanced)
     {
-        /* Keep the six title-screen buttons unchanged. Apply the brighter
-         * teal/cyan treatment only to the bottom launcher action-bar buttons. */
-        int action_bar_button = id == W_SETTINGS || id == W_CONTROLS
-            || id == W_PLUG_LOAD || id == W_PLUG_UNLOAD;
-        int modal_teal_button = id == W_CLOSE || id == W_OPT_MENU_MINUS
-            || id == W_OPT_MENU_PLUS;
+        /* Original EVN-Native blue button: metallic frame, deep-blue face,
+         * cyan top edge and distinct hover/pressed fills. No external art. */
         frame(x, y, w, h, 2);
-        if (modal_teal_button)
+        /* A brighter, more fully filled cyan-blue face: the previous navy
+         * gradient looked almost uncoloured on handheld LCDs. Keep a clear
+         * state change for hover/press, with a luminous top edge and deep
+         * lower bevel in the White Dwarf-inspired profile. */
+        uint32_t base = down ? 0x0876A5 : hot ? 0x0B9BCB : 0x0877A9;
+        uint32_t glow = down ? 0x20B9E4 : hot ? 0x62E1FF : 0x35CFF7;
+        for (int j = 0; j < ih; ++j)
         {
-            /* Close and menu-size +/- controls are solid cyan/teal, not
-             * merely outlined; preserve their existing hit boxes and labels. */
-            uint32_t base = down ? 0x08758D : hot ? 0x0BABC8 : 0x078BA8;
-            uint32_t edge = hot ? 0x62E8F7 : 0x20C9F5;
-            for (int j = 0; j < ih; ++j)
-            {
-                int pct = 118 - (j * 18 / (ih > 1 ? ih : 1));
-                fill(ix, iy + j, iw, 1, shade(base, pct), 255);
-            }
-            fill(ix + 2, iy, iw - 4, 1, edge, 255);
-            fill(ix + 2, iy + 1, iw - 4, 1, 0x16B7E2, 255);
-            fill(ix + 2, iy + ih - 1, iw - 4, 1, 0x06485C, 255);
+            int pct = 112 - (j * 24 / (ih > 1 ? ih : 1));
+            fill(ix, iy + j, iw, 1, shade(base, pct), 255);
         }
-        else if (action_bar_button)
-        {
-            uint32_t base = down ? 0x08758D : hot ? 0x0BABC8 : 0x078BA8;
-            uint32_t glow = down ? 0x109CB8 : hot ? 0x62E8F7 : 0x16B7E2;
-            for (int j = 0; j < ih; ++j)
-            {
-                int pct = 112 - (j * 20 / (ih > 1 ? ih : 1));
-                fill(ix, iy + j, iw, 1, shade(base, pct), 255);
-            }
-            fill(ix + 2, iy, iw - 4, 1, glow, down ? 210 : 245);
-            fill(ix + 2, iy + 1, iw - 4, 1, 0x12A5C6, hot ? 225 : 205);
-            fill(ix + 2, iy + ih - 1, iw - 4, 1, 0x06485C, 235);
-            fill(x + 1, y + 1, w - 2, 1, 0x16B7E2, 230);
-            fill(x + 1, y + h - 2, w - 2, 1, 0x0B7892, 230);
-        }
-        else
-        {
-            /* Original blue treatment for every other enhanced button,
-             * including all six locked title-screen buttons. */
-            uint32_t base = down ? 0x0876A5 : hot ? 0x0B9BCB : 0x0877A9;
-            uint32_t glow = down ? 0x20B9E4 : hot ? 0x62E1FF : 0x35CFF7;
-            for (int j = 0; j < ih; ++j)
-            {
-                int pct = 112 - (j * 24 / (ih > 1 ? ih : 1));
-                fill(ix, iy + j, iw, 1, shade(base, pct), 255);
-            }
-            fill(ix + 2, iy, iw - 4, 1, glow, down ? 190 : 235);
-            fill(ix + 2, iy + 1, iw - 4, 1, 0x169BC8, hot ? 210 : 175);
-            fill(ix + 2, iy + ih - 1, iw - 4, 1, 0x04334F, 235);
-        }
+        fill(ix + 2, iy, iw - 4, 1, glow, down ? 190 : 235);
+        fill(ix + 2, iy + 1, iw - 4, 1, 0x169BC8, hot ? 210 : 175);
+        fill(ix + 2, iy + ih - 1, iw - 4, 1, 0x04334F, 235);
     }
     else
     {
@@ -1371,12 +1276,10 @@ static void checkbox_row(int id, int x, int y, int w, int h, const char* label, 
     if (hot)
         fill(x, y, w, h, sh.list_hi, sh.press == id ? 255 : 150);
     int bs = R(12), bx = x + R(8), by = y + (h - bs) / 2;
-    uint32_t check_edge = sh.presentation_enhanced ? 0x20C9F5 : sh.dim;
-    uint32_t check_fill = sh.presentation_enhanced ? 0x0BABC8 : sh.menu1;
-    fill(bx, by, bs, bs, check_edge, 255);
-    fill(bx + 1, by + 1, bs - 2, bs - 2, sh.presentation_enhanced ? 0x061629 : 0, 255);
+    fill(bx, by, bs, bs, sh.dim, 255);
+    fill(bx + 1, by + 1, bs - 2, bs - 2, 0, 255);
     if (on)
-        fill(bx + 3, by + 3, bs - 6, bs - 6, check_fill, 255);
+        fill(bx + 3, by + 3, bs - 6, bs - 6, sh.menu1, 255);
     TFont* f = tfont(sh.intf_font, R((float)sh.intf_font_sz), 0);
     TFont* s = tfont(sh.intf_font, R((float)sh.intf_sub_sz), 0);
     text_at(f, bx + bs + R(10), y + (h - f->ascent - f->descent) / 2, label, sh.list_text);
@@ -1395,12 +1298,9 @@ static void modal_panel(void)
         plugins_panel();
         return;
     }
-    /* Settings and Controls use the selected presentation on both the
-     * title screen and in-game; the enhancement toggle remains authoritative. */
-    int presentation_enabled = sh.presentation_enhanced;
     modal_scale = 1.08f; /* slightly larger Settings and Controls, independent of game dialogs */
     int pw = sh.modal == M_CONTROLS ? R(460) : R(400);
-    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 7 : 3;
+    int rows = sh.modal == M_CONTROLS ? (N_CONTROLS + 1) / 2 : sh.modal == M_SETTINGS ? 6 : 3;
     int rh = sh.modal == M_CONTROLS ? R(20) : R(28);
     int ph = R(48) + rows * rh + R(76) + (sh.modal == M_SETTINGS ? R(18) : 0);
     int px = (sh.cw - pw) / 2, py = (sh.ch - ph) / 2;
@@ -1423,15 +1323,13 @@ static void modal_panel(void)
         y += rh;
         checkbox_row(W_OPT_SOUND, ix, y, iw, rh - R(2), "Sound effects", NULL, !sh.set_mute);
         y += rh;
-        checkbox_row(W_OPT_ENHANCED, ix, y, iw, rh - R(2), "EVN-Native interface", "blue/cyan theme; off keeps Nova's original colours", presentation_enabled);
+        checkbox_row(W_OPT_ENHANCED, ix, y, iw, rh - R(2), "EVN-Native interface", "blue/cyan theme; off keeps Nova's original colours", sh.presentation_enhanced);
         y += rh;
         checkbox_row(W_OPT_EFFECTS, ix, y, iw, rh - R(2), "Visual effects", "optional presentation", sh.presentation_effects);
         y += rh;
         checkbox_row(W_OPT_HUD_REPORT, ix, y, iw, rh - R(2), "HUD diagnostic report", "tap to copy the latest pixel report", 0);
         y += rh;
-        checkbox_row(W_OPT_DIALOG_REPORT, ix, y, iw, rh - R(2), "In-game dialog diagnostics", "copy DLOG ID, item pixels and selection changes", 0);
-        y += rh;
-        const char* profile = presentation_enabled ? "Profile: EVN-NATIVE"
+        const char* profile = sh.presentation_enhanced ? "Profile: EVN-NATIVE"
             : sh.presentation_effects ? "Profile: CUSTOM" : "Profile: ORIGINAL";
         text_center(s, px, y + R(2), pw, R(16), profile, sh.bright);
         int bw = R(24), bh = R(20), gap = R(4), vw = R(48);
@@ -2451,135 +2349,6 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
         if (!items || item_count > 256u || right <= left || bottom <= top_y)
             continue;
 
-        uint16_t actual_id = pe_dialog_resource_id(dialog);
-        if (dialog_diag_object != dialog || dialog_diag_id != actual_id ||
-            dialog_diag_items != item_count)
-        {
-            dialog_diag_object = dialog;
-            memset(dialog_diag_item_red, 0, sizeof dialog_diag_item_red);
-            memset(dialog_diag_item_cyan, 0, sizeof dialog_diag_item_cyan);
-            memset(dialog_diag_item_red_min, 0, sizeof dialog_diag_item_red_min);
-            memset(dialog_diag_item_red_max, 0, sizeof dialog_diag_item_red_max);
-            memset(dialog_diag_item_cyan_min, 0, sizeof dialog_diag_item_cyan_min);
-            memset(dialog_diag_item_cyan_max, 0, sizeof dialog_diag_item_cyan_max);
-            memset(dialog_diag_item_rect, 0, sizeof dialog_diag_item_rect);
-            memset(dialog_diag_item_type, 0, sizeof dialog_diag_item_type);
-            memset(dialog_diag_item_valid, 0, sizeof dialog_diag_item_valid);
-            memset(dialog_diag_item_sampled, 0, sizeof dialog_diag_item_sampled);
-        }
-        dialog_diag_id = actual_id;
-        dialog_diag_items = item_count;
-        dialog_diag_depth = (int)dialog_count;
-        dialog_diag_width = right - left;
-        dialog_diag_height = bottom - top_y;
-        /* Diagnostic-only item tracing: use the actual DLOG ID captured when
-         * Nova created this dialog. Sample each DITL rectangle and log only
-         * its first observation or a change in red/cyan pixel counts, so moving
-         * the selection can be identified without flooding the Android log.
-         * This does not change the existing presentation/recolouring path. */
-        if (actual_id == 1002 || actual_id == 1004 || actual_id == 1005 ||
-            actual_id == 1006 || actual_id == 1012 || actual_id == 1016 ||
-            actual_id == 1017 || actual_id == 1019 || actual_id == 1020)
-        {
-            typedef struct DialogItemTrace
-            {
-                uint32_t object;
-                uint16_t id;
-                uint16_t count;
-                unsigned red[256];
-                unsigned cyan[256];
-                unsigned char seen[256];
-            } DialogItemTrace;
-            static DialogItemTrace traces[16];
-            static unsigned trace_next;
-            static unsigned trace_logs;
-            DialogItemTrace* trace = NULL;
-            for (unsigned ti = 0; ti < sizeof traces / sizeof traces[0]; ++ti)
-                if (traces[ti].object == dialog && traces[ti].id == actual_id)
-                {
-                    trace = &traces[ti];
-                    break;
-                }
-            if (!trace)
-            {
-                trace = &traces[trace_next];
-                trace_next = (trace_next + 1u) % (sizeof traces / sizeof traces[0]);
-                memset(trace, 0, sizeof *trace);
-                trace->object = dialog;
-                trace->id = actual_id;
-                trace->count = (uint16_t)item_count;
-                rt_log("[evn-highlight-trace] begin DLOG %u object=%08x items=%u bounds=%dx%d origin=%d,%d\n",
-                    actual_id, dialog, item_count, right - left, bottom - top_y, left, top_y);
-            }
-            for (uint32_t i = 0; i < item_count; ++i)
-            {
-                uint32_t item = items + i * 0x28u;
-                int it = top_y + (int16_t)rd32(item + 0x14u);
-                int il = left + (int16_t)rd32(item + 0x16u);
-                int ib = top_y + (int16_t)rd32(item + 0x18u);
-                int ir = left + (int16_t)rd32(item + 0x1Au);
-                int iw = ir - il, ih = ib - it;
-                if (iw <= 0 || ih <= 0 || il < 0 || it < 0 ||
-                    ir > w || ib > h || (uint64_t)iw * (uint64_t)ih > 100000u)
-                {
-                    dialog_diag_item_valid[i] = 0;
-                    continue;
-                }
-                unsigned red_pixels = 0, cyan_pixels = 0;
-                for (int py = it; py < ib; ++py)
-                    for (int px = il; px < ir; ++px)
-                    {
-                        uint32_t pixel = sh.cv[(size_t)py * (size_t)sh.cw + (size_t)(fx + px)];
-                        unsigned pr = (pixel >> 16) & 255u;
-                        unsigned pg = (pixel >> 8) & 255u;
-                        unsigned pb = pixel & 255u;
-                        red_pixels += (unsigned)enhanced_button_red(pixel);
-                        cyan_pixels += (unsigned)(pg > pr + 18u && pb > pr + 18u && pg > 45u && pb > 55u);
-                    }
-                dialog_diag_red = red_pixels;
-                dialog_diag_cyan = cyan_pixels;
-                dialog_diag_item_red[i] = red_pixels;
-                dialog_diag_item_cyan[i] = cyan_pixels;
-                if (!dialog_diag_item_sampled[i])
-                {
-                    dialog_diag_item_red_min[i] = dialog_diag_item_red_max[i] = red_pixels;
-                    dialog_diag_item_cyan_min[i] = dialog_diag_item_cyan_max[i] = cyan_pixels;
-                    dialog_diag_item_sampled[i] = 1;
-                }
-                else
-                {
-                    if (red_pixels < dialog_diag_item_red_min[i]) dialog_diag_item_red_min[i] = red_pixels;
-                    if (red_pixels > dialog_diag_item_red_max[i]) dialog_diag_item_red_max[i] = red_pixels;
-                    if (cyan_pixels < dialog_diag_item_cyan_min[i]) dialog_diag_item_cyan_min[i] = cyan_pixels;
-                    if (cyan_pixels > dialog_diag_item_cyan_max[i]) dialog_diag_item_cyan_max[i] = cyan_pixels;
-                }
-                dialog_diag_item_rect[i][0] = il;
-                dialog_diag_item_rect[i][1] = it;
-                dialog_diag_item_rect[i][2] = iw;
-                dialog_diag_item_rect[i][3] = ih;
-                dialog_diag_item_type[i] = rd32(item + 0x1Cu);
-                for (unsigned hi = 0; hi < 5; ++hi)
-                    dialog_diag_item_header[i][hi] = rd32(item + hi * 4u);
-                dialog_diag_item_header[i][5] = rd32(item + 0x1Cu);
-                dialog_diag_item_valid[i] = 1;
-                if (!trace->seen[i] || trace->red[i] != red_pixels || trace->cyan[i] != cyan_pixels)
-                {
-                    ++dialog_diag_changes;
-                    if (trace_logs < 512u)
-                    {
-                        uint32_t raw_type = rd32(item + 0x1Cu);
-                        rt_log("[evn-highlight-trace] DLOG %u item=%u rect=%d,%d %dx%d type=%08x red=%u cyan=%u %s\n",
-                            actual_id, i, il, it, iw, ih, raw_type, red_pixels, cyan_pixels,
-                            trace->seen[i] ? "changed" : "initial");
-                        ++trace_logs;
-                    }
-                    trace->red[i] = red_pixels;
-                    trace->cyan[i] = cyan_pixels;
-                    trace->seen[i] = 1;
-                }
-            }
-        }
-
         int resource_id = enhanced_nova_dialog_id(right - left, bottom - top_y);
         /* Keep a bounded trace of live DLOG geometry even when a template does not
          * quite match its resource profile; this is essential for tuning scaled CE dialogs. */
@@ -2882,21 +2651,6 @@ static void show(void)
                             ((glow / 2u) << 16) | ((glow / 2u) << 8) | (glow / 2u + 4u);
                 }
 
-                /* The title-screen cyan-spill cleanup below must not treat the
-                 * active shell dialog as background artwork. Capture the modal's
-                 * composed-canvas bounds once, then preserve every pixel inside it. */
-                int modal_x = 0, modal_y = 0, modal_w = 0, modal_h = 0;
-                if (sh.modal != M_NONE)
-                    for (int i = 0; i < sh.nwid; ++i)
-                        if (sh.wid[i].id == W_MODAL)
-                        {
-                            modal_x = sh.wid[i].x;
-                            modal_y = sh.wid[i].y;
-                            modal_w = sh.wid[i].w;
-                            modal_h = sh.wid[i].h;
-                            break;
-                        }
-
                 /* Fill the landscape display with the title menu so its options are
                  * readable on handheld screens. Keep non-title splash screens aspect-fitted. */
                 int dw = (int)sw, dh = (int)shh, dx = 0, dy = 0;
@@ -2941,77 +2695,18 @@ static void show(void)
                          * anchors are the original 160x64 Nova button rectangles; keeping
                          * each rectangle separate avoids tinting the spaces between them. */
                         int local_x = (int)sx - title_art_x, local_y = (int)sy - title_art_y;
-
-                        /* The launcher action bar is drawn into the same canvas as the
-                         * title artwork. Its teal faces are cyan by design, so exclude
-                         * those exact rectangles from the title-background spill cleanup.
-                         * Otherwise the later starfield compositor mistakes them for
-                         * stray background cyan and replaces them with stars. */
-                        int title_action_bar_region = 0;
-                        {
-                            int m = R(8), bh = R(24), bw = R(92);
-                            int fx = frame_x(), menu_w = sh.lw;
-                            int ax = fx + (menu_w - 1024) / 2;
-                            int left = ax > fx ? ax : fx;
-                            int right = ax + 1024 < fx + menu_w ? ax + 1024 : fx + menu_w;
-                            int shift = R(96);
-                            if (shift > (right - left) / 8)
-                                shift = (right - left) / 8;
-                            int menu_right = right - shift;
-                            int action_y = sh.ch - m - bh;
-                            int settings_x = menu_right - 2 * (bw + m);
-                            int controls_x = menu_right - (bw + m);
-                            int stop = settings_x;
-                            int plate_x = left + m;
-                            int lw = R(124), uw = R(80);
-                            int buttons = ed.on ? m + lw + m + uw : 0;
-                            int plate_w = stop - m - buttons - plate_x;
-                            if (plate_w > R(440)) plate_w = R(440);
-                            if ((int)sx >= settings_x && (int)sx < settings_x + bw &&
-                                (int)sy >= action_y && (int)sy < action_y + bh)
-                                title_action_bar_region = 1;
-                            if ((int)sx >= controls_x && (int)sx < controls_x + bw &&
-                                (int)sy >= action_y && (int)sy < action_y + bh)
-                                title_action_bar_region = 1;
-                            if (plate_w >= R(120) &&
-                                (int)sx >= plate_x && (int)sx < plate_x + plate_w &&
-                                (int)sy >= action_y && (int)sy < action_y + bh)
-                                title_action_bar_region = 1;
-                            if (ed.on && plate_w >= R(120))
-                            {
-                                int load_x = plate_x + plate_w + m;
-                                int unload_x = load_x + lw + m;
-                                if (((int)sx >= load_x && (int)sx < load_x + lw) ||
-                                    ((int)sx >= unload_x && (int)sx < unload_x + uw))
-                                    if ((int)sy >= action_y && (int)sy < action_y + bh)
-                                        title_action_bar_region = 1;
-                            }
-                        }
-
                         int title_button_region = 0;
-                        int title_lower_button_spill_region = 0;
                         if (title_menu_active)
-                        {
-                            int lowest_button_y = -32768;
-                            for (int i = 0; i < 12; i += 2)
-                                if (sh.menu_btn[i + 1] > lowest_button_y)
-                                    lowest_button_y = sh.menu_btn[i + 1];
                             for (int i = 0; i < 12; i += 2)
                             {
                                 int bx = sh.menu_btn[i], by = sh.menu_btn[i + 1];
                                 if (local_x >= bx + 2 && local_x <= bx + 158 &&
                                     local_y >= by + 2 && local_y <= by + 62)
+                                {
                                     title_button_region = 1;
-                                /* The New Pilot / Enter Ship row is the lowest title
-                                 * button row. Clear cyan/teal background spill in a
-                                 * slightly taller band immediately above each button;
-                                 * keep the button face, bounds and hit area untouched. */
-                                if (by == lowest_button_y &&
-                                    local_x >= bx + 2 && local_x <= bx + 158 &&
-                                    local_y >= by - 40 && local_y < by + 2)
-                                    title_lower_button_spill_region = 1;
+                                    break;
+                                }
                             }
-                        }
                         /* Leave the central emblem (circle) in its original colours. */
                         int emblem_x = (int)sx - (title_art_x + 512);
                         int emblem_y = (int)sy - (title_art_y + 512);
@@ -3078,26 +2773,11 @@ static void show(void)
                          * canvas, so it must not exempt a whole rectangle of bitmap
                          * background from spill removal. Protect only actual cyan
                          * title-button and pilot-ship pixels. */
-                        int title_modal_region = modal_w > 0 &&
-                            (int)sx >= modal_x && (int)sx < modal_x + modal_w &&
-                            (int)sy >= modal_y && (int)sy < modal_y + modal_h;
-                        /* The pulsing EVN NATIVE PROJECT subtitle is drawn into
-                         * sh.cv before this landscape compositor runs. Preserve
-                         * only its compact centred line beneath the NOVA wordmark;
-                         * otherwise the generic cyan-background filter erases it. */
-                        int title_subtitle_region = title_menu_active &&
-                            sh.presentation_enhanced && sh.modal == M_NONE &&
-                            local_y >= 342 && local_y <= 378 &&
-                            local_x >= 250 && local_x <= 774;
                         int title_background_cyan =
-                            ((green > red + 18u && blue > red + 18u &&
-                              green > 55u && blue > 75u) ||
-                             (title_lower_button_spill_region &&
-                              green > red + 8u && blue > red + 8u &&
-                              green > 45u && blue > 60u)) &&
-                            !title_button_region && !title_pilot_ship_pixel &&
-                            !title_subtitle_region && !title_modal_region;
-                        if ((!title_background_cyan || title_action_bar_region) &&
+                            green > red + 18u && blue > red + 18u &&
+                            green > 55u && blue > 75u &&
+                            !title_button_region && !title_pilot_ship_pixel;
+                        if (!title_background_cyan &&
                             (red > 12u || green > 12u || blue > 27u))
                             menu_backdrop[(size_t)(dy + y) * sw + (uint32_t)(dx + x)] = game_pixel;
                     }
@@ -3205,8 +2885,6 @@ static void activate(int id)
     }
     else if (id == W_OPT_HUD_REPORT)
         copy_hud_diagnostic_report();
-    else if (id == W_OPT_DIALOG_REPORT)
-        copy_dialog_diagnostic_report();
     else if (id == W_OPT_MENU_MINUS || id == W_OPT_MENU_PLUS)
     {
         sh.game_menu_scale += id == W_OPT_MENU_PLUS ? 10 : -10;
@@ -3456,20 +3134,15 @@ static float read_ui_scale(const char* game_guest)
     return ui;
 }
 
-/* Menu size is an absolute scale from Nova's native UI. Keep the game's
- * underlying ui_scale at the device/HUD scale; the dialog hook applies only
- * the additional ratio to menu geometry and text, while pe.c scales artwork. */
-float shell_game_menu_scale(void) { return sh.on ? (float)sh.game_menu_scale / 100.0f : 1.0f; }
+/* The size in use this run: the ui_scale the game started with. Bitmap artwork is scaled
+ * to it in pe.c, as CE's renderer does not apply ui_scale to it. */
+float shell_game_menu_scale(void) { return sh.on && sh.ui >= 0.5f ? sh.ui : 1.0f; }
 
 /* Keep the status bar and side panels at the device scale, independent of menu zoom. */
 float shell_hud_scale(void) { return sh.on && sh.shell_ui >= 0.5f ? sh.shell_ui : 1.0f; }
 
-/* Nova has already applied ui_scale to dialog geometry; add only the menu-size ratio. */
-float shell_game_menu_geometry_scale(void)
-{
-    float ui = sh.ui >= 0.5f ? sh.ui : 1.0f;
-    return shell_game_menu_scale() / ui;
-}
+/* CE has already laid out the DLOG/DITL at ui_scale: nothing left to resize. */
+float shell_game_menu_geometry_scale(void) { return 1.0f; }
 
 /* The Android cog submenu calls this same live setting used by native Settings. */
 void shell_set_game_menu_scale(int value)
@@ -3586,6 +3259,12 @@ void shell_init(const char* game_guest, int argc, char** argv)
         sh.ui = (float)atof(us);
     /* The shell (side panel width, buttons, Settings) keeps the device's scale. */
     sh.shell_ui = sh.ui;
+#if defined(EV_HOOK_DIALOG_SCALE)
+    /* Game Menu Size is the game's ui_scale, so CE lays out its dialogs, lists, grids and fonts
+     * at one size. Read once, at start. EVN_UI_SCALE still wins, for testing. */
+    if (!us || atof(us) < 0.5)
+        sh.ui = (float)sh.game_menu_scale / 100.0f;
+#endif
     if (sh.ui != ui_file)
     {
         char v[32];

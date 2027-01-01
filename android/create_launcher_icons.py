@@ -6,7 +6,7 @@ horizon to a darker teal. The EV/NOVA lettering and all other artwork
 (stars, dark space, shadows and white NATIVE lettering) are preserved.
 """
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageFilter
 import colorsys
 import math
 
@@ -33,11 +33,23 @@ for y in range(height):
         qx, qy = max(nx - (half_w - radius), 0), max(ny - (half_h - radius), 0)
         outside = math.hypot(qx, qy) + min(max(nx - (half_w - radius), ny - (half_h - radius)), 0) - radius
         # Rim is a neutral, mid/high-value stroke close to the rounded edge.
-        if abs(outside) <= width * 0.012:
+        if abs(outside) <= width * 0.015:
             h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
             if s < 0.30 and 0.28 < v < 0.92:
                 nr, ng, nb = colorsys.hsv_to_rgb(0.515, max(0.28, s * 0.75 + 0.28), min(1.0, v * 0.96))
                 pixels[x, y] = (round(nr * 255), round(ng * 255), round(nb * 255), a)
+
+# Give the small NATIVE wordmark slightly heavier strokes so it remains legible
+# after Android downsizes the icon. Only the lettering's tight lower-centre
+# region is processed; the surrounding planet and shadows remain untouched.
+wordmark = logo.crop((285, 765, 745, 870))
+wordmark_l = wordmark.convert("L")
+wordmark_mask = wordmark_l.point(lambda value: 255 if value >= 172 else 0)
+wordmark_mask = wordmark_mask.filter(ImageFilter.MaxFilter(5))
+wordmark_overlay = Image.new("RGBA", wordmark.size, (248, 250, 252, 0))
+wordmark_overlay.putalpha(wordmark_mask)
+logo.alpha_composite(wordmark_overlay, (285, 765))
+pixels = logo.load()
 
 # Turn the orange planetary glow/horizon into a deeper cyan/teal gradient.
 # Limit the mask to the lower section so warm highlights elsewhere are untouched.

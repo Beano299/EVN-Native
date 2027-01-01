@@ -31,9 +31,14 @@ public final class RestartActivity extends Activity {
                 return;
             }
             if (android.os.SystemClock.elapsedRealtime() >= deadline) {
-                Log.e(TAG, "Timed out waiting for old :game process to exit; keeping handoff alive.");
-                handler.postDelayed(this, POLL_MS);
-                return;
+                int pid = findGameProcessPid();
+                if (pid > 0) {
+                    Log.w(TAG, "Old :game process did not exit cleanly; terminating PID " + pid);
+                    android.os.Process.killProcess(pid);
+                    deadline = android.os.SystemClock.elapsedRealtime() + 3000L;
+                } else {
+                    deadline = android.os.SystemClock.elapsedRealtime() + 1000L;
+                }
             }
             handler.postDelayed(this, POLL_MS);
         }
@@ -49,16 +54,20 @@ public final class RestartActivity extends Activity {
         handler.postDelayed(waitForGameExit, 500L);
     }
 
-    private boolean isGameProcessRunning() {
+    private int findGameProcessPid() {
         ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
-        if (manager == null) return false;
+        if (manager == null) return -1;
         List<ActivityManager.RunningAppProcessInfo> processes = manager.getRunningAppProcesses();
-        if (processes == null) return false;
+        if (processes == null) return -1;
         String gameProcess = getPackageName() + ":game";
         for (ActivityManager.RunningAppProcessInfo process : processes) {
-            if (gameProcess.equals(process.processName)) return true;
+            if (gameProcess.equals(process.processName)) return process.pid;
         }
-        return false;
+        return -1;
+    }
+
+    private boolean isGameProcessRunning() {
+        return findGameProcessPid() > 0;
     }
 
     private void launchFreshGame() {

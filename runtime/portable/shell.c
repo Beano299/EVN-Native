@@ -2401,7 +2401,7 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                 trace->object = dialog;
                 trace->id = actual_id;
                 trace->count = (uint16_t)item_count;
-                rt_log("[evn-highlight-trace] begin DLOG %u object=%08x items=%u bounds=%dx%d origin=%d,%d\\n",
+                rt_log("[evn-highlight-trace] begin DLOG %u object=%08x items=%u bounds=%dx%d origin=%d,%d\n",
                     actual_id, dialog, item_count, right - left, bottom - top_y, left, top_y);
             }
             for (uint32_t i = 0; i < item_count; ++i)
@@ -2431,7 +2431,7 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                     if (trace_logs < 512u)
                     {
                         uint32_t raw_type = rd32(item + 0x1Cu);
-                        rt_log("[evn-highlight-trace] DLOG %u item=%u rect=%d,%d %dx%d type=%08x red=%u cyan=%u %s\\n",
+                        rt_log("[evn-highlight-trace] DLOG %u item=%u rect=%d,%d %dx%d type=%08x red=%u cyan=%u %s\n",
                             actual_id, i, il, it, iw, ih, raw_type, red_pixels, cyan_pixels,
                             trace->seen[i] ? "changed" : "initial");
                         ++trace_logs;

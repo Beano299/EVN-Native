@@ -84,7 +84,7 @@ uint32_t gdi_evn_map_background_colorref(uint32_t color)
 
 /* Red bitmap glyphs are UI text, not artwork. Render them white in the enhanced
  * profile; keep pen/outline reds on the separate blue accent mapping above. */
-static uint32_t gdi_evn_map_text_colorref(uint32_t color)
+uint32_t gdi_evn_map_text_colorref(uint32_t color)
 {
     if (!evn_presentation_theme)
         return color;

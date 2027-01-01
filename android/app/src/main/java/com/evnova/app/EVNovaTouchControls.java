@@ -2,6 +2,8 @@ package com.evnova.app;
 
 import android.app.AlertDialog;
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.Intent;
@@ -11,6 +13,7 @@ import android.graphics.Path;
 import android.view.ViewGroup;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -29,6 +32,7 @@ import android.widget.SeekBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.util.SparseIntArray;
+import android.os.Process;
 
 import org.libsdl.app.SDLActivity;
 
@@ -602,18 +606,37 @@ public final class EVNovaTouchControls extends View {
         confirm.show();
     }
 
-    /** Stop SDL cleanly, then relaunch the same edition with its persisted settings. */
+    /** Restart SDL in a fresh :game process, preserving the selected edition. */
     private void restartCurrentGame(){
         if(!(getContext() instanceof Activity))return;
         Activity activity=(Activity)getContext();
-        Intent launch=new Intent(activity,EVNovaActivity.class);
         String edition=activity.getIntent()!=null
             ?activity.getIntent().getStringExtra("evnova.edition"):null;
-        if(edition!=null&&!edition.trim().isEmpty())
-            launch.putExtra("evnova.edition",edition);
+        if(edition==null||edition.trim().isEmpty())edition="EV Nova";
+
+        Intent launch=new Intent(activity,EVNovaActivity.class);
+        launch.putExtra("evnova.edition",edition);
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+
+        // SDLActivity keeps process-wide native thread state and deliberately
+        // rejects a second SDL session in the same process. Schedule the fresh
+        // activity with Android first, allow onDestroy/nativeQuit to run, then
+        // terminate only the old :game process. The alarm survives process death.
+        PendingIntent relaunch=PendingIntent.getActivity(activity,0,launch,
+            PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        AlarmManager alarms=(AlarmManager)activity.getSystemService(Context.ALARM_SERVICE);
+        if(alarms==null){
+            new AlertDialog.Builder(activity)
+                .setTitle("RESTART UNAVAILABLE")
+                .setMessage("Android could not schedule the game restart. The current session has been left running.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
+        alarms.set(AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            SystemClock.elapsedRealtime()+2400L,relaunch);
         activity.finish();
         new Handler(Looper.getMainLooper()).postDelayed(
-            ()->activity.startActivity(launch),700);
+            ()->Process.killProcess(Process.myPid()),1400L);
     }
 
     /** Launcher-styled confirmation shown before returning to the game launcher. */

@@ -179,6 +179,7 @@ static unsigned dialog_diag_item_red_min[256], dialog_diag_item_red_max[256];
 static unsigned dialog_diag_item_cyan_min[256], dialog_diag_item_cyan_max[256];
 static int dialog_diag_item_rect[256][4];
 static unsigned char dialog_diag_item_valid[256];
+static unsigned char dialog_diag_item_sampled[256];
 
 /* A small independent enlargement for the Android Settings and Controls panels. */
 static float modal_scale = 1.0f;
@@ -2427,6 +2428,7 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             memset(dialog_diag_item_cyan_max, 0, sizeof dialog_diag_item_cyan_max);
             memset(dialog_diag_item_rect, 0, sizeof dialog_diag_item_rect);
             memset(dialog_diag_item_valid, 0, sizeof dialog_diag_item_valid);
+            memset(dialog_diag_item_sampled, 0, sizeof dialog_diag_item_sampled);
         }
         dialog_diag_id = actual_id;
         dialog_diag_items = item_count;
@@ -2501,10 +2503,11 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                 dialog_diag_cyan = cyan_pixels;
                 dialog_diag_item_red[i] = red_pixels;
                 dialog_diag_item_cyan[i] = cyan_pixels;
-                if (!trace->seen[i])
+                if (!dialog_diag_item_sampled[i])
                 {
                     dialog_diag_item_red_min[i] = dialog_diag_item_red_max[i] = red_pixels;
                     dialog_diag_item_cyan_min[i] = dialog_diag_item_cyan_max[i] = cyan_pixels;
+                    dialog_diag_item_sampled[i] = 1;
                 }
                 else
                 {

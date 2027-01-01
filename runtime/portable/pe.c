@@ -549,7 +549,7 @@ static void hud_init(Guest* g)
     memcpy(GUEST_PTR(HUD_SCALE), &hud, 8);
     *(uint8_t*)GUEST_PTR(HUD_SCALED) = hud < 0.999 || hud > 1.001;
     wr32(0x0088C020u, (uint32_t)(194.0 * hud + 0.5));
-    rt_log("[hud-scale] HUD %.2f, independent of menus\\n", hud);
+    rt_log("[hud-scale] HUD %.2f, independent of menus\n", hud);
 }
 
 /* The interface layout and status-bar picture. */

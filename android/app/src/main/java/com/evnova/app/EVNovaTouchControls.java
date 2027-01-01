@@ -1,6 +1,7 @@
 package com.evnova.app;
 
 import android.app.AlertDialog;
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.Intent;
@@ -8,6 +9,8 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.view.ViewGroup;
+import android.os.Handler;
+import android.os.Looper;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -577,7 +580,43 @@ public final class EVNovaTouchControls extends View {
         }
     }
 
-    /** Restart the selected edition at its title menu without leaving the game launcher. */
+    /** Confirmation for closing the current game session and reopening the same edition. */
+    private void showRestartConfirmation(){
+        LinearLayout confirmPanel=new LinearLayout(getContext());
+        confirmPanel.setOrientation(LinearLayout.VERTICAL);
+        confirmPanel.setPadding(dpInt(18),dpInt(14),dpInt(18),dpInt(14));
+        TextView message=new TextView(getContext());
+        message.setText("Save the menu size, close this game session and automatically reopen the same edition?");
+        message.setTextColor(0xFFDCECF7);
+        message.setTextSize(15);
+        message.setGravity(Gravity.CENTER);
+        message.setPadding(dpInt(8),dpInt(8),dpInt(8),dpInt(18));
+        confirmPanel.addView(message,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        AlertDialog confirm=new AlertDialog.Builder(getContext())
+            .setView(confirmPanel)
+            .setNegativeButton("CANCEL",null)
+            .setPositiveButton("SAVE & RESTART", (d,w)->restartCurrentGame())
+            .create();
+        styleSettingsDialog(confirm,confirmPanel,"RESTART GAME?");
+        confirm.show();
+    }
+
+    /** Stop SDL cleanly, then relaunch the same edition with its persisted settings. */
+    private void restartCurrentGame(){
+        if(!(getContext() instanceof Activity))return;
+        Activity activity=(Activity)getContext();
+        Intent launch=new Intent(activity,EVNovaActivity.class);
+        String edition=activity.getIntent()!=null
+            ?activity.getIntent().getStringExtra("evnova.edition"):null;
+        if(edition!=null&&!edition.trim().isEmpty())
+            launch.putExtra("evnova.edition",edition);
+        activity.finish();
+        new Handler(Looper.getMainLooper()).postDelayed(
+            ()->activity.startActivity(launch),700);
+    }
+
+    /** Launcher-styled confirmation shown before returning to the game launcher. */
     private void showLauncherConfirmation(){
         LinearLayout confirmPanel=new LinearLayout(getContext());
         confirmPanel.setOrientation(LinearLayout.VERTICAL);
@@ -594,8 +633,8 @@ public final class EVNovaTouchControls extends View {
             .setView(confirmPanel)
             .setNegativeButton("CANCEL",null)
             .setPositiveButton("RETURN TO LAUNCHER", (d,w)->{
-                if(getContext() instanceof android.app.Activity)
-                    ((android.app.Activity)getContext()).finish();
+                if(getContext() instanceof Activity)
+                    ((Activity)getContext()).finish();
             }).create();
         styleSettingsDialog(confirm,confirmPanel,"RETURN TO LAUNCHER?");
         confirm.show();
@@ -701,7 +740,7 @@ public final class EVNovaTouchControls extends View {
         menuPanel.addView(zoomRow);
 
         TextView instructions=new TextView(getContext());
-        instructions.setText("Use + to increase the percentage and make menus larger. Use − to reduce it. Both this control and the existing Settings zoom use the same saved value. Save and return to the launcher, then reopen the game to apply the new size.");
+        instructions.setText("Use + to increase the percentage and make menus larger. Use − to reduce it. The selected size is saved and applied when you restart the current game.");
         instructions.setTextColor(0xFFDCECF7);
         instructions.setTextSize(12);
         instructions.setPadding(dpInt(4),dpInt(6),dpInt(4),dpInt(4));
@@ -722,7 +761,7 @@ public final class EVNovaTouchControls extends View {
         });
 
         Button saveReturnButton=new Button(getContext());
-        saveReturnButton.setText("SAVE & RETURN TO LAUNCHER");
+        saveReturnButton.setText("SAVE & RESTART GAME");
         saveReturnButton.setAllCaps(false);
         menuPanel.addView(saveReturnButton,new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,dpInt(48)));
@@ -730,7 +769,7 @@ public final class EVNovaTouchControls extends View {
         saveReturnButton.setOnClickListener(v->{
             writeGameMenuScale(scale[0]);
             if(sizeDialogRef[0]!=null)sizeDialogRef[0].dismiss();
-            showLauncherConfirmation();
+            showRestartConfirmation();
         });
 
         AlertDialog dialog=new AlertDialog.Builder(getContext())

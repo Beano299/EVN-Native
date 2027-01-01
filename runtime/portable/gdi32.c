@@ -82,6 +82,7 @@ uint32_t gdi_evn_map_background_colorref(uint32_t color)
     return color;
 }
 
+/* Enhanced text colour mapping is shared with gdi_text.c. */
 /* Red bitmap glyphs are UI text, not artwork. Render them white in the enhanced
  * profile; keep pen/outline reds on the separate blue accent mapping above. */
 uint32_t gdi_evn_map_text_colorref(uint32_t color)

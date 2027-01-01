@@ -2365,6 +2365,7 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
         if (!items || item_count > 256u || right <= left || bottom <= top_y)
             continue;
 
+        uint16_t actual_id = pe_dialog_resource_id(dialog);
         /* Diagnostic-only item tracing: use the actual DLOG ID captured when
          * Nova created this dialog. Sample each DITL rectangle and log only
          * its first observation or a change in red/cyan pixel counts, so moving
@@ -2444,7 +2445,6 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
         }
 
         int resource_id = enhanced_nova_dialog_id(right - left, bottom - top_y);
-        uint16_t actual_id = pe_dialog_resource_id(dialog);
         /* Keep a bounded trace of live DLOG geometry even when a template does not
          * quite match its resource profile; this is essential for tuning scaled CE dialogs. */
         static unsigned unmatched_dialog_logs;

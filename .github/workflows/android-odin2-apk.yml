@@ -101,6 +101,10 @@ jobs:
           # Preserve the live dialog-ID accessor across the older uploaded source overlay.
           cp runtime/portable/pe.c "$RUNNER_TEMP/evn-native-pe.c"
           cp runtime/portable/pe.h "$RUNNER_TEMP/evn-native-pe.h"
+          # Preserve the current enhanced GDI palette/text mapping across the older scaling overlay.
+          cp runtime/portable/gdi32.c "$RUNNER_TEMP/evn-native-gdi32.c"
+          cp runtime/portable/gdi.h "$RUNNER_TEMP/evn-native-gdi.h"
+          cp runtime/portable/gdi_text.c "$RUNNER_TEMP/evn-native-gdi-text.c"
           mkdir -p "$RUNNER_TEMP/hud-menu-scaling"
           unzip -q "$archive" -d "$RUNNER_TEMP/hud-menu-scaling"
           cp -a "$RUNNER_TEMP/hud-menu-scaling/." .
@@ -108,6 +112,9 @@ jobs:
           cp "$RUNNER_TEMP/evn-blue-header.h" runtime/portable/evn_blue.h
           cp "$RUNNER_TEMP/evn-native-pe.c" runtime/portable/pe.c
           cp "$RUNNER_TEMP/evn-native-pe.h" runtime/portable/pe.h
+          cp "$RUNNER_TEMP/evn-native-gdi32.c" runtime/portable/gdi32.c
+          cp "$RUNNER_TEMP/evn-native-gdi.h" runtime/portable/gdi.h
+          cp "$RUNNER_TEMP/evn-native-gdi-text.c" runtime/portable/gdi_text.c
           # The checked-out shell already contains the menu-scale setter. Keep its HUD/menu
           # changes, but ensure the Android cog-menu JNI setter survives the overlay.
           if ! grep -q 'void shell_set_game_menu_scale(int value)' runtime/portable/shell.c; then

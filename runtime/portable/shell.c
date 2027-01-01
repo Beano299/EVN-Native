@@ -39,6 +39,7 @@
 #include "input.h"
 #include "k32.h"
 #include "plat.h"
+#include "pe.h"
 #include "shell.h"
 #include "user32.h"
 #include "vfile.h"
@@ -2364,7 +2365,86 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
         if (!items || item_count > 256u || right <= left || bottom <= top_y)
             continue;
 
+        /* Diagnostic-only item tracing: use the actual DLOG ID captured when
+         * Nova created this dialog. Sample each DITL rectangle and log only
+         * its first observation or a change in red/cyan pixel counts, so moving
+         * the selection can be identified without flooding the Android log.
+         * This does not change the existing presentation/recolouring path. */
+        if (actual_id == 1002 || actual_id == 1004 || actual_id == 1005 ||
+            actual_id == 1006 || actual_id == 1012 || actual_id == 1016 ||
+            actual_id == 1017 || actual_id == 1019 || actual_id == 1020)
+        {
+            typedef struct DialogItemTrace
+            {
+                uint32_t object;
+                uint16_t id;
+                uint16_t count;
+                unsigned red[256];
+                unsigned cyan[256];
+                unsigned char seen[256];
+            } DialogItemTrace;
+            static DialogItemTrace traces[16];
+            static unsigned trace_next;
+            static unsigned trace_logs;
+            DialogItemTrace* trace = NULL;
+            for (unsigned ti = 0; ti < sizeof traces / sizeof traces[0]; ++ti)
+                if (traces[ti].object == dialog && traces[ti].id == actual_id)
+                {
+                    trace = &traces[ti];
+                    break;
+                }
+            if (!trace)
+            {
+                trace = &traces[trace_next];
+                trace_next = (trace_next + 1u) % (sizeof traces / sizeof traces[0]);
+                memset(trace, 0, sizeof *trace);
+                trace->object = dialog;
+                trace->id = actual_id;
+                trace->count = (uint16_t)item_count;
+                rt_log("[evn-highlight-trace] begin DLOG %u object=%08x items=%u bounds=%dx%d origin=%d,%d\\n",
+                    actual_id, dialog, item_count, right - left, bottom - top_y, left, top_y);
+            }
+            for (uint32_t i = 0; i < item_count; ++i)
+            {
+                uint32_t item = items + i * 0x28u;
+                int it = top_y + (int16_t)rd32(item + 0x14u);
+                int il = left + (int16_t)rd32(item + 0x16u);
+                int ib = top_y + (int16_t)rd32(item + 0x18u);
+                int ir = left + (int16_t)rd32(item + 0x1Au);
+                int iw = ir - il, ih = ib - it;
+                if (iw <= 0 || ih <= 0 || il < 0 || it < 0 ||
+                    ir > w || ib > h || (uint64_t)iw * (uint64_t)ih > 100000u)
+                    continue;
+                unsigned red_pixels = 0, cyan_pixels = 0;
+                for (int py = it; py < ib; ++py)
+                    for (int px = il; px < ir; ++px)
+                    {
+                        uint32_t pixel = sh.cv[(size_t)py * (size_t)sh.cw + (size_t)(fx + px)];
+                        unsigned pr = (pixel >> 16) & 255u;
+                        unsigned pg = (pixel >> 8) & 255u;
+                        unsigned pb = pixel & 255u;
+                        red_pixels += (unsigned)enhanced_button_red(pixel);
+                        cyan_pixels += (unsigned)(pg > pr + 18u && pb > pr + 18u && pg > 45u && pb > 55u);
+                    }
+                if (!trace->seen[i] || trace->red[i] != red_pixels || trace->cyan[i] != cyan_pixels)
+                {
+                    if (trace_logs < 512u)
+                    {
+                        uint32_t raw_type = rd32(item + 0x1Cu);
+                        rt_log("[evn-highlight-trace] DLOG %u item=%u rect=%d,%d %dx%d type=%08x red=%u cyan=%u %s\\n",
+                            actual_id, i, il, it, iw, ih, raw_type, red_pixels, cyan_pixels,
+                            trace->seen[i] ? "changed" : "initial");
+                        ++trace_logs;
+                    }
+                    trace->red[i] = red_pixels;
+                    trace->cyan[i] = cyan_pixels;
+                    trace->seen[i] = 1;
+                }
+            }
+        }
+
         int resource_id = enhanced_nova_dialog_id(right - left, bottom - top_y);
+        uint16_t actual_id = pe_dialog_resource_id(dialog);
         /* Keep a bounded trace of live DLOG geometry even when a template does not
          * quite match its resource profile; this is essential for tuning scaled CE dialogs. */
         static unsigned unmatched_dialog_logs;

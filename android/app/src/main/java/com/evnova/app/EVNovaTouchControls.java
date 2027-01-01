@@ -914,22 +914,6 @@ public final class EVNovaTouchControls extends View {
 
     private float mapToolsRight(){return getWidth()-dp(16);}
     private float mapToolsTop(){return dp(58);}
-    /** rEV 1.1 uses the same compact map width but places its zoom controls
-     * along the bottom edge, unlike the original Classic map layout. */
-    private boolean isRevPluginEnabled(){
-        try{
-            java.io.File config=new java.io.File(getContext().getFilesDir(),
-                "evn-user/EV Classic for Nova/edition.json");
-            if(!config.isFile())return false;
-            byte[] bytes=java.nio.file.Files.readAllBytes(config.toPath());
-            org.json.JSONArray plugins=new org.json.JSONObject(
-                new String(bytes,java.nio.charset.StandardCharsets.UTF_8)).optJSONArray("plugins");
-            if(plugins==null)return false;
-            for(int i=0;i<plugins.length();i++)
-                if("rEV 1.1".equals(plugins.optString(i)))return true;
-        }catch(Exception ignored){}
-        return false;
-    }
     private void drawMapTools(Canvas canvas){
         if(!mapScreenVisible)return;
         float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);

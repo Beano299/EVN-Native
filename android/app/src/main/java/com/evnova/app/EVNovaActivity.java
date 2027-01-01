@@ -326,7 +326,7 @@ public final class EVNovaActivity extends SDLActivity {
             RelativeLayout.LayoutParams logoParams = new RelativeLayout.LayoutParams(
                     logoWidth, logoHeight);
             logoParams.addRule(RelativeLayout.CENTER_HORIZONTAL);
-            logoParams.topMargin = Math.round(getResources().getDisplayMetrics().heightPixels * 0.77f);
+            logoParams.topMargin = Math.round(getResources().getDisplayMetrics().heightPixels * 0.85f);
             mLayout.addView(titleProjectLogo, logoParams);
         }
     }

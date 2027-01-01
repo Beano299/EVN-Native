@@ -232,6 +232,36 @@ public final class ImportActivity extends Activity {
         }catch(Exception e){return null;}
     }
 
+    /** Build the launcher heading from the exact lettering in the intro artwork. */
+    private Bitmap loadIntroTitleBitmap(){
+        Bitmap source=null;
+        try(InputStream in=getAssets().open("launcher/evn_native_project_intro.webp")){
+            source=BitmapFactory.decodeStream(in);
+        }catch(Exception ignored){}
+        if(source==null)return null;
+        int left=Math.max(0,Math.round(source.getWidth()*0.0729f));
+        int top=Math.max(0,Math.round(source.getHeight()*0.4074f));
+        int width=Math.min(source.getWidth()-left,Math.round(source.getWidth()*0.8542f));
+        int height=Math.min(source.getHeight()-top,Math.round(source.getHeight()*0.2037f));
+        Bitmap crop=Bitmap.createBitmap(source,left,top,width,height);
+        source.recycle();
+        int[] pixels=new int[width*height];
+        crop.getPixels(pixels,0,width,0,0,width,height);
+        for(int i=0;i<pixels.length;i++){
+            int c=pixels[i],r=Color.red(c),g=Color.green(c),b=Color.blue(c);
+            int hi=Math.max(r,Math.max(g,b)),lo=Math.min(r,Math.min(g,b));
+            int chroma=hi-lo;
+            int glow=Math.max(0,Math.min(255,(hi-28)*3));
+            int bright=hi>150?Math.min(255,(hi-120)*2):0;
+            int alpha=Math.max(bright,Math.min(glow,chroma*9));
+            pixels[i]=(alpha<<24)|(r<<16)|(g<<8)|b;
+        }
+        Bitmap title=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+        title.setPixels(pixels,0,width,0,0,width,height);
+        crop.recycle();
+        return title;
+    }
+
     private void showScreen() {
         // Widescreen command deck: cinematic artwork, universe selector, and command panel.
         StarfieldLayout root=new StarfieldLayout(this);
@@ -265,15 +295,13 @@ public final class ImportActivity extends Activity {
         LinearLayout titleBlock=new LinearLayout(this);
         titleBlock.setOrientation(LinearLayout.VERTICAL);
         titleBlock.setGravity(Gravity.CENTER);
-        TextView mainTitle=new TextView(this);
-        mainTitle.setText("EVN NATIVE PROJECT");
-        mainTitle.setTextColor(0xFFEAF8FF);
-        mainTitle.setTextSize(40);
-        mainTitle.setLetterSpacing(0.055f);
-        mainTitle.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD_ITALIC));
-        mainTitle.setShadowLayer(dp(10),0,0,0xFF42CFFF);
-        mainTitle.setGravity(Gravity.CENTER);
-        titleBlock.addView(mainTitle);
+        ImageView mainTitle=new ImageView(this);
+        Bitmap titleArtwork=loadIntroTitleBitmap();
+        if(titleArtwork!=null)mainTitle.setImageBitmap(titleArtwork);
+        mainTitle.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        mainTitle.setAdjustViewBounds(true);
+        titleBlock.addView(mainTitle,new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,dp(54)));
         LinearLayout subtitleRow=new LinearLayout(this);
         subtitleRow.setOrientation(LinearLayout.HORIZONTAL);
         subtitleRow.setGravity(Gravity.CENTER);

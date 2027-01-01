@@ -21,6 +21,7 @@ on:
       - experimental/open-pilot-android-picker-implementation
       - experimental/open-pilot-handoff-diagnostics
       - experimental/native-blue-button-generator
+      - experimental/build-916-plus-silver-left-hud
       - experimental/landscape-launcher
       - feature/launcher-gamepad-settings
       - feature/plugin-manager-phase-8

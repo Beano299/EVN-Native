@@ -266,7 +266,7 @@ public final class ImportActivity extends Activity {
         titleBlock.setOrientation(LinearLayout.VERTICAL);
         titleBlock.setGravity(Gravity.CENTER);
         TextView mainTitle=new TextView(this);
-        mainTitle.setText("ESCAPE VELOCITY");
+        mainTitle.setText("EVN NATIVE PROJECT");
         mainTitle.setTextColor(0xFFEAF8FF);
         mainTitle.setTextSize(40);
         mainTitle.setLetterSpacing(0.055f);

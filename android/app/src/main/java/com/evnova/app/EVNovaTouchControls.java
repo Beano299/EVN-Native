@@ -945,22 +945,19 @@ public final class EVNovaTouchControls extends View {
     }
     /** Send the same edition-aware zoom click from both the map overlay and cog menu. */
     private void triggerMapZoom(boolean zoomIn){
-        boolean classicOrOverride=false,revClassic=false;
-        if(getContext() instanceof EVNovaActivity){
-            String edition=((EVNovaActivity)getContext()).getIntent().getStringExtra("evnova.edition");
-            classicOrOverride="EV Classic for Nova".equals(edition)||"EV Override for Nova".equals(edition);
-            revClassic="EV Classic for Nova".equals(edition)&&isRevPluginEnabled();
-        }
-        float targetX=revClassic
-            ?getWidth()*(zoomIn?0.405f:0.386f)
-            :classicOrOverride
-                ?getWidth()*(zoomIn?0.412f:0.392f)
-                :getWidth()*(zoomIn?0.654f:0.635f);
-        float targetY=getHeight()*(revClassic?0.832f:classicOrOverride?0.885f:0.834f);
-        SDLActivity.onNativeMouse(android.view.MotionEvent.BUTTON_PRIMARY,
-            android.view.MotionEvent.ACTION_DOWN,targetX,targetY,false);
-        SDLActivity.onNativeMouse(0,
-            android.view.MotionEvent.ACTION_UP,targetX,targetY,false);
+        /*
+         * Do not click the guest map's tiny +/- controls: their positions move
+         * when the in-game UI scale changes. The runtime already converts SDL
+         * pinch events into the original map UI's mouse-wheel zoom messages.
+         * Move the guest pointer to the map centre first so that wheel input is
+         * delivered over the map, then send exactly one wheel notch.
+         */
+        float targetX=getWidth()*0.5f;
+        float targetY=getHeight()*0.5f;
+        SDLActivity.onNativeMouse(0,MotionEvent.ACTION_MOVE,targetX,targetY,false);
+        SDLActivity.onNativePinchStart();
+        SDLActivity.onNativePinchUpdate(zoomIn?1.08f:(1.0f/1.08f));
+        SDLActivity.onNativePinchEnd();
     }
     /** The map's original Done button closes the guest UI without an Android callback.
      * EV Nova, EV Classic and EV Override share this lower-right Done-button region.

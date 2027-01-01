@@ -2841,7 +2841,13 @@ static void show(void)
                          * canvas, so it must not exempt a whole rectangle of bitmap
                          * background from spill removal. Protect only actual cyan
                          * title-button and pilot-ship pixels. */
+                        /* This cleanup is only for the main title artwork.
+                         * SCR_OTHER includes title-launched dialogs (New Pilot,
+                         * Preferences, etc.) whose cyan/teal menu controls are
+                         * composed into the same canvas. Running the spill filter
+                         * over those dialogs erases their borders and button faces. */
                         int title_background_cyan =
+                            sh.screen == SCR_MENU &&
                             green > red + 18u && blue > red + 18u &&
                             green > 55u && blue > 75u &&
                             !title_button_region && !title_pilot_ship_pixel;

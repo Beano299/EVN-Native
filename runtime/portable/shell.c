@@ -178,6 +178,7 @@ static unsigned dialog_diag_item_red[256], dialog_diag_item_cyan[256];
 static unsigned dialog_diag_item_red_min[256], dialog_diag_item_red_max[256];
 static unsigned dialog_diag_item_cyan_min[256], dialog_diag_item_cyan_max[256];
 static int dialog_diag_item_rect[256][4];
+static uint32_t dialog_diag_item_type[256];
 static unsigned char dialog_diag_item_valid[256];
 static unsigned char dialog_diag_item_sampled[256];
 
@@ -196,7 +197,7 @@ static void copy_dialog_diagnostic_report(void)
         "DITL items: %u\\n"
         "Selection/pixel changes observed: %u\\n"
         "Enhancement: %s\\n"
-        "Per-item samples (index x,y widthxheight red cyan red-min red-max cyan-min cyan-max):\\n",
+        "Per-item samples (index type x,y widthxheight red cyan red-min red-max cyan-min cyan-max):\\n",
         dialog_diag_id, dialog_diag_depth, dialog_diag_width, dialog_diag_height,
         dialog_diag_items, dialog_diag_changes,
         sh.presentation_enhanced ? "ON" : "OFF");
@@ -204,8 +205,8 @@ static void copy_dialog_diagnostic_report(void)
         if (dialog_diag_item_valid[i])
         {
             int n = snprintf(report + used, sizeof report - used,
-                "%u %d,%d %dx%d %u %u %u %u %u %u\\n", i,
-                dialog_diag_item_rect[i][0], dialog_diag_item_rect[i][1],
+                "%u %08x %d,%d %dx%d %u %u %u %u %u %u\\n", i,
+                dialog_diag_item_type[i], dialog_diag_item_rect[i][0], dialog_diag_item_rect[i][1],
                 dialog_diag_item_rect[i][2], dialog_diag_item_rect[i][3],
                 dialog_diag_item_red[i], dialog_diag_item_cyan[i],
                 dialog_diag_item_red_min[i], dialog_diag_item_red_max[i],
@@ -2427,6 +2428,7 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             memset(dialog_diag_item_cyan_min, 0, sizeof dialog_diag_item_cyan_min);
             memset(dialog_diag_item_cyan_max, 0, sizeof dialog_diag_item_cyan_max);
             memset(dialog_diag_item_rect, 0, sizeof dialog_diag_item_rect);
+            memset(dialog_diag_item_type, 0, sizeof dialog_diag_item_type);
             memset(dialog_diag_item_valid, 0, sizeof dialog_diag_item_valid);
             memset(dialog_diag_item_sampled, 0, sizeof dialog_diag_item_sampled);
         }
@@ -2520,6 +2522,7 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                 dialog_diag_item_rect[i][1] = it;
                 dialog_diag_item_rect[i][2] = iw;
                 dialog_diag_item_rect[i][3] = ih;
+                dialog_diag_item_type[i] = rd32(item + 0x1Cu);
                 dialog_diag_item_valid[i] = 1;
                 if (!trace->seen[i] || trace->red[i] != red_pixels || trace->cyan[i] != cyan_pixels)
                 {

@@ -1052,6 +1052,12 @@ static void info_panel(int x, int y, int w, int h, int ring)
     }
     fill(left + R(5), top + cap, right - left - R(10), 1, 0x16B7E2, 45);
     fill(left + R(5), bottom - cap / 2 - 1, right - left - R(10), 1, 0x16B7E2, 35);
+    /* Keep a continuous cyan/teal perimeter visible over the panel's header
+     * and footer treatment, rather than relying on the metallic frame alone. */
+    fill(left, top, right - left, 1, 0x20C9F5, 255);
+    fill(left, bottom - 1, right - left, 1, 0x126A98, 255);
+    fill(left, top, 1, bottom - top, 0x20C9F5, 255);
+    fill(right - 1, top, 1, bottom - top, 0x126A98, 255);
 }
 
 static void text_at(TFont* t, int x, int y, const char* s, uint32_t c)
@@ -1128,6 +1134,12 @@ static void button(int id, int x, int y, int w, int h, const char* label, int re
         fill(ix + 2, iy, iw - 4, 1, glow, down ? 190 : 235);
         fill(ix + 2, iy + 1, iw - 4, 1, 0x169BC8, hot ? 210 : 175);
         fill(ix + 2, iy + ih - 1, iw - 4, 1, 0x04334F, 235);
+        /* The face above meets the inner edge of frame(); redraw that edge
+         * last so small controls and the Close button retain a full cyan rim. */
+        fill(x + 3, y + 3, w - 6, 1, 0x20C9F5, 255);
+        fill(x + 3, y + h - 4, w - 6, 1, 0x126A98, 255);
+        fill(x + 3, y + 3, 1, h - 6, 0x20C9F5, 255);
+        fill(x + w - 4, y + 3, 1, h - 6, 0x126A98, 255);
     }
     else
     {
@@ -1276,10 +1288,20 @@ static void checkbox_row(int id, int x, int y, int w, int h, const char* label, 
     if (hot)
         fill(x, y, w, h, sh.list_hi, sh.press == id ? 255 : 150);
     int bs = R(12), bx = x + R(8), by = y + (h - bs) / 2;
-    fill(bx, by, bs, bs, sh.dim, 255);
-    fill(bx + 1, by + 1, bs - 2, bs - 2, 0, 255);
-    if (on)
-        fill(bx + 3, by + 3, bs - 6, bs - 6, sh.menu1, 255);
+    if (on && sh.presentation_enhanced)
+    {
+        /* Selected checkboxes get a clear cyan outline and filled centre. */
+        fill(bx, by, bs, bs, 0x20C9F5, 255);
+        fill(bx + 1, by + 1, bs - 2, bs - 2, 0x061629, 255);
+        fill(bx + 3, by + 3, bs - 6, bs - 6, 0x20C9F5, 255);
+    }
+    else
+    {
+        fill(bx, by, bs, bs, sh.dim, 255);
+        fill(bx + 1, by + 1, bs - 2, bs - 2, 0, 255);
+        if (on)
+            fill(bx + 3, by + 3, bs - 6, bs - 6, sh.menu1, 255);
+    }
     TFont* f = tfont(sh.intf_font, R((float)sh.intf_font_sz), 0);
     TFont* s = tfont(sh.intf_font, R((float)sh.intf_sub_sz), 0);
     text_at(f, bx + bs + R(10), y + (h - f->ascent - f->descent) / 2, label, sh.list_text);

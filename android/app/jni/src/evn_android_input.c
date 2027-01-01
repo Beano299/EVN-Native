@@ -8,6 +8,8 @@
 #include <jni.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdint.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <SDL3/SDL.h>
 #include "user32.h"
@@ -40,7 +42,17 @@ Java_org_libsdl_app_SDLActivity_onNativeGuestClick(JNIEnv *env, jclass clazz,
 {
     (void)env;
     (void)clazz;
-    user32_inject_click(x, y);
+    uint32_t x_bits = 0, y_bits = 0;
+    memcpy(&x_bits, &x, sizeof x);
+    memcpy(&y_bits, &y, sizeof y);
+    SDL_Event event;
+    SDL_zero(event);
+    event.type = SDL_EVENT_USER;
+    event.user.code = EVN_ANDROID_CLICK_EVENT;
+    event.user.data1 = (void *)(uintptr_t)x_bits;
+    event.user.data2 = (void *)(uintptr_t)y_bits;
+    if (!SDL_PushEvent(&event))
+        SDL_Log("EV Nova Android direct click: queue failed: %s", SDL_GetError());
 }
 
 /* Inject an Android overlay mouse action into the focused guest window.

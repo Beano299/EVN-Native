@@ -25,8 +25,10 @@ import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.util.Base64;
 
 import java.io.File;
+import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
@@ -304,33 +306,37 @@ public final class EVNovaActivity extends SDLActivity {
             titleKeyboardButton.bringToFront();
             titleKeyboardButton.setOnClickListener(v -> toggleTitleKeyboard());
 
-            // The EV Nova Native project mark is a separate, non-interactive
-            // overlay. Native code shows it only on the Enhanced title menu.
+            // The supplied wide EVN-NATIVE PROJECT artwork is shown only on
+            // the Enhanced title screen. The square launcher icon remains separate.
             titleProjectLogo = new ImageView(this);
-            try (InputStream logoStream = getAssets().open("launcher/evn_native_logo.png")) {
-                Bitmap logo = BitmapFactory.decodeStream(logoStream);
-                if (logo != null) {
-                    // Trim the source icon's outer black padding while retaining
-                    // its rounded frame, starfield and EV NOVA NATIVE lettering.
-                    int inset = Math.round(logo.getWidth() * 0.094f);
-                    int crop = Math.min(logo.getWidth(), logo.getHeight()) - inset * 2;
-                    if (crop > 0) logo = Bitmap.createBitmap(logo, inset, inset, crop, crop);
-                    titleProjectLogo.setImageBitmap(logo);
+            try (InputStream logoStream = getAssets().open(
+                    "launcher/evn_native_project_logo_overlay.webp.b64");
+                 ByteArrayOutputStream encoded = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[4096];
+                int count;
+                while ((count = logoStream.read(buffer)) != -1) {
+                    if (count > 0) encoded.write(buffer, 0, count);
                 }
+                byte[] imageBytes = Base64.decode(encoded.toByteArray(), Base64.DEFAULT);
+                Bitmap logo = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.length);
+                if (logo != null) titleProjectLogo.setImageBitmap(logo);
             } catch (Exception error) {
-                android.util.Log.w("EVNova", "Could not load EV Nova Native title logo", error);
+                android.util.Log.w("EVNova", "Could not load EVN-Native project title artwork", error);
             }
             titleProjectLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
             titleProjectLogo.setClickable(false);
             titleProjectLogo.setFocusable(false);
             titleProjectLogo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             titleProjectLogo.setVisibility(titleProjectLogoVisible ? View.VISIBLE : View.GONE);
+            int logoWidth = Math.round(getResources().getDisplayMetrics().widthPixels * 0.58f);
+            int logoHeight = Math.max(diagDp(this, 24), Math.round(logoWidth / 6.12f));
             RelativeLayout.LayoutParams logoParams = new RelativeLayout.LayoutParams(
-                    diagDp(this, 72), diagDp(this, 72));
-            logoParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-            logoParams.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
-            logoParams.topMargin = diagDp(this, 10);
-            logoParams.rightMargin = diagDp(this, 10);
+                    logoWidth, logoHeight);
+            logoParams.addRule(RelativeLayout.CENTER_HORIZONTAL);
+            // Align the wide mark with the title artwork's original subtitle position.
+            logoParams.topMargin = Math.max(0,
+                    Math.round(getResources().getDisplayMetrics().heightPixels * 0.456f)
+                            - logoHeight / 2);
             mLayout.addView(titleProjectLogo, logoParams);
         }
     }

@@ -20,10 +20,12 @@
             android:launchMode="singleTask" />
         <activity
             android:name="com.evnova.app.RestartActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false"
             android:excludeFromRecents="true"
             android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
         <activity android:name="com.evnova.app.MapActivity" android:exported="false" android:screenOrientation="landscape" />
         <activity
             android:name="com.evnova.app.ImportActivity"

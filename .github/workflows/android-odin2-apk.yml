@@ -1,5 +1,5 @@
 name: Android Odin 2 APK
-# Rebuild trigger: restore title action-bar transparency protection from Build 917 in Build 954.
+# Rebuild trigger: verify rendered Outfitter and Shipyard selector-band recolouring.
 
 on:
   workflow_dispatch:

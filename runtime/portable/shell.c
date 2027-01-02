@@ -1413,9 +1413,18 @@ static struct
 static const int EVNB_PICT_IDS[] = { 7500, 7501, 7502, 7503, 7504, 7505, 7506, 7507, 7508 };
 static EvnbPict evnb_picts[sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]];
 static int evnb_found[sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]];
+static EvnbPict evnb_colr;
 
 static void evnb_collect_from(const char* path)
 {
+    uint32_t colr_n = 0;
+    unsigned char* colr = rez_get(path, T_COLR, 128, &colr_n);
+    if (colr)
+    {
+        /* the last colr 128 read wins, so a plug-in's or TC's own is the one recoloured */
+        free(evnb_colr.data);
+        evnb_colr = (EvnbPict){ 128, colr, colr_n, 1 };
+    }
     static const unsigned char pict_type[4] = { 'P', 'I', 'C', 'T' };
     for (size_t i = 0; i < sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]; ++i)
     {
@@ -1440,23 +1449,28 @@ static int evnb_generate_buttons(void)
     int count = 0;
     memset(evnb_picts, 0, sizeof evnb_picts);
     memset(evnb_found, 0, sizeof evnb_found);
+    memset(&evnb_colr, 0, sizeof evnb_colr);
     each_game_rez(g_files_guest, evnb_collect_from);
     for (size_t i = 0; i < sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]; ++i)
         if (evnb_found[i]) ++count;
-    if (!count)
+    int colr = evnb_recolour_colr(evnb_colr.data, evnb_colr.n) > 0;
+    if (!count && !colr)
     {
-        rt_log("[shell] blue button generator: no supported red PICT resources found\n");
+        free(evnb_colr.data), evnb_colr.data = NULL;
+        rt_log("[shell] blue button generator: no supported red PICT resources or cölr 128 palette found\\n");
         return 0;
     }
     snprintf(path, sizeof path, "%s/Plugins/" EVNB_ARCHIVE, ed.dir);
-    EvnbPict items[sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]];
+    EvnbPict items[sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0] + 1];
     int at = 0;
     for (size_t i = 0; i < sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]; ++i)
         if (evnb_found[i]) items[at++] = evnb_picts[i];
-    int ok = evnb_write_rez(path, items, count);
+    if (colr) items[at++] = evnb_colr;
+    int ok = evnb_write_rez(path, items, at);
     for (size_t i = 0; i < sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]; ++i)
         free(evnb_picts[i].data), evnb_picts[i].data = NULL;
-    rt_log("[shell] blue button generator: %d PICT resources %s (%s)\n", count, ok ? "written" : "failed", path);
+    free(evnb_colr.data), evnb_colr.data = NULL;
+    rt_log("[shell] blue button generator: %d PICT resources, cölr %d, %s (%s)\\n", count, colr, ok ? "written" : "failed", path);
     return ok;
 }
 

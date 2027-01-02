@@ -1422,6 +1422,10 @@ static void evnb_collect_from(const char* path)
     if (colr)
     {
         /* the last colr 128 read wins, so a plug-in's or TC's own is the one recoloured */
+        rt_log("[shell] EVNB palette source: %s (%u bytes; menu=%08x/%08x list=%08x)\\n",
+            path, colr_n, colr_n >= 86 ? be32(colr + 78) : 0,
+            colr_n >= 86 ? be32(colr + 82) : 0,
+            colr_n >= 154 ? be32(colr + 150) : 0);
         free(evnb_colr.data);
         evnb_colr = (EvnbPict){ 128, colr, colr_n, 1 };
     }
@@ -1454,6 +1458,11 @@ static int evnb_generate_buttons(void)
     for (size_t i = 0; i < sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]; ++i)
         if (evnb_found[i]) ++count;
     int colr = evnb_recolour_colr(evnb_colr.data, evnb_colr.n) > 0;
+    rt_log("[shell] EVNB palette recolour: found=%d changed=%d menu=%08x/%08x list=%08x\\n",
+        evnb_colr.data != NULL, colr,
+        evnb_colr.n >= 86 ? be32(evnb_colr.data + 78) : 0,
+        evnb_colr.n >= 86 ? be32(evnb_colr.data + 82) : 0,
+        evnb_colr.n >= 154 ? be32(evnb_colr.data + 150) : 0);
     if (!count && !colr)
     {
         free(evnb_colr.data), evnb_colr.data = NULL;
@@ -1467,6 +1476,14 @@ static int evnb_generate_buttons(void)
         if (evnb_found[i]) items[at++] = evnb_picts[i];
     if (colr) items[at++] = evnb_colr;
     int ok = evnb_write_rez(path, items, at);
+    uint32_t verify_n = 0;
+    unsigned char* verify = ok ? rez_get(path, T_COLR, 128, &verify_n) : NULL;
+    rt_log("[shell] EVNB archive verify: written=%d cölr=%d bytes=%u menu=%08x/%08x list=%08x\\n",
+        ok, verify != NULL, verify_n,
+        verify && verify_n >= 86 ? be32(verify + 78) : 0,
+        verify && verify_n >= 86 ? be32(verify + 82) : 0,
+        verify && verify_n >= 154 ? be32(verify + 150) : 0);
+    free(verify);
     for (size_t i = 0; i < sizeof EVNB_PICT_IDS / sizeof EVNB_PICT_IDS[0]; ++i)
         free(evnb_picts[i].data), evnb_picts[i].data = NULL;
     free(evnb_colr.data), evnb_colr.data = NULL;
@@ -1982,6 +1999,7 @@ static void ed_setup(const char* game_guest)
             char blue[1400];
             snprintf(blue, sizeof blue, "%s/Plugins/" EVNB_ARCHIVE, ed.dir);
             vfs_mount_entry(g, "zzz " EVNB_ARCHIVE, blue);
+            rt_log("[shell] EVNB archive mounted in %s as zzz %s\\n", g, EVNB_ARCHIVE);
         }
         snprintf(g_pilots_guest, sizeof g_pilots_guest, "%s\\Pilots", root);
         snprintf(g, sizeof g, "%s", g_pilots_guest);

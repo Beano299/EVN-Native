@@ -1025,6 +1025,15 @@ public final class EVNovaTouchControls extends View {
         else if(action==2)triggerMapZoom(false);
         else if(action==3)setExtendRouteEnabled(!extendRouteEnabled);
     }
+    private void moveNativeMouseToPinchCenter(MotionEvent event){
+        if(event.getPointerCount()<2)return;
+        float centerX=(event.getX(0)+event.getX(1))*0.5f;
+        float centerY=(event.getY(0)+event.getY(1))*0.5f;
+        // The original Windows map handles WM_MOUSEWHEEL at the current cursor
+        // position. Keep that position under the pinch midpoint before queuing
+        // each native pinch update.
+        SDLActivity.onNativeMouse(0,MotionEvent.ACTION_MOVE,centerX,centerY,false);
+    }
     private void beginMapPinch(MotionEvent event){
         if(!mapScreenVisible||event.getPointerCount()<2)return;
         float dx=event.getX(0)-event.getX(1),dy=event.getY(0)-event.getY(1);
@@ -1032,7 +1041,10 @@ public final class EVNovaTouchControls extends View {
         mapPinchGesture=true;
         mapPinchActive=mapPinchDistance>0.0f;
         mapControlAction=0; // A pinch must never also activate the button it began on.
-        if(mapPinchActive)SDLActivity.onNativePinchStart();
+        if(mapPinchActive){
+            moveNativeMouseToPinchCenter(event);
+            SDLActivity.onNativePinchStart();
+        }
     }
     private boolean updateMapPinch(MotionEvent event){
         if(!mapPinchGesture)return false;
@@ -1042,6 +1054,7 @@ public final class EVNovaTouchControls extends View {
             if(distance>0.0f&&mapPinchDistance>0.0f){
                 float scale=distance/mapPinchDistance;
                 if(Math.abs(distance-mapPinchDistance)>=1.0f&&scale>0.0f){
+                    moveNativeMouseToPinchCenter(event);
                     SDLActivity.onNativePinchUpdate(scale);
                     mapPinchDistance=distance;
                 }

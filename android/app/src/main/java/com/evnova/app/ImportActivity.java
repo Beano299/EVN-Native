@@ -1732,6 +1732,11 @@ public final class ImportActivity extends Activity {
     }
 
     private void showStyledMenu(String heading,String[] labels,Runnable[] actions){
+        showStyledMenu(heading,labels,actions,false);
+    }
+
+    /** Uniform compact rows for the Android Settings / Import list. */
+    private void showStyledMenu(String heading,String[] labels,Runnable[] actions,boolean uniformRows){
         LinearLayout panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(18),dp(14),dp(18),dp(14));
@@ -1760,8 +1765,9 @@ public final class ImportActivity extends Activity {
             item.setAllCaps(false);
             item.setTextColor(labels[i].startsWith("✓")?0xFF70F0A0:Color.WHITE);
             item.setTextSize(14);
-            item.setSingleLine(false);
-            item.setMaxLines(6);
+            item.setSingleLine(uniformRows);
+            item.setMaxLines(uniformRows?1:6);
+            if(uniformRows)item.setEllipsize(android.text.TextUtils.TruncateAt.END);
             item.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             item.setPadding(dp(14),dp(4),dp(8),dp(4));
             boolean actionable=actions[i]!=null;
@@ -1770,7 +1776,7 @@ public final class ImportActivity extends Activity {
             item.setTextColor(actionable?(labels[i].startsWith("✓")?0xFF70F0A0:Color.WHITE):0xFFB8CFDE);
             item.setBackground(panelBackground(actionable?(i==labels.length-1?0xFF263F57:0xFF103653):0xFF0B263D));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,menuItemHeight(labels[i]));
+                LinearLayout.LayoutParams.MATCH_PARENT,uniformRows?dp(48):menuItemHeight(labels[i]));
             lp.topMargin=dp(5);
             options.addView(item,lp);
             if(actionable)item.setOnClickListener(v->{dialog.dismiss();actions[index].run();});
@@ -1792,7 +1798,7 @@ public final class ImportActivity extends Activity {
         int maxHeight=(int)(screenHeight*0.78f);
         int fixedHeight=dp(14+42+14);
         int desiredOptionsHeight=0;
-        for(String label:labels)desiredOptionsHeight+=menuItemHeight(label)+dp(5);
+        for(String label:labels)desiredOptionsHeight+=(uniformRows?dp(48):menuItemHeight(label))+dp(5);
         int availableOptionsHeight=Math.max(dp(32),maxHeight-fixedHeight);
         int optionsHeight=Math.min(desiredOptionsHeight,availableOptionsHeight);
         int panelHeight=fixedHeight+optionsHeight;
@@ -2708,7 +2714,7 @@ public final class ImportActivity extends Activity {
                 ()->{try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
                     catch(Exception e){statusMessage="Android Settings could not be opened: "+e.getMessage();showScreen();}},
                 ()->copyRuntimeDiagnostics(),
-                ()->showScreen()});
+                ()->showScreen()},true);
     }
 
     private void choosePilotEdition(boolean exporting){

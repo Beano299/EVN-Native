@@ -778,23 +778,14 @@ public final class EVNovaTouchControls extends View {
             refresh.run();
         });
 
-        Button saveReturnButton=new Button(getContext());
-        saveReturnButton.setText("SAVE & RESTART GAME");
-        saveReturnButton.setAllCaps(false);
-        menuPanel.addView(saveReturnButton,new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,dpInt(48)));
-        final AlertDialog[] sizeDialogRef=new AlertDialog[1];
-        saveReturnButton.setOnClickListener(v->{
-            writeGameMenuScale(scale[0]);
-            if(sizeDialogRef[0]!=null)sizeDialogRef[0].dismiss();
-            showRestartConfirmation();
-        });
-
         AlertDialog dialog=new AlertDialog.Builder(getContext())
             .setView(menuPanel)
             .setNegativeButton("BACK",null)
+            .setPositiveButton("SAVE & RESTART", (d,w)->{
+                writeGameMenuScale(scale[0]);
+                showRestartConfirmation();
+            })
             .create();
-        sizeDialogRef[0]=dialog;
         styleSettingsDialog(dialog,menuPanel,"GAMEPLAY MENU SIZE");
         dialog.show();
         if(dialog.getWindow()!=null){

@@ -315,15 +315,34 @@ static inline unsigned char* evnb_recolour_pict(const unsigned char* d, size_t n
     return NULL;
 }
 
-typedef struct { int16_t id; unsigned char* data; size_t n; } EvnbPict;
+/* The menu highlight colours in cölr 128 (0x00RRGGBB): the outfitter/shipyard grid (bright, dim),
+ * the list highlight and the escort highlight. Returns how many were red and are now teal. */
+static inline int evnb_recolour_colr(unsigned char* c, size_t n)
+{
+    static const size_t at[] = { 86, 90, 150, 154 };
+    int changed = 0;
+    for (size_t i = 0; i < sizeof at / sizeof at[0]; ++i)
+    {
+        if (!c || at[i] + 4 > n)
+            continue;
+        unsigned char* e = c + at[i];
+        unsigned r = e[1], g = e[2], b = e[3];
+        if (evnb_colour(&r, &g, &b))
+            e[1] = (unsigned char)r, e[2] = (unsigned char)g, e[3] = (unsigned char)b, ++changed;
+    }
+    return changed;
+}
+
+/* A resource for the generated .rez: a PICT, or (colr set) a colr. PICTs must come first. */
+typedef struct { int16_t id; unsigned char* data; size_t n; int colr; } EvnbPict;
 
 static inline void evnb_le(unsigned char* p, uint32_t v) { p[0] = (unsigned char)v, p[1] = (unsigned char)(v >> 8), p[2] = (unsigned char)(v >> 16), p[3] = (unsigned char)(v >> 24); }
 static inline void evnb_be(unsigned char* p, uint32_t v) { p[0] = (unsigned char)(v >> 24), p[1] = (unsigned char)(v >> 16), p[2] = (unsigned char)(v >> 8), p[3] = (unsigned char)v; }
 
-/* A BRGR .rez holding the PICTs, written beside the target and renamed into place. */
+/* A BRGR .rez holding PICTs and an optional cölr palette, written atomically. */
 static inline int evnb_write_rez(const char* path, const EvnbPict* it, int count)
 {
-    if (!path || !*path || !it || count <= 0 || (uint64_t)count > (UINT32_MAX - 20u) / 266u)
+    if (!path || !*path || !it || count <= 0 || (uint64_t)count > (UINT32_MAX - 32u) / 266u)
         return 0;
     size_t path_n = strlen(path);
     char tmp[1400];
@@ -331,30 +350,29 @@ static inline int evnb_write_rez(const char* path, const EvnbPict* it, int count
         return 0;
     memcpy(tmp, path, path_n);
     memcpy(tmp + path_n, ".tmp", 5);
-
     uint64_t entries64 = (uint64_t)(unsigned)count + 1u;
-    uint64_t map_size64 = 20u + 266u * (uint64_t)(unsigned)count;
+    uint64_t map_size64 = 32u + 266u * (uint64_t)(unsigned)count;
     uint64_t data_off64 = 37u + 12u * entries64;
     if (map_size64 > UINT32_MAX || data_off64 > UINT32_MAX)
         return 0;
     for (int i = 0; i < count; ++i)
     {
-        if (!it[i].data || !it[i].n || it[i].n > UINT32_MAX ||
-            data_off64 + it[i].n > UINT32_MAX)
+        if (!it[i].data || !it[i].n || it[i].n > UINT32_MAX || data_off64 + it[i].n > UINT32_MAX)
             return 0;
         data_off64 += it[i].n;
     }
     if (data_off64 + map_size64 > UINT32_MAX)
         return 0;
-
-    uint32_t entries = (uint32_t)entries64;
-    uint32_t map_size = (uint32_t)map_size64;
-    uint32_t map_off = (uint32_t)data_off64;
-    uint32_t off = (uint32_t)(37u + 12u * entries64);
+    int has_pict = 0, has_colr = 0;
+    for (int i = 0; i < count; ++i)
+        *(it[i].colr ? &has_colr : &has_pict) = 1;
+    map_size64 -= 12u * (uint64_t)(2 - has_pict - has_colr);
+    uint32_t entries = (uint32_t)entries64, map_size = (uint32_t)map_size64;
+    uint32_t map_off = (uint32_t)data_off64, off = (uint32_t)(37u + 12u * entries64);
     FILE* f = fopen(tmp, "wb");
     if (!f)
         return 0;
-    unsigned char h[24], e[12] = { 0 }, m[20], r[266];
+    unsigned char h[24], e[12] = { 0 }, m[32], r[266];
     memcpy(h, "BRGR", 4);
     evnb_le(h + 4, 1), evnb_le(h + 8, 12u + 12u * entries + 13u);
     evnb_le(h + 12, 1), evnb_le(h + 16, 1), evnb_le(h + 20, entries);
@@ -371,26 +389,37 @@ static inline int evnb_write_rez(const char* path, const EvnbPict* it, int count
     ok = ok && fwrite("resource.map", 1, 13, f) == 13;
     for (int i = 0; i < count; ++i)
         ok = ok && fwrite(it[i].data, 1, it[i].n, f) == it[i].n;
-    evnb_be(m, 8), evnb_be(m + 4, 1);
-    memcpy(m + 8, "PICT", 4);
-    evnb_be(m + 12, 20), evnb_be(m + 16, (uint32_t)count);
-    ok = ok && fwrite(m, 1, sizeof m, f) == sizeof m;
+    int picts = 0;
+    while (picts < count && !it[picts].colr) ++picts;
+    int colrs = count - picts, types = (picts > 0) + (colrs > 0);
+    uint32_t list = 8u + 12u * (uint32_t)types;
+    evnb_be(m, 8), evnb_be(m + 4, (uint32_t)types);
+    size_t at = 8;
+    if (picts)
+    {
+        memcpy(m + at, "PICT", 4);
+        evnb_be(m + at + 4, list), evnb_be(m + at + 8, (uint32_t)picts);
+        at += 12;
+    }
+    if (colrs)
+    {
+        memcpy(m + at, "c\x9A" "lr", 4);
+        evnb_be(m + at + 4, list + 266u * (uint32_t)picts), evnb_be(m + at + 8, (uint32_t)colrs);
+        at += 12;
+    }
+    ok = ok && fwrite(m, 1, at, f) == at;
     for (int i = 0; i < count; ++i)
     {
         memset(r, 0, sizeof r);
         evnb_be(r, (uint32_t)i + 1u);
-        memcpy(r + 4, "PICT", 4);
+        memcpy(r + 4, it[i].colr ? "c\x9A" "lr" : "PICT", 4);
         r[8] = (unsigned char)((uint16_t)it[i].id >> 8);
         r[9] = (unsigned char)it[i].id;
         ok = ok && fwrite(r, 1, sizeof r, f) == sizeof r;
     }
-    if (fclose(f) != 0)
-        ok = 0;
-    if (ok)
-        ok = rename(tmp, path) == 0;
-    if (!ok)
-        remove(tmp);
+    if (fclose(f) != 0) ok = 0;
+    if (ok) ok = rename(tmp, path) == 0;
+    if (!ok) remove(tmp);
     return ok;
 }
-
 #endif

@@ -981,7 +981,7 @@ public final class EVNovaTouchControls extends View {
     private void triggerMapZoom(boolean zoomIn){
         // Wheel input is handled by the original Windows map UI. Position it over
         // the centre of the map so the button and pinch controls use one mechanism.
-        SDLActivity.onNativeMouse(0,MotionEvent.ACTION_MOVE,getWidth()*0.5f,getHeight()*0.5f,false);
+        SDLActivity.onNativeMouse(0,MotionEvent.ACTION_MOVE,0.5f,0.5f,false);
         SDLActivity.onNativePinchStart();
         SDLActivity.onNativePinchUpdate(zoomIn?1.08f:(1.0f/1.08f));
         SDLActivity.onNativePinchEnd();
@@ -1032,7 +1032,8 @@ public final class EVNovaTouchControls extends View {
         // The original Windows map handles WM_MOUSEWHEEL at the current cursor
         // position. Keep that position under the pinch midpoint before queuing
         // each native pinch update.
-        SDLActivity.onNativeMouse(0,MotionEvent.ACTION_MOVE,centerX,centerY,false);
+        SDLActivity.onNativeMouse(0,MotionEvent.ACTION_MOVE,
+                centerX/Math.max(1.0f,getWidth()),centerY/Math.max(1.0f,getHeight()),false);
     }
     private void beginMapPinch(MotionEvent event){
         if(!mapScreenVisible||event.getPointerCount()<2)return;

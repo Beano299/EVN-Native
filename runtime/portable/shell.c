@@ -2577,6 +2577,25 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                 item_count, right - left, bottom - top_y);
         }
 
+        /* For Outfitter and Shipyard, operate on the rendered dialog rectangle
+         * itself. The DITL item handles/indices are not stable in the live
+         * DialogRecord, and previous builds proved that targeting guessed
+         * list-pane items did not touch the visible selector. The band scanner
+         * is pixel-based and confined to these two known dialog bounds. */
+        if (resource_id == 1002 || resource_id == 1004)
+        {
+            int bounds_valid = left >= 0 && top_y >= 0 && right <= w && bottom <= h &&
+                right > left && bottom > top_y;
+            int bands = bounds_valid ?
+                enhanced_dialog_selector_bands(fx, left, top_y, right, bottom,
+                    sh.presentation_enhanced) : 0;
+            if (log_dialog)
+                rt_log("[evn-blue] DLOG %d rendered-bounds scan %d selector band(s) %s, bounds=%d,%d-%d,%d valid=%d\\n",
+                    resource_id, bands, sh.presentation_enhanced ? "teal" : "red",
+                    left, top_y, right, bottom, bounds_valid);
+            continue;
+        }
+
         for (uint32_t i = 0; i < item_count; ++i)
         {
             uint32_t item = items + i * 0x28u;
@@ -2589,21 +2608,6 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                 l >= 0 && t >= 0 && r <= w && b <= h;
             int shaped = in_dialog && ih >= (int)(10.0f * sh.ui) &&
                 ih <= (int)(64.0f * sh.ui) && iw >= ih;
-            /* List selectors/highlights in Mission BBS, Outfitter, Shipyard
-             * and Info are DITL rows. Scan every real DITL rectangle rather
-             * than relying on a narrow set of button aspect ratios. */
-            /* These two tall controls hold the scrollable selector rows. A
-             * selected row is much smaller than the whole DITL pane, so scan
-             * for horizontal bands instead of applying a whole-pane coverage
-             * threshold. */
-            if (in_dialog && (resource_id == 1002 || resource_id == 1004) && (i == 4 || i == 5))
-            {
-                int bands = enhanced_dialog_selector_bands(fx, l, t, r, b, sh.presentation_enhanced);
-                if (log_dialog)
-                    rt_log("[evn-blue] DLOG %d list pane %u: %d selector band(s) %s\\n",
-                        resource_id, i, bands, sh.presentation_enhanced ? "teal" : "red");
-                continue;
-            }
             int selector = in_dialog && ih >= (int)(5.0f * sh.ui) &&
                 ih <= (int)(72.0f * sh.ui) && iw >= (int)(18.0f * sh.ui);
             unsigned red = 0, cyan = 0;
@@ -2621,10 +2625,6 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             unsigned colour_count = sh.presentation_enhanced ? red : cyan;
             int apply = (shaped || selector) && colour_count >= 3u &&
                 colour_count * 1000u >= (unsigned)(iw * ih) * 5u;
-            if (log_dialog)
-                rt_log("[evn-blue] DLOG %d item %u at %d,%d %dx%d red=%u cyan=%u %s\n",
-                    resource_id, i, l, t, iw, ih, red, cyan,
-                    apply ? (sh.presentation_enhanced ? "enhanced" : "restored") : "left");
             if (!apply)
                 continue;
 
@@ -2648,8 +2648,6 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
                     }
                     else if (g0 > r0 + 18u && b0 > r0 + 18u && g0 > 45u && b0 > 55u)
                     {
-                        /* Restore cached cyan/teal selector fills to Nova red.
-                         * White lettering is excluded by the channel comparison. */
                         unsigned lum = (g0 * 5u + b0 * 5u) / 10u;
                         unsigned red_back = lum > 235u ? 235u : lum;
                         *pixel = (red_back << 16) | ((red_back / 9u) << 8) | (red_back / 12u);

@@ -977,14 +977,14 @@ public final class EVNovaTouchControls extends View {
         paint.setColor(0xFFEAF2FA);paint.setTextAlign(Paint.Align.LEFT);paint.setTextSize(dp(14));
         canvas.drawText(extendRouteEnabled?"Extend route: ON":"Extend route: OFF",left+dp(12),rowTop+dp(26),paint);
     }
-    /** Click the game's original Galaxy Map +/- control, not an Android-side zoom gesture. */
+    /** Send one map zoom notch through the same native wheel path as pinch-to-zoom. */
     private void triggerMapZoom(boolean zoomIn){
-        // Normalized positions of the original Nova map buttons. Native user32 maps
-        // these through the live SDL frame rectangle into guest client coordinates,
-        // so device resolution, density and renderer scaling are handled centrally.
-        float targetX=zoomIn?0.6543f:0.6354f;
-        float targetY=0.8307f;
-        SDLActivity.onNativeGuestClick(targetX,targetY);
+        // Wheel input is handled by the original Windows map UI. Position it over
+        // the centre of the map so the button and pinch controls use one mechanism.
+        SDLActivity.onNativeMouse(0,MotionEvent.ACTION_MOVE,getWidth()*0.5f,getHeight()*0.5f,false);
+        SDLActivity.onNativePinchStart();
+        SDLActivity.onNativePinchUpdate(zoomIn?1.08f:(1.0f/1.08f));
+        SDLActivity.onNativePinchEnd();
     }
     /** The map's original Done button closes the guest UI without an Android callback.
      * EV Nova, EV Classic and EV Override share this lower-right Done-button region.

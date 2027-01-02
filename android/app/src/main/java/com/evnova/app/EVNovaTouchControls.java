@@ -46,7 +46,9 @@ public final class EVNovaTouchControls extends View {
     private static volatile boolean mapScreenVisible=false;
     private static boolean extendRouteEnabled=false;
     private static EVNovaTouchControls instance;
-    private int mapControlPointer=-1;
+    private int mapControlPointer=-1,mapControlAction=0;
+    private boolean mapPinchGesture=false,mapPinchActive=false;
+    private float mapPinchDistance=0.0f;
     public static void releaseRouteModifier(){
         if(routeModifierHeld){SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT);routeModifierHeld=false;}
     }
@@ -1001,27 +1003,56 @@ public final class EVNovaTouchControls extends View {
         // Allow for the map dialog's scaled layout while keeping the hit target in its lower-right Done area.
         return nx>=0.64f&&nx<=0.83f&&ny>=0.82f&&ny<=0.97f;
     }
-    private boolean handleMapToolTouch(float x,float y){
-        if(!mapScreenVisible)return false;
+    /** Return the map tool under a finger without activating it until release. */
+    private int mapToolAt(float x,float y){
+        if(!mapScreenVisible)return 0;
         float right=mapToolsRight(),top=mapToolsTop(),button=dp(42),gap=dp(8);
         // Keep the visible map zoom controls compact, but give each one a
         // larger invisible touch target for handheld screens and thumbs.
         float zoomInCenter=right-button*1.5f-gap/2f;
         float zoomOutCenter=right-button/2f;
         float hitHalfWidth=dp(24),hitTop=top-dp(7),hitBottom=top+button+dp(7);
-        if(y>=hitTop&&y<=hitBottom
-                &&(Math.abs(x-zoomInCenter)<=hitHalfWidth
-                ||Math.abs(x-zoomOutCenter)<=hitHalfWidth)){
-            boolean zoomIn=Math.abs(x-zoomInCenter)<=hitHalfWidth;
-            triggerMapZoom(zoomIn);
-            return true;
+        if(y>=hitTop&&y<=hitBottom){
+            if(Math.abs(x-zoomInCenter)<=hitHalfWidth)return 1;
+            if(Math.abs(x-zoomOutCenter)<=hitHalfWidth)return 2;
         }
         float rowTop=top+button+dp(8),left=right-dp(168);
-        if(x>=left&&x<=right&&y>=rowTop&&y<=rowTop+dp(42)){
-            setExtendRouteEnabled(!extendRouteEnabled);
-            return true;
+        if(x>=left&&x<=right&&y>=rowTop&&y<=rowTop+dp(42))return 3;
+        return 0;
+    }
+    private void performMapTool(int action){
+        if(action==1)triggerMapZoom(true);
+        else if(action==2)triggerMapZoom(false);
+        else if(action==3)setExtendRouteEnabled(!extendRouteEnabled);
+    }
+    private void beginMapPinch(MotionEvent event){
+        if(!mapScreenVisible||event.getPointerCount()<2)return;
+        float dx=event.getX(0)-event.getX(1),dy=event.getY(0)-event.getY(1);
+        mapPinchDistance=(float)Math.sqrt(dx*dx+dy*dy);
+        mapPinchGesture=true;
+        mapPinchActive=mapPinchDistance>0.0f;
+        mapControlAction=0; // A pinch must never also activate the button it began on.
+        if(mapPinchActive)SDLActivity.onNativePinchStart();
+    }
+    private boolean updateMapPinch(MotionEvent event){
+        if(!mapPinchGesture)return false;
+        if(event.getPointerCount()>=2&&mapPinchActive){
+            float dx=event.getX(0)-event.getX(1),dy=event.getY(0)-event.getY(1);
+            float distance=(float)Math.sqrt(dx*dx+dy*dy);
+            if(distance>0.0f&&mapPinchDistance>0.0f){
+                float scale=distance/mapPinchDistance;
+                if(Math.abs(distance-mapPinchDistance)>=1.0f&&scale>0.0f){
+                    SDLActivity.onNativePinchUpdate(scale);
+                    mapPinchDistance=distance;
+                }
+            }
         }
-        return false;
+        return true;
+    }
+    private void endMapPinch(){
+        if(mapPinchActive)SDLActivity.onNativePinchEnd();
+        mapPinchActive=false;
+        mapPinchDistance=0.0f;
     }
     private void circle(Canvas c,int control){
         float x=cx(control),y=cy(control),r=radius(control);int alpha=(int)(opacity*2.55f);
@@ -1106,7 +1137,17 @@ public final class EVNovaTouchControls extends View {
                 closeMapScreen();
                 return false;
             }
-            if(handleMapToolTouch(x,y)){mapControlPointer=id;return true;}
+            // The Android overlay owns a map-button touch sequence. If a second
+            // finger joins it, convert the sequence to the same native SDL pinch
+            // events used by the underlying game surface and cancel the button tap.
+            if(action==MotionEvent.ACTION_POINTER_DOWN&&mapScreenVisible&&mapControlPointer!=-1){
+                beginMapPinch(e);
+                return true;
+            }
+            if(action==MotionEvent.ACTION_DOWN&&mapScreenVisible){
+                int mapAction=mapToolAt(x,y);
+                if(mapAction!=0){mapControlPointer=id;mapControlAction=mapAction;return true;}
+            }
             if(toggle){togglePointer=id;if(autoHiddenForGamepad){autoHiddenForGamepad=false;}else{controlsVisible=!controlsVisible;}prefs.edit().putBoolean("visible",controlsVisible).apply();invalidate();return true;}
             if(settings){settingsPointer=id;showSettings();return true;}
             // Keep the permanent navigation row active even when the flight
@@ -1121,6 +1162,7 @@ public final class EVNovaTouchControls extends View {
             return false;
         }
         if(action==MotionEvent.ACTION_MOVE){
+            if(updateMapPinch(e))return true;
             if(dragPointer!=-1){for(int i=0;i<e.getPointerCount();i++)if(e.getPointerId(i)==dragPointer){float dragX=e.getX(i),dragY=e.getY(i);
                 if(snapToGrid){float grid=dp(snapGridDp);dragX=Math.round(dragX/grid)*grid;dragY=Math.round(dragY/grid)*grid;}
                 px[dragControl]=Math.max(.02f,Math.min(.98f,dragX/Math.max(1,getWidth())));py[dragControl]=Math.max(.04f,Math.min(.96f,dragY/Math.max(1,getHeight())));invalidate();}return true;}
@@ -1128,7 +1170,19 @@ public final class EVNovaTouchControls extends View {
             return heldKeys.size()>0||stickPointer!=-1||dragPointer!=-1;
         }
         if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP||action==MotionEvent.ACTION_CANCEL){
+            if(mapPinchGesture){
+                if(action==MotionEvent.ACTION_POINTER_UP&&mapPinchActive)endMapPinch();
+                if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                    endMapPinch();mapPinchGesture=false;mapControlPointer=-1;mapControlAction=0;
+                }
+                return true;
+            }
             boolean handled=heldKeys.get(id,0)!=0||id==dragPointer||id==stickPointer||id==togglePointer||id==settingsPointer||id==mapControlPointer;
+            if(id==mapControlPointer){
+                int actionToPerform=mapControlAction;mapControlPointer=-1;mapControlAction=0;
+                if(action==MotionEvent.ACTION_UP)performMapTool(actionToPerform);
+                return true;
+            }
             if(id==dragPointer){saveControl(dragControl);dragPointer=-1;dragControl=NONE;}
             if(id==stickPointer)releaseStick();if(id==togglePointer)togglePointer=-1;if(id==settingsPointer)settingsPointer=-1;if(id==mapControlPointer)mapControlPointer=-1;up(id);return handled;
         }

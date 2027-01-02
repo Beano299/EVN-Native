@@ -2290,6 +2290,151 @@ static int enhanced_button_red(uint32_t p)
     return r > 20u && r > g + 7u && r > b + 7u;
 }
 
+static int enhanced_button_cyan(uint32_t p)
+{
+    unsigned r = (p >> 16) & 255u, g = (p >> 8) & 255u, b = p & 255u;
+    return g > r + 18u && b > r + 18u && g > 45u && b > 55u;
+}
+
+/* Outfitter and Shipyard DITL items 4 and 5 are the large scrolling list panes
+ * (about 270 pixels high), not individual buttons. Their selected row is a
+ * horizontal red band inside that pane. Find bands by their per-row red
+ * coverage/run length, then recolour only red pixels inside those bands. This
+ * avoids the old whole-item 5% threshold, which missed a single selected row
+ * inside a tall list control. */
+static int enhanced_dialog_selector_bands(int fx, int l, int t, int r, int b, int enhanced)
+{
+    int width = r - l;
+    if (width < 32 || b - t < 8)
+        return 0;
+
+    int min_pixels = width / 6;
+    if (min_pixels < 12) min_pixels = 12;
+    int min_run = width / 3;
+    if (min_run < 24) min_run = 24;
+    int min_rows = (int)(4.0f * sh.ui + 0.5f);
+    if (min_rows < 4) min_rows = 4;
+
+    int band_start = -1, band_last = -1, band_rows = 0, bands = 0;
+    for (int y = t; y < b; ++y)
+    {
+        int row_pixels = 0, run = 0, longest = 0;
+        for (int x = l; x < r; ++x)
+        {
+            uint32_t p = sh.cv[(size_t)y * (size_t)sh.cw + (size_t)(fx + x)];
+            int match = enhanced ? enhanced_button_red(p) : enhanced_button_cyan(p);
+            if (match)
+            {
+                ++row_pixels;
+                if (++run > longest) longest = run;
+            }
+            else
+                run = 0;
+        }
+        int candidate = row_pixels >= min_pixels || longest >= min_run;
+        if (candidate)
+        {
+            if (band_start < 0 || y - band_last > 3)
+            {
+                if (band_start >= 0 && band_rows >= min_rows)
+                {
+                    for (int by = band_start; by <= band_last; ++by)
+                        for (int x = l; x < r; ++x)
+                        {
+                            uint32_t* pixel = &sh.cv[(size_t)by * (size_t)sh.cw + (size_t)(fx + x)];
+                            unsigned pr = (*pixel >> 16) & 255u;
+                            unsigned pg = (*pixel >> 8) & 255u;
+                            unsigned pb = *pixel & 255u;
+                            if (enhanced && enhanced_button_red(*pixel))
+                            {
+                                unsigned lum = (pr * 3u + pg * 5u + pb * 2u) / 10u;
+                                unsigned teal_g = lum >= 145u ? lum * 3u / 4u + 55u : lum * 3u / 4u + 35u;
+                                unsigned teal_b = lum >= 145u ? lum * 4u / 5u + 65u : lum * 4u / 5u + 45u;
+                                if (teal_g > (lum >= 145u ? 205u : 183u)) teal_g = lum >= 145u ? 205u : 183u;
+                                if (teal_b > (lum >= 145u ? 242u : 226u)) teal_b = lum >= 145u ? 242u : 226u;
+                                *pixel = ((lum / 10u) << 16) | (teal_g << 8) | teal_b;
+                            }
+                            else if (!enhanced && enhanced_button_cyan(*pixel))
+                            {
+                                unsigned lum = (pg * 5u + pb * 5u) / 10u;
+                                unsigned red_back = lum > 235u ? 235u : lum;
+                                *pixel = (red_back << 16) | ((red_back / 9u) << 8) | (red_back / 12u);
+                            }
+                        }
+                    ++bands;
+                }
+                band_start = y;
+                band_rows = 1;
+            }
+            else
+                ++band_rows;
+            band_last = y;
+        }
+        else if (band_start >= 0 && y - band_last > 2)
+        {
+            if (band_rows >= min_rows)
+            {
+                for (int by = band_start; by <= band_last; ++by)
+                    for (int x = l; x < r; ++x)
+                    {
+                        uint32_t* pixel = &sh.cv[(size_t)by * (size_t)sh.cw + (size_t)(fx + x)];
+                        unsigned pr = (*pixel >> 16) & 255u;
+                        unsigned pg = (*pixel >> 8) & 255u;
+                        unsigned pb = *pixel & 255u;
+                        if (enhanced && enhanced_button_red(*pixel))
+                        {
+                            unsigned lum = (pr * 3u + pg * 5u + pb * 2u) / 10u;
+                            unsigned teal_g = lum >= 145u ? lum * 3u / 4u + 55u : lum * 3u / 4u + 35u;
+                            unsigned teal_b = lum >= 145u ? lum * 4u / 5u + 65u : lum * 4u / 5u + 45u;
+                            if (teal_g > (lum >= 145u ? 205u : 183u)) teal_g = lum >= 145u ? 205u : 183u;
+                            if (teal_b > (lum >= 145u ? 242u : 226u)) teal_b = lum >= 145u ? 242u : 226u;
+                            *pixel = ((lum / 10u) << 16) | (teal_g << 8) | teal_b;
+                        }
+                        else if (!enhanced && enhanced_button_cyan(*pixel))
+                        {
+                            unsigned lum = (pg * 5u + pb * 5u) / 10u;
+                            unsigned red_back = lum > 235u ? 235u : lum;
+                            *pixel = (red_back << 16) | ((red_back / 9u) << 8) | (red_back / 12u);
+                        }
+                    }
+                ++bands;
+            }
+            band_start = -1;
+            band_last = -1;
+            band_rows = 0;
+        }
+    }
+
+    if (band_start >= 0 && band_rows >= min_rows)
+    {
+        for (int by = band_start; by <= band_last; ++by)
+            for (int x = l; x < r; ++x)
+            {
+                uint32_t* pixel = &sh.cv[(size_t)by * (size_t)sh.cw + (size_t)(fx + x)];
+                unsigned pr = (*pixel >> 16) & 255u;
+                unsigned pg = (*pixel >> 8) & 255u;
+                unsigned pb = *pixel & 255u;
+                if (enhanced && enhanced_button_red(*pixel))
+                {
+                    unsigned lum = (pr * 3u + pg * 5u + pb * 2u) / 10u;
+                    unsigned teal_g = lum >= 145u ? lum * 3u / 4u + 55u : lum * 3u / 4u + 35u;
+                    unsigned teal_b = lum >= 145u ? lum * 4u / 5u + 65u : lum * 4u / 5u + 45u;
+                    if (teal_g > (lum >= 145u ? 205u : 183u)) teal_g = lum >= 145u ? 205u : 183u;
+                    if (teal_b > (lum >= 145u ? 242u : 226u)) teal_b = lum >= 145u ? 242u : 226u;
+                    *pixel = ((lum / 10u) << 16) | (teal_g << 8) | teal_b;
+                }
+                else if (!enhanced && enhanced_button_cyan(*pixel))
+                {
+                    unsigned lum = (pg * 5u + pb * 5u) / 10u;
+                    unsigned red_back = lum > 235u ? 235u : lum;
+                    *pixel = (red_back << 16) | ((red_back / 9u) << 8) | (red_back / 12u);
+                }
+            }
+        ++bands;
+    }
+    return bands;
+}
+
 /* EV Nova CE r4 DLOG/DITL resources from Nova.rez:
  * 1002 Outfit, 1004 Shipyard, 1005 Shipyard Info, 1006 Mission Select,
  * 1012 Mission Info, 1016 Single Mission and 1017 Player Info.
@@ -2447,6 +2592,18 @@ static void enhanced_dialog_buttons(int fx, int w, int h)
             /* List selectors/highlights in Mission BBS, Outfitter, Shipyard
              * and Info are DITL rows. Scan every real DITL rectangle rather
              * than relying on a narrow set of button aspect ratios. */
+            /* These two tall controls hold the scrollable selector rows. A
+             * selected row is much smaller than the whole DITL pane, so scan
+             * for horizontal bands instead of applying a whole-pane coverage
+             * threshold. */
+            if (in_dialog && (resource_id == 1002 || resource_id == 1004) && (i == 4 || i == 5))
+            {
+                int bands = enhanced_dialog_selector_bands(fx, l, t, r, b, sh.presentation_enhanced);
+                if (log_dialog)
+                    rt_log("[evn-blue] DLOG %d list pane %u: %d selector band(s) %s\\n",
+                        resource_id, i, bands, sh.presentation_enhanced ? "teal" : "red");
+                continue;
+            }
             int selector = in_dialog && ih >= (int)(5.0f * sh.ui) &&
                 ih <= (int)(72.0f * sh.ui) && iw >= (int)(18.0f * sh.ui);
             unsigned red = 0, cyan = 0;
